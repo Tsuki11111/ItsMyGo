@@ -215,6 +215,38 @@ class LotteryDrawControllerTest extends ApiTestBase {
         assertThat(records).isEqualTo(1);
     }
 
+    @Test
+    void unlimitedActivityCanDraw() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        String customer = customerToken("c" + System.nanoTime());
+        long activityId = createUnlimitedActivity(admin);
+        addPrize(admin, activityId, "无限期奖品", 3);
+
+        mockMvc.perform(post("/api/lottery/" + activityId + "/draw")
+                        .header("Authorization", bearer(customer)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.result").value("WIN"));
+    }
+
+    @Test
+    void unlimitedActivityEndedManuallyCannotDraw() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        String customer = customerToken("c" + System.nanoTime());
+        long activityId = createUnlimitedActivity(admin);
+        addPrize(admin, activityId, "手动结束奖品", 3);
+
+        mockMvc.perform(put("/api/admin/activities/" + activityId + "/status")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityStatusRequest(2))))
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(post("/api/lottery/" + activityId + "/draw")
+                        .header("Authorization", bearer(customer)))
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("活动已结束"));
+    }
+
     private long createActivity(String admin) throws Exception {
         LocalDateTime now = LocalDateTime.now();
         String body = mockMvc.perform(post("/api/admin/activities")
@@ -223,6 +255,20 @@ class LotteryDrawControllerTest extends ApiTestBase {
                         .content(objectMapper.writeValueAsString(new ActivityRequest(
                                 "LOTTERY", "抽奖" + System.nanoTime(), "测试抽奖", "#e8638f", "",
                                 now.minusHours(1), now.plusHours(1)))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).path("data").path("id").asLong();
+    }
+
+    /** 结束时间为空的活动长期有效，用来验证无限期活动可以抽奖 */
+    private long createUnlimitedActivity(String admin) throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        String body = mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityRequest(
+                                "LOTTERY", "无限期" + System.nanoTime(), "测试无限期", "#e8638f", "",
+                                now.minusHours(1), null))))
                 .andExpect(jsonPath("$.code").value(200))
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body).path("data").path("id").asLong();

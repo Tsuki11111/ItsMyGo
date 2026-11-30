@@ -27,6 +27,9 @@ public class LotteryRedisStore {
     /** 资格 Set 按天分 key，保留 2 天足够覆盖跨天对账，也避免活动期无限堆积 */
     private static final long PARTICIPANT_TTL_SECONDS = 2 * 24 * 3600L;
 
+    /** 无限期活动没有结束时间，缓存 TTL 给固定上限；奖池过期后可从容重建 */
+    private static final long UNLIMITED_TTL_SECONDS = Duration.ofDays(365).toSeconds();
+
     private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     /**
@@ -132,8 +135,12 @@ public class LotteryRedisStore {
 
     /**
      * 活动结束后再保留 1 天方便对账；至少给 60 秒，保证 TTL 永远为正。
+     * 无限期活动（endAt 为空）没有结束时间，给固定上限；奖池可从 MySQL 重建，TTL 只影响缓存生命周期。
      */
     public long ttlSeconds(LocalDateTime endAt) {
+        if (endAt == null) {
+            return UNLIMITED_TTL_SECONDS;
+        }
         long seconds = Duration.between(LocalDateTime.now(), endAt.plusDays(1)).toSeconds();
         return Math.max(60, seconds);
     }

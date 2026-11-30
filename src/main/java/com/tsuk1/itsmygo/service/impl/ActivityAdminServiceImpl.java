@@ -94,8 +94,9 @@ public class ActivityAdminServiceImpl implements ActivityAdminService {
         return activity;
     }
 
+    /** endAt 为空表示无限期，只校验开始时间；非空时结束时间必须晚于开始时间 */
     private void validateTime(java.time.LocalDateTime startAt, java.time.LocalDateTime endAt) {
-        if (!startAt.isBefore(endAt)) {
+        if (endAt != null && !startAt.isBefore(endAt)) {
             throw new BizException(ResultCode.BAD_REQUEST, "结束时间必须晚于开始时间");
         }
     }

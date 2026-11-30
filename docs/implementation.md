@@ -3403,6 +3403,19 @@ Vitest 13/13、`npm run build` 通过。
 - 活动封面演示图放在 `frontend/public/activity/`（Unsplash，来源见该目录 `SOURCES.md`）；
 - 旧 `/api/lottery/active`、`/api/admin/lottery/activities/**` 已删除。
 
+**无限期活动（2026-11-30，V45 / D47）**
+
+- `activities.end_at` 允许 `NULL`，表示从 `startAt` 起长期有效，直到管理端手动结束（`status = 2`）；
+- 管理端活动表单加「无限期」勾选框：勾选后结束时间选择器禁用、提交 `endAt: null`；
+  表格日期显示「长期有效」；
+- 抽奖校验 `validateActive`、前端活动阶段 `activityPhase` / 抽奖状态 `resolveLotteryState`
+  都把 `null` 视为不设结束时间；活动中心日期用 `formatActivityDate(null)` 显示「长期有效」，
+  抽奖页不显示结束倒计时；
+- 奖池 / 资格相关 Redis key 必须带 TTL，无限期活动统一用固定上限 365 天
+  （`LotteryRedisStore.UNLIMITED_TTL_SECONDS`）；key 过期后按「初始化标记 + 已发奖券排除」
+  机制重建，不影响正确性；
+- 券类奖品的「有效期必须覆盖活动结束时间」校验对无限期活动跳过（券按自身有效期发放）。
+
 **首页轮播（`ProductList.vue`，2026-11-30）**
 
 - 静态运营 banner 保留在前，之后追加 `GET /api/activities` 中**进行中**的活动；
@@ -3444,7 +3457,8 @@ Vitest 13/13、`npm run build` 通过。
 - `LotteryDrawConcurrencyTest`：20 个用户并发抢 5 份奖品，恰好 5 个 WIN、15 个 THANKS，
   MySQL 20 条记录、5 个不同奖券码；
 - `LotteryServiceImplTest`：加权区间边界 2 条；
-- 前端 `lotteryState.spec.ts`：状态机 6 条 + 倒计时格式 3 条 + 转盘角度 3 条；
-  `activity.spec.ts`：活动阶段 4 条 + 文案 1 条 + 日期格式 1 条 + 首页轮播筛选 2 条。
+- 前端 `lotteryState.spec.ts`：状态机 8 条 + 倒计时格式 3 条 + 转盘角度 3 条；
+  `activity.spec.ts`：活动阶段 6 条 + 文案 1 条 + 日期格式 2 条 + 首页轮播筛选 3 条。
 
-**验证**：Java 全量 **373 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖 20 条。前端 Vitest **45 条通过**。
+**验证**：Java 全量 **391 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖核心用例 27 条
+（活动管理、抽奖、奖品下发三个测试类）。前端 Vitest **52 条通过**。

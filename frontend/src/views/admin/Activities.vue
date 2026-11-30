@@ -47,12 +47,23 @@ const form = reactive({
   coverImage: '',
   startAt: '',
   endAt: '',
+  /** 勾选后不设结束时间，活动长期有效，直到手动结束 */
+  unlimited: false,
 })
 
 const rules: FormRules = {
   name: [{ required: true, message: '请输入活动名称', trigger: 'blur' }],
   startAt: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
-  endAt: [{ required: true, message: '请选择结束时间', trigger: 'change' }],
+  endAt: [{
+    validator: (_rule, value, callback) => {
+      if (form.unlimited || value) {
+        callback()
+        return
+      }
+      callback(new Error('请选择结束时间，或勾选无限期'))
+    },
+    trigger: 'change',
+  }],
 }
 
 const prizeVisible = ref(false)
@@ -107,6 +118,7 @@ function openCreate() {
     coverImage: '',
     startAt: toLocal(now),
     endAt: toLocal(weekLater),
+    unlimited: false,
   })
   dialogVisible.value = true
 }
@@ -120,7 +132,8 @@ function openEdit(row: ActivityView) {
     primaryColor: row.primaryColor || '#e8638f',
     coverImage: row.coverImage,
     startAt: row.startAt,
-    endAt: row.endAt,
+    endAt: row.endAt ?? '',
+    unlimited: row.endAt === null,
   })
   dialogVisible.value = true
 }
@@ -140,7 +153,7 @@ async function submit() {
     primaryColor: form.primaryColor,
     coverImage: form.coverImage,
     startAt: form.startAt,
-    endAt: form.endAt,
+    endAt: form.unlimited ? null : form.endAt,
   }
 
   saving.value = true
@@ -331,7 +344,8 @@ async function submitPrize() {
   }
 }
 
-function formatTime(value: string): string {
+function formatTime(value: string | null): string {
+  if (value === null) return '长期有效'
   return value.replace('T', ' ').slice(0, 16)
 }
 
@@ -436,13 +450,17 @@ onMounted(load)
           />
         </el-form-item>
         <el-form-item label="结束时间" prop="endAt">
-          <el-date-picker
-            v-model="form.endAt"
-            type="datetime"
-            value-format="YYYY-MM-DDTHH:mm:ss"
-            placeholder="选择结束时间"
-            style="width: 100%"
-          />
+          <div style="display: flex; align-items: center; gap: 12px; width: 100%">
+            <el-date-picker
+              v-model="form.endAt"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm:ss"
+              placeholder="选择结束时间"
+              :disabled="form.unlimited"
+              style="flex: 1"
+            />
+            <el-checkbox v-model="form.unlimited">无限期</el-checkbox>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>

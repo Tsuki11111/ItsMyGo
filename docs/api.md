@@ -1928,10 +1928,11 @@ specText, unitPrice, quantity, refundAmount, createdAt`
 | PUT | `/api/admin/activities/claims/{claimId}/ship` | `{trackingNo}`：实物奖品发货 | `LotteryClaimView` |
 
 `ActivityRequest`：`{type, name, description, primaryColor, coverImage, startAt, endAt}`；
-`type` 目前只支持 `LOTTERY`，创建后不可改。
+`type` 目前只支持 `LOTTERY`，创建后不可改；`endAt` 传 `null` / 不传表示**无限期**，
+此时只校验 `startAt`，活动从开始时间起长期有效，直到管理端手动结束。
 
 `ActivityView`：`id, type, typeLabel, name, description, primaryColor, coverImage,
-status, statusLabel, startAt, endAt, createdAt`
+status, statusLabel, startAt, endAt, createdAt`；`endAt` 为 `null` 表示无限期。
 
 `LotteryPrizeView`：`id, activityId, name, image, prizeType, couponId, level, weight,
 stock, remainingStock, createdAt`
@@ -1944,6 +1945,7 @@ receiverAddress, trackingNo, shippedAt`
 
 - `prizeType` 取 `COUPON` / `PHYSICAL`（不传默认 `PHYSICAL`）；`COUPON` 必须带 `couponId`。
 - 券类奖品只能选**平台券**，且券有效期必须覆盖活动结束时间；中奖后自动发到用户「我的优惠券」。
+  无限期活动没有结束时间，跳过这条覆盖校验，券按自身有效期发放。
 - `image` 是奖品实物图 URL（可空）；`weight` 越大越容易中，小额券配更高权重。
 - `stock` 是初始库存；`remainingStock` 是 Redis 奖池实时剩余（Redis 不可用时为 null）。
 - 开始时间必须早于结束时间；已结束的活动不能再添加奖项；奖项子资源只对 `LOTTERY` 开放。
@@ -1966,7 +1968,7 @@ receiverAddress, trackingNo, shippedAt`
 | PUT | `/api/lottery/claims/{claimId}/address` | 登录，仅本人 | `LotteryClaimView` |
 
 `ActivityView` 顾客端字段：`id, type, typeLabel, name, description, primaryColor,
-coverImage, status, statusLabel, startAt, endAt`。
+coverImage, status, statusLabel, startAt, endAt`；`endAt` 为 `null` 表示无限期。
 
 - 活动中心展示全部活动；`statusLabel` 是管理端状态（进行中 / 已结束），
   前端按 `startAt / endAt` 再细分「未开始」。

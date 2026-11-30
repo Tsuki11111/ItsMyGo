@@ -245,7 +245,8 @@ export interface ActivityView {
   status: number
   statusLabel: string
   startAt: string
-  endAt: string
+  /** 结束时间；null 表示无限期 */
+  endAt: string | null
   createdAt?: string
 }
 
@@ -256,7 +257,8 @@ export interface ActivityPayload {
   primaryColor: string
   coverImage: string
   startAt: string
-  endAt: string
+  /** 结束时间；null 表示无限期 */
+  endAt: string | null
 }
 
 export type ActivityUpdatePayload = Omit<ActivityPayload, 'type'>

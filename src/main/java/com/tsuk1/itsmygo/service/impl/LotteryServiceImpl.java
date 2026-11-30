@@ -311,7 +311,8 @@ public class LotteryServiceImpl implements LotteryService {
         if (now.isBefore(activity.getStartAt())) {
             throw new BizException(ResultCode.BAD_REQUEST, "活动尚未开始");
         }
-        if (now.isAfter(activity.getEndAt())) {
+        // 结束时间为空表示无限期，不设结束上限
+        if (activity.getEndAt() != null && now.isAfter(activity.getEndAt())) {
             throw new BizException(ResultCode.BAD_REQUEST, "活动已结束");
         }
     }

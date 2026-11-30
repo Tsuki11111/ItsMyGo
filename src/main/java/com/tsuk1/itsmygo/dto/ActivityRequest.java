@@ -30,7 +30,7 @@ public record ActivityRequest(
         @NotNull(message = "开始时间不能为空")
         LocalDateTime startAt,
 
-        @NotNull(message = "结束时间不能为空")
+        /** 可空：不传表示无限期，从开始时间起长期有效 */
         LocalDateTime endAt
 ) {
 }

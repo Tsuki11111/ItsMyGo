@@ -61,14 +61,15 @@ const statusText = computed(() => {
 const countdownLabel = computed(() => state.value === 'NOT_STARTED' ? '距离开始' : '距离结束')
 
 const countdownText = computed(() => {
-  if (!activity.value) return ''
-  const startAt = new Date(activity.value.startAt).getTime()
-  const endAt = new Date(activity.value.endAt).getTime()
+  const current = activity.value
+  if (!current) return ''
   if (state.value === 'NOT_STARTED') {
-    return formatCountdown((startAt - now.value) / 1000)
+    return formatCountdown((new Date(current.startAt).getTime() - now.value) / 1000)
   }
+  // 无限期活动没有结束时间，不显示结束倒计时
+  if (!current.endAt) return ''
   if (state.value === 'CAN_DRAW' || state.value === 'DRAWING') {
-    return formatCountdown((endAt - now.value) / 1000)
+    return formatCountdown((new Date(current.endAt).getTime() - now.value) / 1000)
   }
   return ''
 })

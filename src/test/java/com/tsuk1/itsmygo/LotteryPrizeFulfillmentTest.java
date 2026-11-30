@@ -214,6 +214,46 @@ class LotteryPrizeFulfillmentTest extends ApiTestBase {
         return user.getId();
     }
 
+    @Test
+    void unlimitedActivityAcceptsCouponPrize() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        long activityId = createUnlimitedActivity(admin);
+        long couponId = createCoupon(admin);
+
+        // 无限期活动没有结束时间，券按自身有效期发放，不要求覆盖「永久」
+        mockMvc.perform(post("/api/admin/activities/" + activityId + "/prizes")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LotteryPrizeRequest(
+                                "无限期券奖", "", "COUPON", couponId, 1, 1, 5))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.prizeType").value("COUPON"));
+    }
+
+    @Test
+    void finiteActivityStillRequiresCouponToCoverEnd() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        LocalDateTime now = LocalDateTime.now();
+        String body = mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityRequest(
+                                "LOTTERY", "长活动" + System.nanoTime(), "", "#e8638f", "",
+                                now.minusHours(1), now.plusDays(30)))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        long activityId = objectMapper.readTree(body).path("data").path("id").asLong();
+        long couponId = createCoupon(admin);
+
+        mockMvc.perform(post("/api/admin/activities/" + activityId + "/prizes")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LotteryPrizeRequest(
+                                "覆盖不了的券", "", "COUPON", couponId, 1, 1, 5))))
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("优惠券有效期必须覆盖活动结束时间"));
+    }
+
     private long createActivity(String admin) throws Exception {
         LocalDateTime now = LocalDateTime.now();
         String body = mockMvc.perform(post("/api/admin/activities")
@@ -222,6 +262,19 @@ class LotteryPrizeFulfillmentTest extends ApiTestBase {
                         .content(objectMapper.writeValueAsString(new ActivityRequest(
                                 "LOTTERY", "奖品下发" + System.nanoTime(), "测试抽奖", "#e8638f", "",
                                 now.minusHours(1), now.plusHours(1)))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).path("data").path("id").asLong();
+    }
+
+    private long createUnlimitedActivity(String admin) throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        String body = mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityRequest(
+                                "LOTTERY", "无限期" + System.nanoTime(), "测试无限期", "#e8638f", "",
+                                now.minusHours(1), null))))
                 .andExpect(jsonPath("$.code").value(200))
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body).path("data").path("id").asLong();

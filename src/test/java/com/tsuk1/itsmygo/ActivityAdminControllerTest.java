@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import java.time.LocalDateTime;
 import java.util.Set;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -91,6 +92,37 @@ class ActivityAdminControllerTest extends ApiTestBase {
                                 now, now.minusHours(1)))))
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value("结束时间必须晚于开始时间"));
+    }
+
+    @Test
+    void adminCanCreateUnlimitedActivity() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        LocalDateTime now = LocalDateTime.now();
+
+        mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityRequest(
+                                "LOTTERY", "无限期" + System.nanoTime(), "长期有效", "#e8638f", "",
+                                now.minusHours(1), null))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.endAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.statusLabel").value("进行中"));
+    }
+
+    @Test
+    void adminCanUpdateActivityToUnlimited() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        long activityId = createActivity(admin, "改长期" + System.nanoTime());
+        LocalDateTime now = LocalDateTime.now();
+
+        mockMvc.perform(put("/api/admin/activities/" + activityId)
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new ActivityUpdateRequest(
+                                "改为无限期", "", "#e8638f", "", now.minusHours(1), null))))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.endAt").value(nullValue()));
     }
 
     @Test

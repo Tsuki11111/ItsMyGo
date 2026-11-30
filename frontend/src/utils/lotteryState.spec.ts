@@ -40,6 +40,16 @@ describe('resolveLotteryState', () => {
     expect(resolveLotteryState(activity, null, at('2026-12-04T10:00:00'), false))
       .toBe('ENDED')
   })
+
+  it('无限期活动开始后一直可以抽', () => {
+    expect(resolveLotteryState({ ...activity, endAt: null }, null, at('2030-01-01T00:00:00'), false))
+      .toBe('CAN_DRAW')
+  })
+
+  it('无限期活动开始前仍然不能抽', () => {
+    expect(resolveLotteryState({ ...activity, endAt: null }, null, at('2026-11-30T10:00:00'), false))
+      .toBe('NOT_STARTED')
+  })
 })
 
 describe('formatCountdown', () => {

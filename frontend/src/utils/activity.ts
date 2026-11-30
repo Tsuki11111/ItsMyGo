@@ -5,7 +5,8 @@ export type ActivityPhase = 'NOT_STARTED' | 'ONGOING' | 'ENDED'
 export interface ActivityTimeLike {
   status: number
   startAt: string
-  endAt: string
+  /** 结束时间；null 表示无限期 */
+  endAt: string | null
 }
 
 export function activityPhase(activity: ActivityTimeLike, now: number): ActivityPhase {
@@ -13,10 +14,14 @@ export function activityPhase(activity: ActivityTimeLike, now: number): Activity
     return 'ENDED'
   }
   const startAt = new Date(activity.startAt).getTime()
-  const endAt = new Date(activity.endAt).getTime()
   if (now < startAt) {
     return 'NOT_STARTED'
   }
+  // 无限期活动没有结束时间，开始后一直进行中
+  if (activity.endAt === null) {
+    return 'ONGOING'
+  }
+  const endAt = new Date(activity.endAt).getTime()
   if (now > endAt) {
     return 'ENDED'
   }
@@ -34,7 +39,8 @@ export function ongoingActivities<T extends ActivityTimeLike>(activities: T[], n
   return activities.filter((activity) => activityPhase(activity, now) === 'ONGOING')
 }
 
-/** 卡片上的日期只显示到天，避免长表格换行 */
-export function formatActivityDate(value: string): string {
+/** 卡片上的日期只显示到天，避免长表格换行；无限期活动显示「长期有效」 */
+export function formatActivityDate(value: string | null): string {
+  if (value === null) return '长期有效'
   return value.replace('T', ' ').slice(0, 10)
 }

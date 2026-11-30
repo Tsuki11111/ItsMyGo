@@ -317,7 +317,9 @@ public class LotteryAdminServiceImpl implements LotteryAdminService {
         if (!Integer.valueOf(COUPON_ENABLED).equals(coupon.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "优惠券已停用");
         }
-        if (coupon.getValidTo() == null || coupon.getValidTo().isBefore(activity.getEndAt())) {
+        // 无限期活动没有结束时间，券按自身有效期发放即可，不要求覆盖「永久」
+        if (coupon.getValidTo() == null
+                || (activity.getEndAt() != null && coupon.getValidTo().isBefore(activity.getEndAt()))) {
             throw new BizException(ResultCode.BAD_REQUEST, "优惠券有效期必须覆盖活动结束时间");
         }
         return couponId;

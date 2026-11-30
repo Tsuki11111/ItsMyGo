@@ -10,7 +10,8 @@ export type LotteryPageState =
 
 export interface ActivityTime {
   startAt: string
-  endAt: string
+  /** 结束时间；null 表示无限期 */
+  endAt: string | null
 }
 
 export interface LotteryRecordLike {
@@ -34,11 +35,11 @@ export function resolveLotteryState(
   }
 
   const startAt = new Date(activity.startAt).getTime()
-  const endAt = new Date(activity.endAt).getTime()
   if (now < startAt) {
     return 'NOT_STARTED'
   }
-  if (now > endAt) {
+  // 无限期活动没有结束时间，开始后一直可抽
+  if (activity.endAt !== null && now > new Date(activity.endAt).getTime()) {
     return 'ENDED'
   }
   return 'CAN_DRAW'
