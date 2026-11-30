@@ -144,11 +144,12 @@ onBeforeUnmount(() => {
   grid-column: 1 / -1;
 }
 
+/* 圆角卡片，不再用顶边色条：活动主色已经出现在封面兜底、类型徽标和操作文字上，
+   再压一条 4px 顶边会和圆角打架（检测器 border-accent-on-rounded） */
 .activity-card {
   overflow: hidden;
   background: var(--c-card);
-  border-top: 4px solid var(--activity-color);
-  border-radius: 0;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease;

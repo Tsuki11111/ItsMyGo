@@ -104,13 +104,14 @@ const html = computed(() =>
   margin: 4px 0;
 }
 
+/* 引用块：粉色浅底 + 全边框，不用左侧色条（side-tab 会和圆角不搭） */
 .policy-body :deep(blockquote) {
   margin: 10px 0;
   padding: 10px 14px;
   color: var(--c-text-3);
   background: var(--c-pink-tint);
-  border-left: 3px solid var(--c-pink);
-  border-radius: 0 6px 6px 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
 }
 
 .policy-body :deep(table) {
