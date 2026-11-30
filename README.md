@@ -56,6 +56,7 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 | 消息队列 | RabbitMQ 4（AMQP + 管理台）—— 超时未支付订单自动取消，✅ 已接 |
 | 客服链路 | 原生 `grpc-java` + `protobuf-maven-plugin`（不用 starter，Boot 4 未适配） |
 | API 文档 | **未集成 springdoc**；接口清单见手写的 [docs/api.md](docs/api.md) |
+| 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.0.3**（`.xlsx`）—— 四类汇总报表同步导出 |
 | 日志 | SLF4J + Logback；控制台带 traceId/userId，prod 输出 JSON 文件并保留 14 天 |
 | 前端 | Vue 3 + Vite + TypeScript + Element Plus + Pinia + Vue Router |
 | 构建 | Maven（**单模块**） |
@@ -170,7 +171,7 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 
 | 组件 | 用途 | 关键约定 |
 |---|---|---|
-| MySQL 8 | 交易、商品、用户、售后、通知、审计 | Flyway 单脚本只增不改，当前 schema **v46**；测试库 `its_mygo_test` |
+| MySQL 8 | 交易、商品、用户、售后、通知、审计 | Flyway 单脚本只增不改，当前 schema **v47**；测试库 `its_mygo_test` |
 | Redis 7 | 库存预扣、缓存、限流、令牌、票据、权限码 | key 前缀 `its-my-go:`，**必须带 TTL**；共用实例 `volatile-lru` |
 | RabbitMQ 4 | 超时关单、订单创建补账 | 本项目自有 `its-my-go-rabbitmq`；TTL + DLX；消费失败不无限重投 |
 | MinIO | 商品图、头像、聊天图 | bucket `its-my-go-product-images`；不碰 rag_helper 的桶 |
@@ -331,9 +332,11 @@ cd ~/itsmygo-offline
 - **商品**：商品与多规格 SKU 维护、价格与库存调整、上下架。
 - **交易**：本店订单查看、发货、退款处理、售后处理。
 - **经营**：优惠券、评价管理、经营看板、商家消息（仅商家收件箱）。
+- **数据报表**：销售 / 商品 / 售后汇总，按日期筛选预览并导出 CSV / Excel。
 
 ### 平台管理端
 - **数据概览**：今日成交 / 订单 / 待发货 / 待退款 / 待审核商户 / 低库存；待办可直达详情。
+- **数据报表**：全平台销售 / 商品 / 商户 / 售后汇总，按店铺与日期筛选导出 CSV / Excel。
 - **商户与商品**：入驻审核、启停、经营详情、代设发货地址；商品 / 分类管理、批量上下架、
   图片回填、布隆重建、长期下架商品归档清理。
 - **交易与售后**：订单查询 / 导出、平台自营订单代发货、退款审核、超时关单；售后单审核、原因字典。
@@ -371,7 +374,7 @@ cd ~/itsmygo-offline
 | 文件 | 作用 |
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | **需求分析** —— 产品定位、角色与场景、功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题 |
-| [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、决策记录 D1–D36、跨仓库协作 |
+| [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、决策记录 D1–D52、跨仓库协作 |
 | [docs/implementation.md](docs/implementation.md) | **代码怎么实现的** —— 请求流转、认证链路、各模块实现要点与取舍 |
 | [HANDOFF.md](HANDOFF.md) | **状态与坑的权威源** —— 具体进度、下一步、踩过的坑、环境与操作 |
 | [docs/api.md](docs/api.md) | **后端接口文档** —— 全部接口、请求 / 响应、权限、限流与 SSE 事件 |

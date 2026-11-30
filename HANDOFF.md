@@ -38,8 +38,8 @@
 
 ## 1. 当前状态一句话
 
-**交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、购物车角标缓存、活动中心与抽奖、抽奖奖品下发、签到系统、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **403 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **64 条**。数据库 schema 到 **v46**。
+**交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、购物车角标缓存、活动中心与抽奖、抽奖奖品下发、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
+后端自动化测试 **410 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **64 条**。数据库 schema 到 **v47**。
 
 **待办/注意**：RBAC P2.1（邀请管理员选子角色）与商户与商品运营二期已确认**不做**；
 因此 `RBAC_ENABLED` 保持默认 **false**（开启后新管理员无角色行会等同超管）。
@@ -69,6 +69,14 @@
   （`user_lottery_chances`，所有抽奖活动通用、长期有效，抽奖记录 `draw_no` 递增）。
   V46 预置 4 张内部券（`visible=0`，领券中心不展示且不能直接领取）与默认宝箱奖励；
   新增权限码 `admin:checkin:view` / `admin:checkin:manage`。
+- **数据报表导出（2026-11-30，V47 / D52）**：平台管理端与商家后台新增独立「数据报表」页，
+  四类只读汇总——销售汇总（按日）、商品销售（按 SKU）、商户经营汇总（仅平台）、
+  售后汇总（按日 / 按店铺）；支持日期区间（≤366 天）与店铺筛选，预览前 200 行，
+  同步导出 CSV（UTF-8 BOM）或 Excel（EasyExcel，.xlsx），单次上限 5000 行。
+  后端走 `ReportService` + `ReportProvider` 策略 + `ReportExporter`，统一端点
+  `/api/admin/reports/**` 与 `/api/merchant/reports/**`；商家身份与数据范围只取登录态，
+  传了 `merchantId` 也忽略。V47 新增 `admin:report:view` / `admin:report:export`
+  （SUPER_ADMIN / OPERATOR / FINANCE，客服不给）与 4 个查询索引。
 - **购物车角标缓存（2026-11-27，D37）**：新增 `GET /api/cart/count`，Redis Hash
   计数缓存（`its-my-go:cart:count:{userId}`，TTL 5 分钟 ±20%），顶栏 30 秒轮询不再
   每用户每分钟查 4 条 SQL；加购 / 改数量 / 删除 / 下单补账后失效；购物车页与下单
@@ -1667,7 +1675,50 @@ Windows PowerShell 5.1 对无 BOM 文件按系统 ANSI 解码，中文注释/字
 **规矩**：本地验证页面前，先跑完测试再启动 / 重启后端，不要一边跑服务一边 `mvn test`
 （要并行就接受「新接口首次访问可能 500」并重启一次）。
 
+### 5.45 ★ 换 Maven 镜像时别改 mirror id，否则本地缓存全废（2026-11-30 踩到）
+
+**现象**：拉 EasyExcel 依赖时 `maven.aliyun.com` 连接超时；临时 settings 里换成
+Maven Central 或华为镜像（mirror id 也跟着改）后，连**本地已存在**的插件 jar 都报
+`Could not transfer ... .tmp -> .jar`，构建直接失败。
+
+**原因**：本地仓库 `_remote.repositories` 记录了每个 artifact 来自哪个 repository id。
+mirror id 一改（如 `central-direct` / `huaweicloud`），Maven 认为缓存里的 artifact
+不属于当前仓库，于是重新下载；网络又不通，就卡死。
+
+**解决**：临时 settings **保留 `id=aliyunmaven`**，只把 `<url>` 换成可用镜像
+（如 `https://repo.huaweicloud.com/repository/maven/`），缓存立即复用：
+`./mvnw -s /tmp/aliyun-id-huawei-url.xml test`。
+**规矩**：换镜像只换 URL，别换 mirror id；临时 settings 放 `/tmp`，不要提交。
+
 ## 6. 历史记录
+
+### 2026-11-30 · 数据报表导出（M-report，V47 / D52）
+
+**需求（用户敲定）**：平台管理端 + 商家后台都做；四类报表——销售汇总（按日）、
+商品销售（按商品 / SKU）、商户经营汇总（仅平台）、售后汇总（按日 / 店铺）；
+CSV + Excel 两种格式；按筛选条件全量导出；新增报表权限码；Excel 用 EasyExcel；
+同步导出 + 单次 5000 行上限；独立报表页。
+
+**实现**：
+- 后端 `ReportService` / `ReportServiceImpl` 统一校验日期、`groupBy`、商家数据范围与
+  5000 行上限；`ReportProvider` 四个实现分别产出 `ReportData`；`ReportExporter`
+  策略提供 CSV（UTF-8 BOM、RFC4180 转义、公式注入防护）与 Excel（EasyExcel 4.0.3）。
+- `DataReportMapper` 承载四类聚合 SQL（与个人消费报告的 `ReportMapper` 分开）；
+  退款口径 = 售后单已退款 + 旧整单退款，商品退款只到售后明细。
+- V47：新增 `admin:report:view` / `admin:report:export`，映射 SUPER_ADMIN / OPERATOR /
+  FINANCE（CUSTOMER_SERVICE 不给）；补 `orders(paid_at)`、`orders(created_at)`、
+  `after_sales(refunded_at)`、`after_sales(created_at)` 四个索引。
+- 前端：管理端 `/admin/reports`、商家端 `/merchant/reports` 共用 `Reports.vue`，
+  动态表头、日期 / 店铺 / 售后分组筛选、预览 200 行、导出按钮按权限码显隐。
+- 测试：`DataReportControllerTest` 7 条覆盖四类报表聚合、商家隔离与越权、日期校验、
+  200 行预览上限、CSV BOM / 内容、Excel 用 POI 读回。
+
+**验证**：后端全量 **410 通过 / 0 失败**（首次全量时既有 `AgentActionControllerTest`
+一条用例偶发 MySQL 死锁，单跑与第二次全量均通过）；前端 `type-check` 与 Vitest 64 条通过；
+用测试库在 8081 起后端、5175 起前端实机走查：管理端四个页签、商家端三个页签正常渲染，
+管理端 CSV（BOM + 表头）/ Excel（PK 头、4.5KB）与商家端 CSV 均能下载，商家访问
+`merchant-summary` 返回 403；临时账号与缓存已清理。Apifox 已建 4 个接口与 16 条
+正向 / 负向 / 边界值 / 安全性用例（MCP 不提供运行用例能力，未在 Apifox 端执行）。
 
 ### 2026-11-28 · 抽奖奖项编辑 / 删除
 

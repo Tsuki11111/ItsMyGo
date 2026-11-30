@@ -3592,3 +3592,86 @@ Vitest 13/13、`npm run build` 通过。
 - `OrderCouponTest.rateCouponDiscountsByPercentage`：7 折券对 100 元商品减 30、实付 70；
 - 前端 `checkin.spec.ts`：工作日 / 周末能量、月历补位、整月能量合计；
   `coupon.spec.ts`：满减 / 折扣文案与格式化；`lotteryState.spec.ts` 增加额外次数 2 条。
+
+### 3.60 数据报表导出（`ReportServiceImpl` / `DataReportMapper` / `ReportProvider`，2026-11-30，V47 / D52）
+
+**入口与权限**
+
+- 管理端：`GET /api/admin/reports/{type}` 预览、`GET /api/admin/reports/{type}/export` 导出；
+  类级 `@PreAuthorize("hasAuthority('admin:report:view')")`，导出方法覆盖为
+  `admin:report:export`；
+- 商家端：`GET /api/merchant/reports/{type}`、`/export`，`/api/merchant/**` 先由
+  `SecurityConfig` 限制 `hasRole("MERCHANT")`，控制器再用 `CurrentUser.isMerchant()` 兜底；
+- V47 新增 `admin:report:view` / `admin:report:export`，映射给 `SUPER_ADMIN` / `OPERATOR` /
+  `FINANCE`，`CUSTOMER_SERVICE` 不分配；
+- `ReportScope`（`admin` / `merchantId`）由控制器构造，`ReportServiceImpl` 统一把
+  `merchantId` 收敛为「商家端登录态本店」或「管理端 query 筛选」，商家端请求里的
+  `merchantId` 参数不生效。
+
+**报表提供者（D52）**
+
+```
+ReportProvider.data(scope, query, limit) -> ReportData(title, headers, rows)
+  SalesSummaryProvider / ProductSalesProvider
+  MerchantSummaryProvider / AfterSalesSummaryProvider
+```
+
+- `ReportServiceImpl` 负责：类型解析、日期校验（必填、from ≤ to、跨度 ≤ 366 天）、
+  `groupBy` 校验、商家端禁止商户经营汇总、`ReportData` 取数、预览截前 200 行、
+  导出 `MAX_ROWS = 5000`；
+- 行值保留原始类型：计数 `Long`、金额 `BigDecimal`、日期 / 文本 `String`；
+  CSV 与 Excel 共用同一份 `ReportData`，Excel 里金额是可求和的数字；
+- `ReportFormats` 统一金额 `setScale(2, HALF_UP)` 与空值处理；按日报表在内存里补齐
+  区间内每一天（无数据为 0）。
+
+**口径实现**
+
+| 报表 | 关键 SQL / 规则 |
+|---|---|
+| 销售汇总 | `dailyPaidSales` 按 `paid_at` 汇总已支付集合；`dailyCreatedOrders` 按 `created_at` 排除 `CREATING` / `CREATE_FAILED`；`dailyRefunds` 用 `UNION ALL` 合并「售后单 `refunded_at`」与「旧整单退款 `refund_handled_at`」，后者 `NOT EXISTS` 售后单避免重复；客单价 = 成交额 ÷ 支付订单数 |
+| 商品销售 | `order_items JOIN orders` 按 `merchant_id + product_id + sku_id` 聚合；商品名 / 规格取快照 `MAX`（不因改名拆行）；退款 `LEFT JOIN` 已退款售后明细；当前库存 `MAX(product_skus.stock)`；旧整单退款没有订单项维度，不计入 |
+| 商户经营汇总 | 以 `merchants` 全表为驱动，分别聚合下单数 / 支付数 / 成交额 / 退款额 / 售后单数 / 当前在售商品数；按成交额降序；仅管理端 |
+| 售后汇总 | 按 `after_sales.created_at` 归集；已退款金额取这批申请中 `status = REFUNDED` 的 `refund_amount`；`groupBy=day` 补零、`groupBy=merchant` 按店铺聚合（仅管理端，只输出区间内有售后单的店铺） |
+
+**导出实现**
+
+- `ReportExporter` 接口 + `CsvReportExporter` / `ExcelReportExporter`；
+- CSV：UTF-8 BOM（`EF BB BF`）+ `\r\n`，逗号 / 引号 / 换行按 RFC 4180 转义；
+  文本字段以 `= + - @` 开头时前置单引号，防 Excel 公式注入，数字字段不受影响；
+- Excel：EasyExcel 4.0.3 写 `.xlsx`，`LongestMatchColumnWidthStyleStrategy` 自适应列宽；
+  head 为 `List<List<String>>`，行值原样写入；
+- 文件名 `{type}_{dateFrom}_{dateTo}.{ext}`（ASCII）；`Content-Disposition: attachment`；
+- 两种格式都在请求线程内生成 `byte[]`，不落盘、不建任务表；单次上限 5000 行。
+
+**数据库与索引（V47）**
+
+- 只加权限码与查询索引，不改表结构：
+  `orders(paid_at)`、`orders(created_at)`、`after_sales(refunded_at)`、
+  `after_sales(created_at)`；
+- 报表不缓存：管理端低频只读，统计必须反映最新交易；不引入 Redis 报表缓存。
+
+**前端**
+
+- `views/reports/Reports.vue` 由管理端 `/admin/reports` 与商家端 `/merchant/reports` 复用，
+  按 `route.path` 判断 scope；
+- 页签：销售汇总 / 商品销售 / 商户经营（仅管理端）/ 售后汇总；日期默认最近 30 天；
+  管理端可选店铺，售后页签可切换按日 / 按店铺；
+- 表格按后端 `headers` 动态渲染；金额列前端 `toFixed(2)`；显示总行数、预览行数与
+  5000 行上限提示；
+- 导出按钮按 `admin:report:export` 显隐（商家端不接 RBAC）；沿用 `api/http.ts` 的
+  `download`（带鉴权头 + blob 下载）；
+- 改筛选条件但未点「查询」时清空预览，导出按钮禁用，避免预览与导出条件不一致。
+
+**测试**
+
+- `DataReportControllerTest`（7 条）：销售汇总日聚合（下单 / 支付 / 成交 / 退款 / 客单价）、
+  商品销售 SKU 聚合与退款、商户经营汇总、商家数据隔离与越权、售后汇总按日 / 按店铺、
+  日期校验与 200 行预览上限、CSV BOM + 表头 + 内容、Excel 用 POI 读回校验、非管理员 403；
+- 全量后端测试数见 HANDOFF §1；前端 `vue-tsc` 通过。
+
+**已知边界**
+
+- 超过 5000 行直接截断，页面提示「已达导出上限」；要支持更大数据量需改异步任务；
+- 商品销售 / 售后明细不含旧整单退款（旧接口没有订单项维度）；
+- 商品名 / 规格是订单快照，改名后取区间内快照最大值，可能与当前商品名不一致；
+- 报表只读，不写审计（与现有订单导出行为一致）。

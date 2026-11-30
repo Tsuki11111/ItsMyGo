@@ -77,6 +77,7 @@ const router = createRouter({
       meta: { requiresMerchant: true },
       children: [
         { path: 'dashboard', name: 'merchant-dashboard', component: () => import('@/views/merchant/Dashboard.vue') },
+        { path: 'reports', name: 'merchant-reports', component: () => import('@/views/reports/Reports.vue') },
         { path: 'products', name: 'merchant-products', component: () => import('@/views/merchant/Products.vue') },
         { path: 'orders', name: 'merchant-orders', component: () => import('@/views/merchant/Orders.vue') },
         { path: 'after-sales', name: 'merchant-after-sales', component: () => import('@/views/merchant/AfterSales.vue') },
@@ -113,6 +114,7 @@ const router = createRouter({
       meta: { requiresAdmin: true },
       children: [
         { path: 'dashboard', name: 'admin-dashboard', component: () => import('@/views/admin/Dashboard.vue') },
+        { path: 'reports', name: 'admin-reports', component: () => import('@/views/reports/Reports.vue') },
         { path: 'users', name: 'admin-users', component: () => import('@/views/admin/Users.vue') },
         { path: 'audit-logs', name: 'admin-audit-logs', component: () => import('@/views/admin/AuditLogs.vue') },
         { path: 'categories', name: 'admin-categories', component: () => import('@/views/admin/Categories.vue') },

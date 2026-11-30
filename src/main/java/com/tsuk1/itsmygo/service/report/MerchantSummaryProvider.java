@@ -1,0 +1,127 @@
+package com.tsuk1.itsmygo.service.report;
+
+import com.tsuk1.itsmygo.common.ResultCode;
+import com.tsuk1.itsmygo.common.exception.BizException;
+import com.tsuk1.itsmygo.dto.report.MerchantAmountRow;
+import com.tsuk1.itsmygo.dto.report.ReportData;
+import com.tsuk1.itsmygo.dto.report.ReportQuery;
+import com.tsuk1.itsmygo.dto.report.ReportScope;
+import com.tsuk1.itsmygo.dto.report.ReportType;
+import com.tsuk1.itsmygo.entity.Merchant;
+import com.tsuk1.itsmygo.mapper.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.DataReportMapper;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 商户经营汇总（仅平台）：按店铺汇总订单、成交、退款、售后与在售商品。
+ *
+ * <p>包含全部店铺（含未审核 / 已禁用），用「店铺状态」列区分；
+ * 没有交易的店铺也会输出 0 值行，便于看到完整商户盘子。</p>
+ */
+@Component
+public class MerchantSummaryProvider implements ReportProvider {
+
+    private static final List<String> HEADERS = List.of(
+            "店铺ID", "店铺名", "店铺状态", "下单数", "支付订单数",
+            "成交额", "退款额", "净成交额", "售后单数", "在售商品数");
+
+    private final DataReportMapper reportMapper;
+    private final MerchantMapper merchantMapper;
+
+    public MerchantSummaryProvider(DataReportMapper reportMapper, MerchantMapper merchantMapper) {
+        this.reportMapper = reportMapper;
+        this.merchantMapper = merchantMapper;
+    }
+
+    @Override
+    public ReportType type() {
+        return ReportType.MERCHANT_SUMMARY;
+    }
+
+    @Override
+    public ReportData data(ReportScope scope, ReportQuery query, int limit) {
+        if (!scope.admin()) {
+            throw new BizException(ResultCode.FORBIDDEN, "商户经营汇总仅平台管理端可用");
+        }
+
+        Map<Long, MerchantAmountRow> created = ReportFormats.byMerchant(
+                reportMapper.merchantCreatedOrders(query.start(), query.endExclusive()));
+        Map<Long, MerchantAmountRow> paid = ReportFormats.byMerchant(
+                reportMapper.merchantPaidSales(query.start(), query.endExclusive()));
+        Map<Long, MerchantAmountRow> refunds = ReportFormats.byMerchant(
+                reportMapper.merchantRefunds(query.start(), query.endExclusive()));
+        Map<Long, MerchantAmountRow> afterSales = ReportFormats.byMerchant(
+                reportMapper.merchantAfterSaleCounts(query.start(), query.endExclusive()));
+        Map<Long, MerchantAmountRow> onSale = ReportFormats.byMerchant(
+                reportMapper.merchantOnSaleProducts());
+
+        List<Summary> summaries = new ArrayList<>();
+        for (Merchant merchant : merchantMapper.selectList(null)) {
+            Long id = merchant.getId();
+            BigDecimal gmv = ReportFormats.money(amountOf(paid.get(id)));
+            BigDecimal refund = ReportFormats.money(amountOf(refunds.get(id)));
+            summaries.add(new Summary(
+                    id,
+                    ReportFormats.text(merchant.getName()),
+                    statusLabel(merchant.getStatus()),
+                    ReportFormats.count(countOf(created.get(id))),
+                    ReportFormats.count(countOf(paid.get(id))),
+                    gmv,
+                    refund,
+                    gmv.subtract(refund),
+                    ReportFormats.count(countOf(afterSales.get(id))),
+                    ReportFormats.count(countOf(onSale.get(id)))));
+        }
+
+        summaries.sort(Comparator.comparing(Summary::gmv).reversed()
+                .thenComparing(Summary::merchantId));
+
+        List<List<Object>> rows = new ArrayList<>(summaries.size());
+        for (Summary summary : summaries) {
+            rows.add(List.of(summary.merchantId(), summary.name(), summary.status(),
+                    summary.orderCount(), summary.paidOrderCount(), summary.gmv(),
+                    summary.refundAmount(), summary.netAmount(), summary.afterSaleCount(),
+                    summary.onSaleProducts()));
+            if (rows.size() >= limit) {
+                break;
+            }
+        }
+        return new ReportData(type().title(), HEADERS, rows);
+    }
+
+    private BigDecimal amountOf(MerchantAmountRow row) {
+        return row == null ? null : row.getAmount();
+    }
+
+    private Long countOf(MerchantAmountRow row) {
+        return row == null ? null : row.getCount();
+    }
+
+    private String statusLabel(String status) {
+        if (Merchant.PENDING.equals(status)) {
+            return "待审核";
+        }
+        if (Merchant.ACTIVE.equals(status)) {
+            return "营业中";
+        }
+        if (Merchant.REJECTED.equals(status)) {
+            return "已驳回";
+        }
+        if (Merchant.DISABLED.equals(status)) {
+            return "已禁用";
+        }
+        return ReportFormats.text(status);
+    }
+
+    private record Summary(Long merchantId, String name, String status,
+                           long orderCount, long paidOrderCount,
+                           BigDecimal gmv, BigDecimal refundAmount, BigDecimal netAmount,
+                           long afterSaleCount, long onSaleProducts) {
+    }
+}

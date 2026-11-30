@@ -33,6 +33,7 @@
         <grpc.version>1.68.2</grpc.version>
         <protobuf.version>3.25.5</protobuf.version>
         <logstash-logback.version>8.1</logstash-logback.version>
+        <easyexcel.version>4.0.3</easyexcel.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -121,6 +122,13 @@
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-webp</artifactId>
             <version>3.15.3</version>
+        </dependency>
+
+        <!-- 数据报表 Excel 导出：EasyExcel 4.0.3（间接带 Apache POI）；CSV 手写不依赖它 -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>easyexcel</artifactId>
+            <version>${easyexcel.version}</version>
         </dependency>
 
         <dependency>

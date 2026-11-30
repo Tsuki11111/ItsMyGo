@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound, ChatLineRound, DataBoard, Discount, Goods, RefreshLeft, Shop, Tickets } from '@element-plus/icons-vue'
+import { ChatDotRound, ChatLineRound, DataBoard, Discount, Goods, RefreshLeft, Shop, Tickets, TrendCharts } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import { useChatStore } from '@/stores/chat'
 import { useUserStore } from '@/stores/user'
@@ -14,6 +14,7 @@ const chatStore = useChatStore()
 
 const MENU = [
   { path: '/merchant/dashboard', label: '经营概览', icon: DataBoard },
+  { path: '/merchant/reports', label: '数据报表', icon: TrendCharts },
   { path: '/merchant/messages', label: '消息', icon: ChatLineRound },
   { path: '/merchant/products', label: '商品管理', icon: Goods },
   { path: '/merchant/orders', label: '订单管理', icon: Tickets },

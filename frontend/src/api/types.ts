@@ -910,6 +910,27 @@ export interface AdminDashboardView {
   lowStockList: AdminDashboardLowStock[]
 }
 
+/** 数据报表预览（管理端 / 商家端共用）；金额列由后端返回数字，不再二次格式化 */
+export interface ReportView {
+  type: string
+  title: string
+  headers: string[]
+  rows: Array<Array<string | number>>
+  /** 实际查询行数（最多 5000） */
+  totalRows: number
+  /** 是否触发了 5000 行导出上限 */
+  truncated: boolean
+}
+
+export interface ReportQuery {
+  dateFrom: string
+  dateTo: string
+  merchantId?: number
+  groupBy?: 'day' | 'merchant'
+}
+
+export type ReportFormat = 'csv' | 'xlsx'
+
 /** 入驻申请 / 店铺资料修改 */
 export interface MerchantPayload {
   name: string

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Aim, Calendar, ChatDotRound, ChatLineRound, Collection, DataAnalysis, DataBoard, Discount, Document, Goods, Key, Menu as MenuIcon, Present, RefreshLeft, Shop, Tickets, User } from '@element-plus/icons-vue'
+import { Aim, Calendar, ChatDotRound, ChatLineRound, Collection, DataAnalysis, DataBoard, Discount, Document, Goods, Key, Menu as MenuIcon, Present, RefreshLeft, Shop, Tickets, TrendCharts, User } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import { useChatStore } from '@/stores/chat'
 import { usePermissionStore } from '@/stores/permission'
@@ -16,6 +16,7 @@ const permissionStore = usePermissionStore()
 
 const MENU = [
   { path: '/admin/dashboard', label: '数据概览', icon: DataBoard, perm: 'admin:dashboard:view' },
+  { path: '/admin/reports', label: '数据报表', icon: TrendCharts, perm: 'admin:report:view' },
   { path: '/admin/users', label: '用户管理', icon: User, perm: 'admin:user:view' },
   { path: '/admin/messages', label: '平台消息', icon: ChatLineRound, perm: 'admin:chat:view' },
   { path: '/admin/categories', label: '分类管理', icon: MenuIcon, perm: 'admin:product:view' },

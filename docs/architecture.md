@@ -87,6 +87,7 @@
 | 流式 | **SSE（`SseEmitter`）** | 浏览器侧只需单向推送；gRPC 事件流 → SSE | SSE 带不了 Authorization：聊天用一次性票据换 SSE（见 D12） |
 | 部署 | **Docker Compose + 离线镜像包** | 一键起全栈；内网 VM 不能拉 Docker Hub | 生产是演示环境，见 deployment.md 的缺口表 |
 | 日志 | **SLF4J + Logback**（Boot 默认；prod 用 logstash JSON encoder，dev 控制台 UTF-8） | 单模块不引入额外日志框架；JSON 便于将来接采集；traceId 由 MDC 统一注入 | 不引入 ELK / Loki / Prometheus（演示环境无集中平台）；详见 §3.8 与 implementation §3.28 |
+| 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.x** | CSV 零依赖、Excel 用户可直接打开；EasyExcel 流式写、API 比裸 POI 简单 | 新增一个依赖（间接带 POI）；只支持同步导出 + 5000 行上限，大数据量需换异步任务（D52） |
 
 **Boot 4 的四个结构化差异**（动手前必读）：自动配置拆成独立模块、Jackson 3 包名 `tools.jackson`、
 MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 HANDOFF §5.1–§5.4、§5.9。
@@ -355,6 +356,24 @@ Micrometer + Prometheus 暴露指标，OTel 接 trace。
 - 图片对象暂不删除（订单快照可能引用），后续做对象存储清理任务；
 - 定时任务默认关闭 + dry-run，先出报告再执行（见 D27 / implementation §3.46）。
 
+### 3.10 数据报表导出（M-report）
+
+四类只读聚合报表：销售汇总（按日）、商品销售（按商品 / SKU）、商户经营汇总（仅平台）、
+售后汇总（按日 / 店铺）。两端共用一套报表能力：
+
+```
+GET /api/admin/reports/{type}          → 预览（表头 + 前 200 行）
+GET /api/admin/reports/{type}/export   → CSV / XLSX 同步下载
+GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自登录态
+```
+
+- **报表提供者策略**：四类报表各实现一个 `ReportProvider`（表头 + 聚合行），
+  service 统一做日期校验、5000 行上限、权限与格式分派；控制器只做参数接收与文件响应。
+- **口径**：成交按支付时间、退款按售后单退款完成时间；旧整单退款与售后单退款不重复计算；
+  商品退款只能到 SKU 粒度，旧整单退款不分摊到订单项（requirements §2.18）。
+- **不缓存**：管理端低频只读，统计必须反映最新交易；V47 只补查询索引，不新增缓存层。
+- **同步导出**：单次最多 5000 行，直接写响应流，不落盘、不建任务表（D52）。
+
 ## 4. 接口与契约概览
 
 ### 4.1 对外 REST
@@ -476,7 +495,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ---
 
-## 6. 决策记录（D1–D51）
+## 6. 决策记录（D1–D52）
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
@@ -531,6 +550,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | D49 | 优惠券增加**折扣券类型**：`discount_type`（`AMOUNT` / `RATE`）+ `discount_rate`；用户券快照同样带类型与折扣率；订单优惠按商户分组计算——满减取 `min(discountAmount, 组总额)`，折扣取 `组总额 × (1 - rate)` 保留 2 位且不超过组总额 | 签到宝箱奖励包含「7 折券」，现有满减模型无法表达百分比折扣；快照折扣率保证模板修改不影响已发券；按组计算与现有按商户拆单的优惠分摊一致；退款仍基于订单 `discount_amount` 快照，不需要改分摊逻辑 | 2026-11-30 落地（V46） |
 | D50 | 抽奖增加**额外次数**：`user_lottery_chances` 余额；今天基础机会未用先用基础（`draw_no = 1`），已用则条件扣减 1 次额外机会（`balance >= 1`）；`lottery_draw_records` 增加 `draw_no`，唯一键改为 `(activity_id, user_id, draw_date, draw_no)` | 签到宝箱要发「抽奖机会」，而 D42 的每人每天一次由唯一键卡死；`draw_no` 让同一天多次抽奖在 MySQL 层可表达且并发可控；扣次数用条件更新避免超发，记录唯一键兜底重复插入；Redis 资格 Set 继续只表示「基础机会已用」 | 2026-11-30 落地（V46） |
 | D51 | 签到宝箱做成**全局 5 档配置**（`checkin_chests` + `checkin_chest_rewards`），管理端可改门槛、启用与奖励组合；领取记录 `checkin_chest_claims(user_id, claim_month, chest_id)` 唯一键防重；迁移预置 4 张内部券模板与默认 5 档配置，券模板 `visible = 0` 不在领券中心展示 | 宝箱规则固定但门槛 / 奖励需要运营可调；全局模板比按月配置简单，符合当前需求；内部券避免用户从领券中心直接领走签到奖励；领取记录按月 + 宝箱唯一，重复领取返回 400 | 2026-11-30 落地（V46） |
+| D52 | 数据报表采用「**统一报表端点 + `ReportProvider` 策略 + 同步导出**」：`/api/admin/reports/{type}`、`/api/merchant/reports/{type}` 预览，`/export?format=csv\|xlsx` 下载；CSV 手写 UTF-8 BOM、Excel 用 EasyExcel；预览 200 行、导出 5000 行上限；报表只读不缓存，V47 补 `orders.paid_at` / `orders.created_at` / `after_sales.refunded_at` / `after_sales.created_at` 索引；新增 `admin:report:view` / `admin:report:export` 权限码 | 四类报表的筛选、权限、限额与文件写出完全相同，差异只在聚合 SQL 与列；用 Provider 收拢差异，避免 16 个重复控制器方法和两套 CSV / Excel 写出。同步导出匹配当前数据量级与单实例，异步任务表 + 文件存储 + 轮询对演示项目收益不足；报表不缓存是因为管理端读取频率低、统计必须反映最新交易。新权限码复用现有 RBAC 与商家本店隔离 | 已落地（2026-11-30）；代价：请求线程内生成文件，超过 5000 行只能截断，将来要支持大数据量需改异步任务 |
 
 **三条业务红线**（做任何功能都成立）：
 

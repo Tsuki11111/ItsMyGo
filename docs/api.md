@@ -2081,3 +2081,95 @@ rewards: [{id, rewardType, couponId, couponName, amount}]}`
   抽奖机会 `amount` 1–99，所有抽奖活动通用、长期有效；
 - 能量门槛必须大于 0；停用后顾客端不再展示该宝箱，已领取记录不受影响。
 
+## 30. 数据报表导出（2026-11-30，M-report / V47）
+
+管理端与商家端共用四类只读汇总报表；商家端数据范围由登录态强制为本店。
+
+### 30.1 接口
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| GET | `/api/admin/reports/{type}` | `admin:report:view` | 报表预览 |
+| GET | `/api/admin/reports/{type}/export` | `admin:report:export` | 导出文件 |
+| GET | `/api/merchant/reports/{type}` | 商家登录 | 本店报表预览 |
+| GET | `/api/merchant/reports/{type}/export` | 商家登录 | 本店报表导出 |
+
+`type` ∈ `sales-summary` / `product-sales` / `merchant-summary` / `after-sales-summary`；
+`merchant-summary` 仅管理端，商家端访问返回 `code=403`。
+
+**查询参数**
+
+| 参数 | 必填 | 说明 |
+|---|---|---|
+| `dateFrom` / `dateTo` | 是 | `YYYY-MM-DD`，闭区间，跨度 1–366 天 |
+| `merchantId` | 否 | 仅管理端；销售汇总 / 商品销售 / 售后汇总可用 |
+| `groupBy` | 否 | 仅售后汇总：`day`（默认）/ `merchant`（仅管理端） |
+| `format` | 否 | 导出格式：`csv`（默认）/ `xlsx` |
+
+**预览响应** `Result<ReportView>`：
+
+```json
+{
+  "code": 200,
+  "data": {
+    "type": "sales-summary",
+    "title": "销售汇总",
+    "headers": ["日期", "下单数", "支付订单数", "成交额", "退款额", "净成交额", "客单价"],
+    "rows": [["2020-01-02", 1, 1, 88.00, 0.00, 88.00, 88.00]],
+    "totalRows": 1,
+    "truncated": false
+  }
+}
+```
+
+- `rows` 最多 200 行；`totalRows` 是实际查询行数（最多 5000）；
+- `truncated=true` 表示已达到 5000 行导出上限；
+- 金额是数字（BigDecimal），前端按两位小数展示。
+
+**导出响应**：直接返回文件流（不套 `Result`）。
+
+- CSV：`text/csv;charset=UTF-8`，带 UTF-8 BOM；
+- Excel：`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`；
+- `Content-Disposition: attachment; filename="{type}_{dateFrom}_{dateTo}.{ext}"`；
+- 空数据也输出表头；单次最多 5000 行。
+
+### 30.2 报表列与口径
+
+**销售汇总（按日）**
+
+`日期, 下单数, 支付订单数, 成交额, 退款额, 净成交额, 客单价`
+
+- 下单数按 `created_at`，排除 `CREATING` / `CREATE_FAILED`；
+- 支付订单数 / 成交额按 `paid_at`，状态 `PAID/SHIPPED/COMPLETED/REFUNDING/REFUNDED`；
+- 退款额 = 售后单 `refunded_at` 当天的 `refund_amount` + 旧整单退款
+  （`REFUNDED` 且 `refund_handled_at` 当天、无售后单）的 `refunded_amount`；
+- 净成交额 = 成交额 − 退款额；客单价 = 成交额 ÷ 支付订单数（0 单为 0.00）；
+- 区间内每天一行，无数据补 0。
+
+**商品销售（按商品 / SKU）**
+
+`店铺（仅平台）, 商品ID, 商品名, SKU ID, 规格, 销量, 销售额, 退款件数, 退款金额, 当前库存`
+
+- 销量 / 销售额来自已支付订单的订单项快照（销售额为优惠前小计）；
+- 退款件数 / 金额来自 `refunded_at` 在区间内、`REFUNDED` 的售后明细；
+  旧整单退款没有订单项维度，不计入；
+- 当前库存为查询时的 `product_skus.stock`；SKU 已删除为空；
+- 按销售额降序。
+
+**商户经营汇总（仅平台）**
+
+`店铺ID, 店铺名, 店铺状态, 下单数, 支付订单数, 成交额, 退款额, 净成交额, 售后单数, 在售商品数`
+
+- 以全部店铺为驱动（含非 ACTIVE），按成交额降序；
+- 售后单数按 `after_sales.created_at`；在售商品数为当前快照。
+
+**售后汇总（按日 / 店铺）**
+
+按日：`日期, 售后单数, 申请金额, 已退款金额, 仅退款单数, 退货退款单数, 处理中单数, 已驳回单数, 已取消单数`
+
+按店铺：`店铺ID, 店铺名, 售后单数, 申请金额, 已退款金额, 仅退款单数, 退货退款单数, 处理中单数, 已驳回单数, 已取消单数`
+
+- 售后单按 `created_at` 归集；已退款金额取这批单中 `REFUNDED` 的 `refund_amount`；
+- 处理中 = `PENDING_REVIEW / WAITING_RETURN / RETURN_SHIPPED`；
+- 按日模式补零；按店铺模式只输出区间内有售后单的店铺。
+
