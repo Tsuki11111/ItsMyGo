@@ -42,3 +42,12 @@
 ## 覆盖的主链路
 
 `JWT → 身份快照 → RBAC` → `商品/SKU → 购物车` → `按商户拆单 → buildCheckoutPlan → persistOrders → finishCheckout` → `支付 → 库存预扣/CAS → 超时关单 → 售后/退款` → `通知/SSE` → `gRPC Agent → 草稿 → 用户确认 → Java 执行`。
+
+## 项目介绍片
+
+[`itsmygo-promo.mp4`](itsmygo-promo.mp4)（1920×1080 / 30fps / 43.0s，18MB，faststart 可直接网页播放）——用 [video-shotcraft](https://vincentwei1021.github.io/video-shotcraft/) 的「自主自由创作」模式做的产品片，Remotion 4 渲染。
+
+- **结构**：品牌开场 → 首页升降揭示 → 字卡 → 跨店购物车（按店拆单、逐单支付）→ 商品详情/问大家 → 字卡 → 交易底座（Redis 预扣 / MQ 补账 / TTL 关单）→ AI 客服「买小购」→ 平台后台 → 收尾合影。
+- **素材**：页面全部来自本仓库 `docs/screenshots` 的公开演示截图；购物车 / 客服 / 交易底座是产品内没有对应页面的部分，按非复刻场景手搓 UI。
+- **声音**：Freesound CC0 音效（来源见工程内 `FREESOUND-CREDITS.md`）+ Mixkit BGM；另有一版无 BGM（保留音效）供后期自配音乐。
+- **工程位置**：`D:\IdeaProjects\ItsMyGo-video\itsmygo-promo`（不在本仓库内，体积大）。改文案 / 时长 / 音效可用 video-shotcraft 的动效工作台多轨编辑后重新导出。

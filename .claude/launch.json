@@ -7,6 +7,17 @@
       "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
       "port": 5173,
       "autoPort": true
+    },
+    {
+      "name": "visualization",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "4321", "--directory", "visualization"],
+      "port": 4321
+    },
+    {
+      "name": "workbench",
+      "url": "http://localhost:5198",
+      "port": 5198
     }
   ]
 }
