@@ -13,7 +13,7 @@ import { fetchShop } from '@/api/shop'
 import { useBadgeStore } from '@/stores/badge'
 import { useUserStore } from '@/stores/user'
 import type { Address, CartItemView, Product, ProductSku, UserCouponView } from '@/api/types'
-import { couponRuleText } from '@/utils/coupon'
+import { buildCouponSelections, couponRuleText } from '@/utils/coupon'
 
 const route = useRoute()
 const router = useRouter()
@@ -251,9 +251,7 @@ async function submitOrder() {
 
   submitting.value = true
   try {
-    const coupons = groups.value
-      .filter((group) => group.couponId !== null)
-      .map((group) => ({ merchantId: group.merchantId, userCouponId: group.couponId! }))
+    const coupons = buildCouponSelections(groups.value)
 
     // 从购物车结算**不传 items**，后端按购物车勾选行分组拆单；
     // 立即购买才传 items，且只属于一个店铺。
@@ -366,6 +364,7 @@ async function onAddressSaved(address: Address) {
           <el-select
             v-model="group.couponId"
             clearable
+            :value-on-clear="null"
             placeholder="不使用优惠券"
             style="width: 380px"
           >

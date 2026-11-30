@@ -1090,6 +1090,11 @@ WHERE used_order_id = ? AND status = 'USED'
 3. 按 skuId 排序预扣库存，逐组插订单、条件 markUsed 券、插明细
 4. 清一次购物车勾选行，返回 `CheckoutView{orders:[...]}`（一个商家一单）
 
+**前端提交**：结算页每个店铺分组最多选一张券，`buildCouponSelections` 只把**真正选中**
+的组放进 `coupons`；未选 / 清空的组不提交。⚠️ el-select `clearable` 清空时写的是
+`undefined` 而不是 `null`，判断要用 `!= null`，否则序列化会丢掉 `userCouponId`，
+后端 `@NotNull` 报「优惠券不能为空」（见 HANDOFF §5.46）。
+
 **事务回补**：整个拆单在一个 `@Transactional` 里。Redis 预扣与提交令牌归还除了业务 catch，
 还注册 `TransactionSynchronization.afterCompletion(ROLLED_BACK)` —— 提交阶段失败也能回补；
 用 `AtomicBoolean` 防止业务 catch 与事务回调重复回补。每个子订单独立支付、

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { couponRateText, couponRuleText, couponThresholdText, isRateCoupon } from './coupon'
+import {
+  buildCouponSelections,
+  couponRateText,
+  couponRuleText,
+  couponThresholdText,
+  isRateCoupon,
+} from './coupon'
 
 describe('coupon utils', () => {
   it('满减券按金额展示', () => {
@@ -27,5 +33,29 @@ describe('coupon utils', () => {
   it('门槛文案', () => {
     expect(couponThresholdText(0)).toBe('无门槛')
     expect(couponThresholdText(100)).toBe('满 ¥100.00 可用')
+  })
+})
+
+describe('buildCouponSelections', () => {
+  it('只提交真正选中的券', () => {
+    expect(buildCouponSelections([
+      { merchantId: 1, couponId: 10 },
+      { merchantId: 2, couponId: null },
+    ])).toEqual([{ merchantId: 1, userCouponId: 10 }])
+  })
+
+  it('清空后的 undefined 不能漏进提交参数（回归：优惠券不能为空）', () => {
+    expect(buildCouponSelections([
+      { merchantId: 1, couponId: undefined },
+      { merchantId: 2 },
+      { merchantId: 3, couponId: 12 },
+    ])).toEqual([{ merchantId: 3, userCouponId: 12 }])
+  })
+
+  it('全部未选券时提交空数组', () => {
+    expect(buildCouponSelections([
+      { merchantId: 1, couponId: null },
+      { merchantId: 2, couponId: undefined },
+    ])).toEqual([])
   })
 })

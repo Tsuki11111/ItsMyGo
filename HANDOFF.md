@@ -1535,6 +1535,18 @@ mirror id 一改（如 `central-direct` / `huaweicloud`），Maven 认为缓存�
 `./mvnw -s /tmp/aliyun-id-huawei-url.xml test`。
 **规矩**：换镜像只换 URL，别换 mirror id；临时 settings 放 `/tmp`，不要提交。
 
+### 5.46 ★ el-select 清空给的是 `undefined`，不是 `null`（2026-11-30 踩到）
+
+结算页「选了优惠券再点 × 清空」后提交，后端报「优惠券不能为空」——用户以为
+「不用券也不行」。Element Plus 的 clearable select 默认 `value-on-clear` 是
+`undefined`；前端 `filter(couponId !== null)` 放过了 undefined，JSON 序列化又把
+undefined 字段丢掉，后端 `@NotNull` 就报错。
+
+修法：判断用 `!= null`（同时挡 null / undefined），并给 el-select 加
+`:value-on-clear="null"`；抽了纯函数 `buildCouponSelections` 并有回归用例。
+以后凡是用 clearable select 的值做请求参数，都按这个来。
+
+
 ## 6. 历史记录
 
 > 一行一条，只保留标题与关键点；完整背景 / 改动 / 验证见 `git log`（按日期或标题检索）。

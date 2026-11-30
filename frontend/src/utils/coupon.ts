@@ -31,3 +31,28 @@ export function couponRuleText(coupon: CouponTermsLike): string {
   }
   return `${prefix}减 ¥${(coupon.discountAmount ?? 0).toFixed(2)}`
 }
+
+/** 结算页每个店铺分组的选券状态。couponId 允许 undefined：el-select 清空时写的就是 undefined */
+export interface CouponGroupLike {
+  merchantId: number
+  couponId?: number | null
+}
+
+export interface CouponSelectionPayload {
+  merchantId: number
+  userCouponId: number
+}
+
+/**
+ * 下单提交用的券参数：只带**真正选中**的券。
+ *
+ * ⚠️ 不能只判断 `!== null` —— Element Plus 的 clearable select 清空时把值写成
+ * `undefined`（value-on-clear 默认值），`!== null` 会放它过去，JSON 序列化又把
+ * undefined 字段丢掉，后端 `@NotNull` 就会报「优惠券不能为空」。
+ * 用户「选了券再清空」就会踩到，所以这里用 `!= null` 同时挡掉 null 和 undefined。
+ */
+export function buildCouponSelections(groups: CouponGroupLike[]): CouponSelectionPayload[] {
+  return groups
+    .filter((group) => group.couponId != null)
+    .map((group) => ({ merchantId: group.merchantId, userCouponId: group.couponId as number }))
+}
