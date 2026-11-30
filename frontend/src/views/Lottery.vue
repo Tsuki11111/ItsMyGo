@@ -79,6 +79,8 @@ const hubLabel = computed(() => {
   if (state.value === 'NOT_STARTED') return '未开始'
   if (state.value === 'ENDED') return '已结束'
   if (state.value === 'DRAWING') return '抽奖中'
+  // 基础机会已用、还有签到宝箱发的额外次数
+  if (record.value?.drawn) return '再抽一次'
   return userStore.isLoggedIn ? '抽奖' : '登录抽奖'
 })
 
@@ -181,6 +183,7 @@ function finishSpin() {
 
   const response = pendingResult.value
   if (!response) return
+  const previousExtra = record.value?.extraChances ?? 0
   record.value = {
     drawn: true,
     result: response.result,
@@ -189,11 +192,14 @@ function finishSpin() {
     prizeType: response.prizeType,
     prizeCode: response.prizeCode,
     drawnAt: new Date().toISOString(),
+    // 已经抽过基础机会说明这次消耗了一次额外次数；先本地扣减，再以服务端为准
+    extraChances: previousExtra > 0 ? previousExtra - 1 : previousExtra,
   }
   result.value = response
   resultVisible.value = true
   pendingResult.value = null
   void refreshPrizes()
+  void refreshRecord()
 }
 
 function onSpinEnd(event: TransitionEvent) {
@@ -258,7 +264,7 @@ onBeforeUnmount(() => {
               {{ countdownLabel }} {{ countdownText }}
             </span>
           </div>
-          <p class="rules">每人每天限抽 1 次 · 小额奖品权重更高 · 奖品抽完即止</p>
+          <p class="rules">每人每天 1 次免费机会 · 签到宝箱可得额外次数 · 奖品抽完即止</p>
         </div>
         <img class="hero-mascot" :src="lotteryMascot" alt="抽奖小助手" />
       </section>
@@ -273,6 +279,15 @@ onBeforeUnmount(() => {
           @draw="onDraw"
           @spin-end="onSpinEnd"
         />
+
+        <p
+          v-if="userStore.isLoggedIn && (record?.extraChances ?? 0) > 0"
+          class="extra-chances"
+        >
+          <el-icon><Ticket /></el-icon>
+          额外抽奖次数 <b>{{ record?.extraChances }}</b> 次
+          <RouterLink to="/checkin" class="extra-link">去签到攒次数</RouterLink>
+        </p>
 
         <div class="wheel-legend">
           <div
@@ -294,7 +309,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section v-if="state === 'DRAWN'" class="record-section">
+      <section v-if="record?.drawn" class="record-section">
         <div class="record-card" :class="{ win: record?.result === 'WIN' }">
           <el-icon class="record-icon">
             <Trophy v-if="record?.result === 'WIN'" />
@@ -317,7 +332,9 @@ onBeforeUnmount(() => {
                 去查看
               </router-link>
             </p>
-            <p v-if="record?.result !== 'WIN'" class="record-detail">这次没有抽中，机会已使用</p>
+            <p v-if="record?.result !== 'WIN'" class="record-detail">
+              这次没有抽中{{ (record?.extraChances ?? 0) > 0 ? '，还有额外机会可以继续抽' : '，机会已使用' }}
+            </p>
           </div>
         </div>
       </section>
@@ -458,6 +475,31 @@ onBeforeUnmount(() => {
   background: var(--c-card);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+.extra-chances {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.extra-chances b {
+  color: var(--c-pink);
+}
+
+.extra-link {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--c-pink);
+  text-decoration: none;
+}
+
+.extra-link:hover {
+  text-decoration: underline;
 }
 
 .wheel-legend {

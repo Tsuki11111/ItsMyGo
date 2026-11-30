@@ -23,6 +23,9 @@ public interface CouponService {
      */
     void issueForLottery(Long userId, Long couponId, Long drawRecordId);
 
+    /** 签到宝箱发券：来源记为 CHECKIN，sourceId 用宝箱领取记录 id */
+    void issueForCheckin(Long userId, Long couponId, Long claimId);
+
     PageResponse<UserCouponView> mine(Long userId, int page, int size, String status);
 
     /** 结算页预校验：未使用、未过期、门槛满足 */

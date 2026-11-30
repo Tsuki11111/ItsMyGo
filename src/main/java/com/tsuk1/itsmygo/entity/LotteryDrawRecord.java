@@ -11,8 +11,9 @@ import java.time.LocalDateTime;
 /**
  * 每次抽奖一条记录，包括「谢谢参与」。
  *
- * <p>{@code uk_activity_user_day (activity_id, user_id, draw_date)} 是「每人每天一次」
- * 的最终兜底：Redis 的资格 Set 只是快速闸门，丢了也能靠这个唯一键拒绝当天重复抽奖。</p>
+ * <p>{@code uk_activity_user_day_no (activity_id, user_id, draw_date, draw_no)}
+ * 是并发兜底：同一天第一次抽奖 draw_no = 1（基础机会），之后每次加 1
+ * （消耗签到宝箱发放的额外次数）。Redis 的资格 Set 只表示「基础机会已用」。</p>
  */
 @Data
 @TableName("lottery_draw_records")
@@ -25,8 +26,11 @@ public class LotteryDrawRecord {
 
     private Long userId;
 
-    /** 抽奖日期；一天一行，跨天可再抽 */
+    /** 抽奖日期；按天计算基础机会 */
     private LocalDate drawDate;
+
+    /** 当天第几次抽奖：1 = 基础机会，之后为额外次数 */
+    private Integer drawNo;
 
     /** 中奖项；谢谢参与时为 null */
     private Long prizeId;

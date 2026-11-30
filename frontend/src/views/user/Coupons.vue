@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchMyCoupons } from '@/api/coupon'
 import type { UserCouponView } from '@/api/types'
+import { couponRateText, couponThresholdText, isRateCoupon } from '@/utils/coupon'
 
 const router = useRouter()
 
@@ -43,10 +44,6 @@ function onPageChange(next: number) {
 function formatDate(value: string): string {
   return value.replace('T', ' ').slice(0, 10)
 }
-
-function thresholdText(item: UserCouponView): string {
-  return item.thresholdAmount > 0 ? `满 ¥${item.thresholdAmount.toFixed(2)} 可用` : '无门槛'
-}
 </script>
 
 <template>
@@ -83,9 +80,15 @@ function thresholdText(item: UserCouponView): string {
         :class="{ disabled: item.status !== 'UNUSED' }"
       >
         <div class="amount">
-          <span class="symbol">¥</span>
-          <span class="num">{{ item.discountAmount.toFixed(2) }}</span>
-          <span class="threshold">{{ thresholdText(item) }}</span>
+          <template v-if="isRateCoupon(item)">
+            <span class="num">{{ couponRateText(item) }}</span>
+            <span class="symbol">折</span>
+          </template>
+          <template v-else>
+            <span class="symbol">¥</span>
+            <span class="num">{{ item.discountAmount.toFixed(2) }}</span>
+          </template>
+          <span class="threshold">{{ couponThresholdText(item.thresholdAmount) }}</span>
         </div>
         <div class="detail">
           <p class="name">{{ item.couponName }}</p>

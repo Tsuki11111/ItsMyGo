@@ -3314,9 +3314,12 @@ Vitest 13/13、`npm run build` 通过。
   - `user_coupons` 增加 `source`（`CLAIM` / `LOTTERY`）与 `source_id`（领券为 0，抽奖为记录 id），
     唯一键改为 `uk_user_coupon_source (user_id, coupon_id, source, source_id)`；
   - 新建 `lottery_prize_claims`（实物领取单，一奖一单，`uk_draw_record`）；
+- **V46（签到宝箱）**：`lottery_draw_records` 增加 `draw_no`，唯一键改为
+  `uk_activity_user_day_no (activity_id, user_id, draw_date, draw_no)` —— 基础机会 `draw_no = 1`，
+  额外次数从 2 起；同时新建 `user_lottery_chances` 存额外次数余额（见 §3.59）；
 - `lottery_prizes` / `lottery_draw_records` 的 `activity_id` 继续指向 `activities.id`；
 - `lottery_draw_records`：
-  - `uk_activity_user_day`：一人一天一次的最终兜底；
+  - `uk_activity_user_day_no`：同一天同一顺位只能有一条记录的最终兜底；
   - `uk_prize_code (prize_code)`：奖券码全局唯一，谢谢参与写 NULL（MySQL 允许多个 NULL）；
   - 谢谢参与也写一条记录，保证「抽完扣次数」在 MySQL 里可追溯。
 
@@ -3324,7 +3327,7 @@ Vitest 13/13、`npm run build` 通过。
 
 | Key | 用途 |
 |---|---|
-| `its-my-go:lottery:participants:{activityId}:{yyyyMMdd}` | 当天已抽用户，快速路径；TTL 2 天 |
+| `its-my-go:lottery:participants:{activityId}:{yyyyMMdd}` | 当天参与名单缓存（只表示基础机会已用）；TTL 2 天 |
 | `its-my-go:lottery:prize-pool:{activityId}:{prizeId}` | 奖券码库存，`SPOP` 原子领奖 |
 | `its-my-go:lottery:winners:{activityId}` | 中奖名单缓存 |
 | `its-my-go:lottery:initialized:{activityId}:{prizeId}` | 奖池初始化标记 |
@@ -3348,19 +3351,25 @@ Vitest 13/13、`npm run build` 通过。
 **抽奖流程**（`LotteryServiceImpl.draw`）
 
 1. 校验活动存在、`type = LOTTERY`、`ACTIVE`、在开始 / 结束时间内；
-2. `SISMEMBER participants:{date}` 快速判断：今天已抽过就查 MySQL 当天记录直接返回；
+2. 资格以 **MySQL** 为准：查当天最新一条记录（`latestRecord`）；
+   - 没有记录：本次是基础机会，`draw_no = 1`；
+   - 有记录：调用 `LotteryChanceService.tryConsume` 原子扣 1 次额外次数，扣不到说明今天已抽完，
+     直接返回今天最新记录；扣到了则 `draw_no = 最新 draw_no + 1`；
 3. 确保奖池初始化；
 4. 在 `SCARD > 0` 的奖项里按 `weight` 加权选一个，`SPOP` 领奖券；选中的池子刚好被抢空就换下一个，
    全空则 `THANKS`；
 5. `LotteryFulfillmentService.persistAndFulfill` 在**同一个事务**里：
-   - 插入 `lottery_draw_records`（带 `draw_date`）；
+   - 插入 `lottery_draw_records`（带 `draw_date` / `draw_no`）；
    - 中奖则发奖：券类 `CouponService.issueForLottery` 写一张 `source=LOTTERY` 的用户券；
      实物类写一条 `lottery_prize_claims`（`PENDING_ADDRESS`）；
    - 发站内通知 `LOTTERY_WIN`；
    - 任一环节失败整笔回滚；
-   - `DuplicateKeyException` + 能查到本人当天记录 → 奖券放回池子，返回已有记录（幂等）；
-   - 其他异常 → 奖券放回池子，让用户重试；
+   - `DuplicateKeyException` + 能查到同一 `draw_no` 的记录 → 本次消耗的额外次数退回、
+     奖券放回池子，返回已落库的那条（幂等）；
+   - 其他异常 → 额外次数与奖券都退回，让用户重试；
 6. 成功后才写 `participants` / `winners` 缓存；缓存失败只记日志，不影响 MySQL 结果。
+   注意 Redis 不再做「今天抽过没有」的快速短路 —— 有额外次数时它无法区分能不能再抽，
+   所以每次抽奖固定查一次 MySQL 的当天记录。
 
 **奖品下发**
 
@@ -3430,7 +3439,8 @@ Vitest 13/13、`npm run build` 通过。
 
 - 路由 `/lottery/:activityId`，顶栏「活动中心」入口；当前活动与奖池匿名可看，抽奖 / 我的记录需登录；
 - 页面状态由纯函数 `utils/lotteryState.ts` 决定：未开始 / 可抽 / 抽奖中 / 已抽 / 已结束；
-  「已抽」只表示**今天**已抽，跨天自动恢复可抽；
+  「已抽」只表示**今天**基础机会已用，跨天自动恢复可抽；签到宝箱有额外次数时仍为可抽，
+  按钮显示「再抽一次」，转盘上方显示剩余次数（见 §3.59）；
 - 转盘用 `conic-gradient` 画等分扇区，每个扇区放奖品实物图；优惠券空图用券图标兜底；
   最后一个扇区固定是「谢谢参与」；
 - 点击中心按钮先调后端拿结果，再按结果计算目标角度，5 圈 + 4.8 秒 CSS 过渡停在指针处；
@@ -3460,5 +3470,124 @@ Vitest 13/13、`npm run build` 通过。
 - 前端 `lotteryState.spec.ts`：状态机 8 条 + 倒计时格式 3 条 + 转盘角度 3 条；
   `activity.spec.ts`：活动阶段 6 条 + 文案 1 条 + 日期格式 2 条 + 首页轮播筛选 3 条。
 
-**验证**：Java 全量 **391 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖核心用例 27 条
-（活动管理、抽奖、奖品下发三个测试类）。前端 Vitest **52 条通过**。
+**验证**：Java 全量 **403 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖核心用例 28 条
+（活动管理、抽奖、奖品下发三个测试类）。前端 Vitest **64 条通过**。
+
+### 3.59 签到系统与招财树宝箱（`CheckinServiceImpl` / `CheckinRedisStore`，2026-11-30，V46 / D48–D51）
+
+**目标**：每日签到攒能量，能量按自然月累计；招财树上挂 5 档宝箱，能量达到门槛后摇下来开奖。
+奖励支持优惠券（含新增的折扣券）与额外抽奖次数；宝箱配置由管理端维护，全站一套。
+
+**能量规则**
+
+- 工作日签到 +10，周末签到 +20；按**自然月**累计，每月 1 号从 0 重新算；
+- 能量不落表，由「本月已签到的日期」按上述规则实时推算（日期 → 能量是确定函数），
+  这样位图与 MySQL 记录都能算出同一个结果，不会出现两处口径不一致；
+- 宝箱每月每个用户只能领一次，能量不因领取而扣减。
+
+**数据**
+
+- `checkin_records`：`(user_id, sign_date)` 唯一，`energy` 记录当次签到能量（当前规则下为 10 / 20），
+  是签到事实源；
+- `checkin_chests`：全局宝箱配置（`level` 唯一、`energy_threshold`、`enabled`）；
+- `checkin_chest_rewards`：一个宝箱多条奖励，`reward_type = COUPON / LOTTERY_CHANCE`，
+  `coupon_id`（券类）与 `amount`（券张数固定 1，抽奖次数 1–99）；
+- `checkin_chest_claims`：`(user_id, claim_month, chest_id)` 唯一，`claim_month = yyyy-MM`，
+  防同月重复领取；
+- `user_lottery_chances`：`user_id` 主键、`balance` 额外抽奖次数，签到宝箱发放，长期有效；
+- V46 预置 4 张内部券（`visible = 0`，不出现在领券中心）与默认 5 档宝箱
+  （50 / 100 / 150 / 200 / 300 能量），新增权限码 `admin:checkin:view` / `admin:checkin:manage`
+  （映射到 SUPER_ADMIN / OPERATOR）。
+
+**Redis Bitmap**（`CheckinRedisStore`）
+
+| Key | 用途 |
+|---|---|
+| `its-my-go:checkin:{yyyyMM}:{userId}` | 本月签到位图：第 1 天 = bit 0，第 31 天 = bit 30 |
+
+- 写入用 `SETBIT + EXPIRE` 的 Lua 一次性完成，TTL 到**次月 8 号**（覆盖月初跨月对账），最少 60 秒；
+- 读取用一个 Lua 把当月每一天的 `GETBIT` 拼成 `"0101..."` 字符串，一次往返拿全月；
+- **MySQL 是事实源**：key 不存在时按 `checkin_records` 重建；key 存在但缺今天、
+  而 MySQL 已有今天的记录（签到落库后写位图失败）时补一位；Redis 不可用时整体回退 MySQL 查询；
+- 位图只影响「已签日期 / 能量」的读取性能，丢了随时能重建，不承担唯一性。
+
+**签到流程**（`CheckinServiceImpl.sign`）
+
+1. 向 `checkin_records` 插入 `(user, 今天, energy)`；`uk_user_date` 冲突即「今天已经签到过了」；
+2. 写 Redis 位图；写失败只记日志（读取时会按 MySQL 补位）；
+3. 重新计算总览返回，前端能量与日历立刻刷新。
+
+**总览**（`overview`）
+
+- `signedDays` 来自位图（或重建），`signedToday` 判断今天是否在集合里；
+- `energy` = 各已签到日期能量之和；`todayEnergy` 是今天签到可得 / 已得的能量；
+- 宝箱按门槛升序，返回 `state`：`CLAIMED`（本月已领）> `CLAIMABLE`（能量够）> `LOCKED`；
+  停用的宝箱不返回；
+- 券类奖励的 `label` 取券模板名称，抽奖机会固定「抽奖机会」。
+
+**开箱流程**（`openChest`，`@Transactional`）
+
+1. 宝箱存在且启用；本月能量 ≥ 门槛；
+2. 插入 `checkin_chest_claims`；唯一键冲突即「本月已经领取过这个宝箱」；
+3. 遍历奖励发放：`COUPON` → `CouponService.issueForCheckin`
+   （来源 `CHECKIN`、`source_id = 领取记录 id`）；`LOTTERY_CHANCE` →
+   `LotteryChanceService.add`（`balance = balance + amount` 原子累加）；
+4. 发奖失败整笔回滚，领取记录一起撤销，用户可重试；
+5. 返回最新总览。
+
+**优惠券：折扣类型（D49）**
+
+- `coupons` / `user_coupons` 增加 `discount_type`（`AMOUNT` / `RATE`）与 `discount_rate`，
+  用户券在领取时快照，模板后改不影响已领；
+- 下单结算按店铺分组：`RATE` 的减免 = `店铺小计 × (1 - 折扣率)`，`HALF_UP` 保留 2 位，
+  上限不超过店铺小计；`AMOUNT` 维持原逻辑（`min(减免金额, 店铺小计)`）；
+- 管理端建券可选满减 / 折扣，折扣率 0–1（0.70 = 7 折）；已有用户领取后类型与金额条款冻结；
+- `visible = 0` 的内部券不进入领券中心，`claim` 接口显式拒绝直接领取，只能由宝箱 / 抽奖发放；
+- 前端 `utils/coupon.ts` 统一格式化：满减显示 `¥金额`，折扣显示「7 折」。
+
+**额外抽奖次数（D50）**
+
+- `user_lottery_chances` 以 MySQL 为准：`tryConsume` 用条件更新
+  `balance = balance - 1 WHERE user_id = ? AND balance >= 1`，并发下不会超发；
+- 抽奖 `draw_no`：基础机会 = 1；有额外次数时取当天最新 `draw_no + 1`，唯一键兜底；
+- 接口 `/api/lottery/{id}/me` 返回 `extraChances`；前端 `resolveLotteryState` 在
+  「今天抽过 + 还有额外次数」时仍允许继续抽，转盘按钮显示「再抽一次」；
+- 额外次数所有抽奖活动通用，长期有效（不随月清零）。
+
+**管理端宝箱配置（D51）**
+
+- `GET /api/admin/checkin/chests`：全部宝箱（含停用）与奖励明细；
+- `PUT /api/admin/checkin/chests/{id}`：改门槛 / 启停，奖励组合**整体替换**（先删后插）；
+- 校验：券类奖励必须选**平台券**、数量固定 1 张、同一宝箱不能重复配置同一张券；
+  抽奖机会数量 1–99；一个宝箱最多 5 条奖励；
+- 写操作进审计 `CHECKIN_CHEST_UPDATE`；权限码 `admin:checkin:view` / `manage`。
+
+**前端**
+
+- `/checkin`（`views/Checkin.vue`）：顶部能量卡（本月能量 / 已签天数 / 签到按钮，签到后飘 `+N`），
+  中间招财树，下方本月日历（周一开头，已签打勾、今天描边）；
+- 素材（来源见 `frontend/public/checkin/SOURCES.md`）：
+  `tree.webp` 是用户提供的豆包生成招财树插画（1024×1024，方形场景裁圆角），
+  `chest-sprite.png` 是 AutoSprite 的 4×4 / 16 帧宝箱动画图集（**CC0**）；
+  `components/checkin/Chest.vue` 用 `background-size: 400% 400%` 按网格切帧，
+  静止显示第 0 帧（闭合），状态用 CSS 滤镜区分：锁定降饱和变暗、可开金色发光、已领褪色；
+  开箱时 `steps(1)` 逐帧播放 0→10 帧（打开并带星光）后停住；树上还撒了 6 颗闪烁金币点缀；
+- 开箱动画状态机 `idle → shaking → falling → landed → opening → reward`：
+  1. 点击可领取宝箱：树上宝箱摇晃 0.56s；
+  2. 从树上位置固定定位出现，用 CSS 过渡飞到屏幕中央并放大 2.4 倍（`--fly-x / --fly-y` 由点击时
+     `getBoundingClientRect` 计算），落地回弹；
+  3. 用户点击居中的宝箱才调用开箱接口，箱盖 `rotateX(-118deg)` 翻开，光爆 + 8 颗星点散开；
+  4. 奖励面板弹出，列出奖励并可跳「我的优惠券」或「活动中心」；
+  - 接口失败统一由 http 层提示，动画收起并重新拉总览；
+- 顶栏新增「签到有礼」入口（`App.vue`），登录可见；管理端新增 `/admin/checkin` 菜单。
+
+**测试**
+
+- `CheckinControllerTest`（10 条）：总览预置 5 档宝箱与状态、签到与重复签到、能量金额、
+  未解锁宝箱拒绝、开箱发券且同月只领一次、Redis 位图优先读 + 删除后按 MySQL 重建、
+  内部券禁止直接领取、管理端改门槛 / 奖励、券类奖励校验、顾客 403、未登录 401；
+- `LotteryDrawControllerTest.extraChanceAllowsSecondDrawSameDay`：基础机会 → 额外次数 →
+  `draw_no` 1、2 两条记录，次数耗尽后重复抽不再新增；
+- `OrderCouponTest.rateCouponDiscountsByPercentage`：7 折券对 100 元商品减 30、实付 70；
+- 前端 `checkin.spec.ts`：工作日 / 周末能量、月历补位、整月能量合计；
+  `coupon.spec.ts`：满减 / 折扣文案与格式化；`lotteryState.spec.ts` 增加额外次数 2 条。

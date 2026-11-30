@@ -118,6 +118,44 @@ class OrderCouponTest extends ApiTestBase {
     }
 
     @Test
+    void rateCouponDiscountsByPercentage() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        String customer = customerToken("c" + System.nanoTime());
+        String json = """
+                {"name": "7折券", "discountType": "RATE", "discountRate": 0.70,
+                 "thresholdAmount": 0, "discountAmount": 0,
+                 "totalCount": 5, "validFrom": "%s", "validTo": "%s", "enabled": true}
+                """.formatted(
+                TIME.format(LocalDateTime.now().minusDays(1)),
+                TIME.format(LocalDateTime.now().plusDays(7)));
+        String body = mockMvc.perform(post("/api/admin/coupons")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsString();
+        long couponId = objectMapper.readTree(body).path("data").path("id").asLong();
+        mockMvc.perform(post("/api/coupons/" + couponId + "/claim")
+                        .header("Authorization", bearer(customer)))
+                .andExpect(jsonPath("$.code").value(200));
+
+        long userCouponId = userCouponId(customer);
+        long productId = createProductForTest(admin, "折扣券商品" + System.nanoTime(), "100.00", 5);
+        long addressId = createAddress(customer);
+
+        // 7 折券：100 元商品减 30，实付 70
+        mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderBody(addressId, token(customer), productId,
+                                defaultSkuId(productId), userCouponId)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.order.originalAmount").value(100.00))
+                .andExpect(jsonPath("$.data.order.discountAmount").value(30.00))
+                .andExpect(jsonPath("$.data.order.totalAmount").value(70.00));
+    }
+
+    @Test
     void orderBelowThresholdIsRejected() throws Exception {
         String admin = adminToken("adm" + System.nanoTime());
         String customer = customerToken("c" + System.nanoTime());

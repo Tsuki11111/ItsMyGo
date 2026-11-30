@@ -13,6 +13,7 @@ import { fetchShop } from '@/api/shop'
 import { useBadgeStore } from '@/stores/badge'
 import { useUserStore } from '@/stores/user'
 import type { Address, CartItemView, Product, ProductSku, UserCouponView } from '@/api/types'
+import { couponRuleText } from '@/utils/coupon'
 
 const route = useRoute()
 const router = useRouter()
@@ -85,7 +86,14 @@ const goodsTotal = computed(() =>
 
 function groupDiscount(group: CheckoutGroup): number {
   const coupon = group.coupons.find((item) => item.id === group.couponId)
-  return coupon ? Math.min(coupon.discountAmount, group.goodsTotal) : 0
+  if (!coupon) return 0
+  // 折扣券按店铺小计打折，与后端 OrderServiceImpl 的算法保持一致
+  if (coupon.discountType === 'RATE') {
+    const rate = coupon.discountRate ?? 1
+    const discount = group.goodsTotal * (1 - rate)
+    return Math.min(Math.round(discount * 100) / 100, group.goodsTotal)
+  }
+  return Math.min(coupon.discountAmount, group.goodsTotal)
 }
 
 /** 应付金额 = 商品总额 - 各店券减免 */
@@ -365,7 +373,7 @@ async function onAddressSaved(address: Address) {
               v-for="coupon in group.coupons"
               :key="coupon.id"
               :value="coupon.id"
-              :label="`${coupon.couponName}（满 ${coupon.thresholdAmount.toFixed(2)} 减 ${coupon.discountAmount.toFixed(2)}）`"
+              :label="`${coupon.couponName}（${couponRuleText(coupon)}）`"
             />
           </el-select>
           <span v-if="!group.coupons.length" class="empty-tip">没有可用的优惠券</span>

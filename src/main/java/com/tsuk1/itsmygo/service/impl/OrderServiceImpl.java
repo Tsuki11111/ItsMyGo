@@ -16,6 +16,7 @@ import com.tsuk1.itsmygo.dto.PageResponse;
 import com.tsuk1.itsmygo.dto.ShipRequest;
 import com.tsuk1.itsmygo.entity.Address;
 import com.tsuk1.itsmygo.entity.CartItem;
+import com.tsuk1.itsmygo.entity.Coupon;
 import com.tsuk1.itsmygo.entity.Merchant;
 import com.tsuk1.itsmygo.entity.Order;
 import com.tsuk1.itsmygo.entity.OrderItem;
@@ -49,6 +50,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -323,9 +325,24 @@ public class OrderServiceImpl implements OrderService {
         Map<Long, BigDecimal> groupDiscounts = new LinkedHashMap<>();
         for (Map.Entry<Long, UserCoupon> entry : groupCoupons.entrySet()) {
             groupDiscounts.put(entry.getKey(),
-                    entry.getValue().getDiscountAmount().min(groupTotals.get(entry.getKey())));
+                    couponDiscount(entry.getValue(), groupTotals.get(entry.getKey())));
         }
         return new CheckoutPlan(groups, groupTotals, products, skus, merchants, groupCoupons, groupDiscounts);
+    }
+
+    /**
+     * 券优惠金额：满减券取 min(减免额, 组总额)；
+     * 折扣券按组总额 ×（1 - 折扣率），四舍五入到分，且不超过组总额。
+     */
+    private BigDecimal couponDiscount(UserCoupon coupon, BigDecimal groupTotal) {
+        if (Coupon.TYPE_RATE.equals(coupon.getDiscountType())) {
+            BigDecimal rate = coupon.getDiscountRate() == null
+                    ? BigDecimal.ONE : coupon.getDiscountRate();
+            BigDecimal discount = groupTotal.multiply(BigDecimal.ONE.subtract(rate))
+                    .setScale(2, RoundingMode.HALF_UP);
+            return discount.min(groupTotal).max(BigDecimal.ZERO);
+        }
+        return coupon.getDiscountAmount().min(groupTotal);
     }
 
     private void reserveStock(CheckoutPlan plan, Map<Long, Integer> reserved) {

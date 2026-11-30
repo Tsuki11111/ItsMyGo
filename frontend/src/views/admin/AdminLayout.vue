@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Aim, Calendar, ChatDotRound, ChatLineRound, Collection, DataAnalysis, DataBoard, Discount, Document, Goods, Key, Menu as MenuIcon, RefreshLeft, Shop, Tickets, User } from '@element-plus/icons-vue'
+import { Aim, Calendar, ChatDotRound, ChatLineRound, Collection, DataAnalysis, DataBoard, Discount, Document, Goods, Key, Menu as MenuIcon, Present, RefreshLeft, Shop, Tickets, User } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import { useChatStore } from '@/stores/chat'
 import { usePermissionStore } from '@/stores/permission'
@@ -26,6 +26,7 @@ const MENU = [
   { path: '/admin/coupons', label: '优惠券管理', icon: Discount, perm: 'admin:coupon:manage' },
   // 活动管理：查看/写操作分别对应 admin:activity:view / manage
   { path: '/admin/activities', label: '活动管理', icon: Calendar, perm: 'admin:activity:view' },
+  { path: '/admin/checkin', label: '签到宝箱', icon: Present, perm: 'admin:checkin:view' },
   { path: '/admin/reviews', label: '评价管理', icon: ChatDotRound, perm: 'admin:review:manage' },
   { path: '/admin/knowledge', label: '知识库', icon: Collection, perm: 'admin:knowledge:import' },
   { path: '/admin/knowledge-gaps', label: '知识缺口', icon: Aim, perm: 'admin:knowledge-gap:manage' },

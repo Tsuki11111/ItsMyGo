@@ -5,13 +5,17 @@ import com.tsuk1.itsmygo.dto.ActivityRequest;
 import com.tsuk1.itsmygo.dto.ActivityStatusRequest;
 import com.tsuk1.itsmygo.dto.LotteryPrizeRequest;
 import com.tsuk1.itsmygo.entity.LotteryDrawRecord;
+import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.entity.UserLotteryChance;
 import com.tsuk1.itsmygo.mapper.LotteryDrawRecordMapper;
+import com.tsuk1.itsmygo.mapper.UserLotteryChanceMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +31,9 @@ class LotteryDrawControllerTest extends ApiTestBase {
 
     @Autowired
     private LotteryDrawRecordMapper drawRecordMapper;
+
+    @Autowired
+    private UserLotteryChanceMapper chanceMapper;
 
     @AfterEach
     void clearLotteryRedis() {
@@ -245,6 +252,47 @@ class LotteryDrawControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(customer)))
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.message").value("活动已结束"));
+    }
+
+    @Test
+    void extraChanceAllowsSecondDrawSameDay() throws Exception {
+        String admin = adminToken("adm" + System.nanoTime());
+        String username = "c" + System.nanoTime();
+        String customer = customerToken(username);
+        long activityId = createActivity(admin);
+        addPrize(admin, activityId, "额外次数奖", 5);
+
+        User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
+                .eq(User::getUsername, username));
+        UserLotteryChance chance = new UserLotteryChance();
+        chance.setUserId(user.getId());
+        chance.setBalance(1);
+        chanceMapper.insert(chance);
+
+        // 第一次用每天的基础机会
+        draw(customer, activityId);
+        mockMvc.perform(get("/api/lottery/" + activityId + "/me")
+                        .header("Authorization", bearer(customer)))
+                .andExpect(jsonPath("$.data.drawn").value(true))
+                .andExpect(jsonPath("$.data.extraChances").value(1));
+
+        // 第二次消耗签到宝箱发的额外次数，draw_no 递增
+        draw(customer, activityId);
+        List<LotteryDrawRecord> records = drawRecordMapper.selectList(
+                Wrappers.<LotteryDrawRecord>lambdaQuery()
+                        .eq(LotteryDrawRecord::getActivityId, activityId)
+                        .orderByAsc(LotteryDrawRecord::getId));
+        assertThat(records).extracting(LotteryDrawRecord::getDrawNo).containsExactly(1, 2);
+
+        mockMvc.perform(get("/api/lottery/" + activityId + "/me")
+                        .header("Authorization", bearer(customer)))
+                .andExpect(jsonPath("$.data.extraChances").value(0));
+
+        // 次数用完后重复抽返回今天最新一条，不再新增记录
+        draw(customer, activityId);
+        long count = drawRecordMapper.selectCount(Wrappers.<LotteryDrawRecord>lambdaQuery()
+                .eq(LotteryDrawRecord::getActivityId, activityId));
+        assertThat(count).isEqualTo(2);
     }
 
     private long createActivity(String admin) throws Exception {

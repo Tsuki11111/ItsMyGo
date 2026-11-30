@@ -9,6 +9,7 @@ import {
   updateAdminCoupon,
 } from '@/api/admin'
 import type { AdminMerchantView, Coupon } from '@/api/types'
+import { couponRuleText } from '@/utils/coupon'
 
 const rows = ref<Coupon[]>([])
 const merchants = ref<AdminMerchantView[]>([])
@@ -27,8 +28,10 @@ const formRef = ref<FormInstance>()
 
 const form = reactive({
   name: '',
+  discountType: 'AMOUNT' as 'AMOUNT' | 'RATE',
   thresholdAmount: 0,
   discountAmount: 0,
+  discountRate: 0.7,
   totalCount: 100,
   validFrom: '',
   validTo: '',
@@ -94,8 +97,10 @@ function openCreate() {
   const weekLater = new Date(now.getTime() + 7 * 24 * 3600 * 1000)
   Object.assign(form, {
     name: '',
+    discountType: 'AMOUNT',
     thresholdAmount: 0,
     discountAmount: 10,
+    discountRate: 0.7,
     totalCount: 100,
     validFrom: toLocal(now),
     validTo: toLocal(weekLater),
@@ -109,8 +114,10 @@ function openEdit(row: Coupon) {
   editing.value = row
   Object.assign(form, {
     name: row.name,
+    discountType: row.discountType ?? 'AMOUNT',
     thresholdAmount: row.thresholdAmount,
     discountAmount: row.discountAmount,
+    discountRate: row.discountRate ?? 0.7,
     totalCount: row.totalCount,
     validFrom: row.validFrom,
     validTo: row.validTo,
@@ -135,8 +142,10 @@ async function submit() {
 
   const payload = {
     name: form.name.trim(),
+    discountType: form.discountType,
     thresholdAmount: form.thresholdAmount,
-    discountAmount: form.discountAmount,
+    discountAmount: form.discountType === 'RATE' ? 0 : form.discountAmount,
+    discountRate: form.discountType === 'RATE' ? form.discountRate : null,
     totalCount: form.totalCount,
     validFrom: form.validFrom,
     validTo: form.validTo,
@@ -163,12 +172,15 @@ async function submit() {
 async function toggleStatus(row: Coupon, value: boolean) {
   await updateAdminCoupon(row.id, {
     name: row.name,
+    discountType: row.discountType ?? 'AMOUNT',
     thresholdAmount: row.thresholdAmount,
     discountAmount: row.discountAmount,
+    discountRate: row.discountRate,
     totalCount: row.totalCount,
     validFrom: row.validFrom,
     validTo: row.validTo,
     enabled: value,
+    merchantId: row.merchantId,
   })
   ElMessage.success(value ? '优惠券已启用' : '优惠券已停用')
   await load()
@@ -237,9 +249,12 @@ onMounted(async () => {
         </template>
       </el-table-column>
       <el-table-column prop="name" label="券名称" min-width="160" />
-      <el-table-column label="满减" width="150">
+      <el-table-column label="优惠内容" width="190">
         <template #default="{ row }">
-          满 ¥{{ row.thresholdAmount.toFixed(2) }} 减 ¥{{ row.discountAmount.toFixed(2) }}
+          <el-tag :type="row.discountType === 'RATE' ? 'warning' : 'primary'" size="small">
+            {{ row.discountType === 'RATE' ? '折扣券' : '满减券' }}
+          </el-tag>
+          <span class="rule-text">{{ couponRuleText(row) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="领取情况" width="120" align="center">
@@ -308,12 +323,25 @@ onMounted(async () => {
           </el-select>
           <span class="hint">留空=平台券；选择店铺=店铺券</span>
         </el-form-item>
+        <el-form-item label="券类型">
+          <el-radio-group
+            v-model="form.discountType"
+            :disabled="editing !== null && editing.claimedCount > 0"
+          >
+            <el-radio-button value="AMOUNT">满减券</el-radio-button>
+            <el-radio-button value="RATE">折扣券</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item label="使用门槛">
           <el-input-number v-model="form.thresholdAmount" :min="0" :precision="2" />
           <span class="hint">满多少可用，0 表示无门槛</span>
         </el-form-item>
-        <el-form-item label="减免金额">
+        <el-form-item v-if="form.discountType === 'AMOUNT'" label="减免金额">
           <el-input-number v-model="form.discountAmount" :min="0.01" :precision="2" />
+        </el-form-item>
+        <el-form-item v-else label="折扣率">
+          <el-input-number v-model="form.discountRate" :min="0.1" :max="1" :step="0.05" :precision="2" />
+          <span class="hint">0.70 = 7 折；按店铺小计打折，与满减券二选一</span>
         </el-form-item>
         <el-form-item label="发放总量">
           <el-input-number v-model="form.totalCount" :min="editing ? editing.claimedCount : 1" />
@@ -385,5 +413,11 @@ onMounted(async () => {
   margin-left: 12px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.rule-text {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
 }
 </style>

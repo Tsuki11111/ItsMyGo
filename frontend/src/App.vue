@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Calendar, ChatDotRound, Location, Lock, Search, Setting, Shop, ShoppingCart, Star, SwitchButton, Ticket, Tickets, User } from '@element-plus/icons-vue'
+import { Calendar, ChatDotRound, Location, Lock, Search, Setting, Shop, ShoppingCart, Star, Sunny, SwitchButton, Ticket, Tickets, User } from '@element-plus/icons-vue'
 import ProductImage from '@/components/ProductImage.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import { useBadgeStore } from '@/stores/badge'
@@ -142,6 +142,13 @@ onBeforeUnmount(() => badgeStore.stopPolling())
         >
           <el-icon><Calendar /></el-icon>
           <span class="link-label">活动中心</span>
+        </RouterLink>
+        <RouterLink
+          to="/checkin"
+          class="link badge-link"
+        >
+          <el-icon><Sunny /></el-icon>
+          <span class="link-label">签到有礼</span>
         </RouterLink>
         <RouterLink
           to="/cart"

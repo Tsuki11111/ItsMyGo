@@ -231,6 +231,8 @@ export interface LotteryMyRecordView {
   prizeType: 'COUPON' | 'PHYSICAL' | null
   prizeCode: string | null
   drawnAt: string | null
+  /** 额外抽奖次数（签到宝箱发放）；大于 0 时今天还能继续抽 */
+  extraChances: number
 }
 
 /** 活动中心 / 管理端活动；type 目前只有 LOTTERY */
@@ -647,8 +649,12 @@ export interface Coupon {
   /** NULL=平台券；非空=店铺券 */
   merchantId: number | null
   name: string
+  /** AMOUNT 满减 / RATE 折扣 */
+  discountType: 'AMOUNT' | 'RATE'
   thresholdAmount: number
   discountAmount: number
+  /** 折扣率；仅 RATE 有效，如 0.70 表示 7 折 */
+  discountRate: number | null
   totalCount: number
   claimedCount: number
   validFrom: string
@@ -665,8 +671,11 @@ export interface CouponView {
   merchantId: number | null
   merchantName: string
   name: string
+  /** AMOUNT 满减 / RATE 折扣 */
+  discountType: 'AMOUNT' | 'RATE'
   thresholdAmount: number
   discountAmount: number
+  discountRate: number | null
   totalCount: number
   claimedCount: number
   remainingCount: number
@@ -682,8 +691,11 @@ export interface UserCouponView {
   merchantId: number | null
   merchantName: string
   couponName: string
+  /** AMOUNT 满减 / RATE 折扣 */
+  discountType: 'AMOUNT' | 'RATE'
   thresholdAmount: number
   discountAmount: number
+  discountRate: number | null
   validFrom: string
   validTo: string
   /** UNUSED / USED / EXPIRED（EXPIRED 可能由后端按数据库时间计算） */
@@ -695,8 +707,12 @@ export interface UserCouponView {
 /** 管理端新建/编辑优惠券模板 */
 export interface CouponPayload {
   name: string
+  /** AMOUNT 满减 / RATE 折扣；不传按满减处理 */
+  discountType?: 'AMOUNT' | 'RATE'
   thresholdAmount: number
   discountAmount: number
+  /** 折扣率；仅 RATE 有效，如 0.70 表示 7 折 */
+  discountRate?: number | null
   totalCount: number
   validFrom: string
   validTo: string
@@ -1374,5 +1390,68 @@ export interface NotificationListView {
 export interface PermissionView {
   roles: string[]
   permissions: string[]
+}
+
+// ── 签到 / 招财树宝箱 ──────────────────────────────────────────
+
+export interface CheckinChestRewardView {
+  /** COUPON 优惠券 / LOTTERY_CHANCE 抽奖机会 */
+  rewardType: 'COUPON' | 'LOTTERY_CHANCE'
+  /** 展示文案：券名称或「抽奖机会」 */
+  label: string
+  amount: number
+}
+
+export interface CheckinChestView {
+  id: number
+  level: number
+  energyThreshold: number
+  /** LOCKED 未解锁 / CLAIMABLE 可开启 / CLAIMED 已领取 */
+  state: 'LOCKED' | 'CLAIMABLE' | 'CLAIMED'
+  stateLabel: string
+  rewards: CheckinChestRewardView[]
+}
+
+export interface CheckinOverviewView {
+  /** yyyy-MM */
+  month: string
+  /** 本月已签到日期（1-31） */
+  signedDays: number[]
+  signedToday: boolean
+  /** 今天签到可得（或已得）的能量 */
+  todayEnergy: number
+  /** 本月累计能量 */
+  energy: number
+  chests: CheckinChestView[]
+}
+
+/** 管理端宝箱奖励配置 */
+export interface CheckinChestRewardAdminView {
+  id: number
+  rewardType: 'COUPON' | 'LOTTERY_CHANCE'
+  couponId: number | null
+  couponName: string | null
+  amount: number
+}
+
+/** 管理端宝箱配置 */
+export interface CheckinChestAdminView {
+  id: number
+  level: number
+  energyThreshold: number
+  enabled: boolean
+  rewards: CheckinChestRewardAdminView[]
+}
+
+export interface CheckinChestRewardPayload {
+  rewardType: 'COUPON' | 'LOTTERY_CHANCE'
+  couponId?: number | null
+  amount: number
+}
+
+export interface CheckinChestUpdatePayload {
+  energyThreshold: number
+  enabled: boolean
+  rewards: CheckinChestRewardPayload[]
 }
 

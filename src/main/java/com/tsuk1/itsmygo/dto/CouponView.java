@@ -10,8 +10,11 @@ public record CouponView(
         Long merchantId,
         String merchantName,
         String name,
+        /** AMOUNT 满减 / RATE 折扣 */
+        String discountType,
         BigDecimal thresholdAmount,
         BigDecimal discountAmount,
+        BigDecimal discountRate,
         Integer totalCount,
         Integer claimedCount,
         Integer remainingCount,

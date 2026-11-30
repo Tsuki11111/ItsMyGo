@@ -320,23 +320,25 @@ Authorization: Bearer <token>
 
 **Coupon**（模板，管理/商家接口返回）：
 
-`id, merchantId(NULL=平台券), name, thresholdAmount, discountAmount, totalCount, claimedCount, validFrom, validTo, status(1 启用/0 停用), createdAt, updatedAt`
+`id, merchantId(NULL=平台券), name, discountType(AMOUNT 满减 / RATE 折扣), thresholdAmount, discountAmount, discountRate, totalCount, claimedCount, validFrom, validTo, status(1 启用/0 停用), createdAt, updatedAt`
 
 **CouponView**（领券中心）：
 
-`id, merchantId, merchantName, name, thresholdAmount, discountAmount, totalCount, claimedCount, remainingCount, validFrom, validTo, claimed`
+`id, merchantId, merchantName, name, discountType, thresholdAmount, discountAmount, discountRate, totalCount, claimedCount, remainingCount, validFrom, validTo, claimed`
 
 **UserCouponView**（我的券）：
 
-`id, couponId, merchantId, merchantName, couponName, thresholdAmount, discountAmount, validFrom, validTo, status, usedOrderId, createdAt`
+`id, couponId, merchantId, merchantName, couponName, discountType, thresholdAmount, discountAmount, discountRate, validFrom, validTo, status, usedOrderId, createdAt`
 
 **CouponRequest**：
 
 ```json
 {
   "name": "满100减20",
+  "discountType": "AMOUNT",
   "thresholdAmount": 100.00,
   "discountAmount": 20.00,
+  "discountRate": null,
   "totalCount": 100,
   "validFrom": "2026-10-01T00:00:00",
   "validTo": "2026-12-31T23:59:59",
@@ -346,7 +348,10 @@ Authorization: Bearer <token>
 ```
 
 - `merchantId=null` 建平台券；非空建店铺券（仅管理员可指定店铺）。
-- 券一旦有领取记录，归属/金额/有效期不可修改。
+- 券一旦有领取记录，归属/类型/金额/有效期不可修改。
+- `discountType` 不传按 `AMOUNT` 处理；`RATE` 时 `discountRate` 取 0–1（0.70 = 7 折），
+  `discountAmount` 传 0 / 不传；`AMOUNT` 时 `discountRate` 必须为空。
+- `visible=0` 的内部券不在领券中心展示，也不能直接领取（签到宝箱等渠道专用）。
 
 ### 2.9 商户与店铺
 
@@ -732,6 +737,8 @@ Authorization: Bearer <token>
 
 - 领券中心匿名可看；登录后 `claimed` 标记有效。
 - 店铺券只在店铺 `ACTIVE` 时展示/可领；平台券不受店铺影响。
+- 内部券（`visible=0`，签到宝箱专用）不展示，直接调 `claim` 返回 400「该优惠券不能直接领取」。
+- 折扣券结算：按店铺小计 ×（1 - 折扣率）计算减免，保留 2 位四舍五入，最多减到 0 元。
 - 重复领取 400；领完拒绝；过期券不展示。
 - `available` 按金额筛选，并返回平台券 + 指定店铺的店铺券。
 - 领取限流 10 次/分钟/用户。
@@ -941,7 +948,9 @@ Authorization: Bearer <token>
 | PUT | `/api/admin/coupons/{id}` | `CouponRequest` | `Coupon` |
 
 - 可建平台券（`merchantId=null`）或指定店铺券。
+- 可建满减券（`AMOUNT`）或折扣券（`RATE`，`discountRate` 0–1）；已有领取记录的券不能改类型。
 - 不提供删除；停用后不再可领，已领的券仍可用。
+- 列表会包含 `visible=0` 的签到内部券，可用关键字过滤。
 
 ### 17.6 评价
 
@@ -1991,18 +2000,84 @@ coverImage, status, statusLabel, startAt, endAt`；`endAt` 为 `null` 表示无�
 }
 ```
 
-- 每人每活动**每天**只能抽 1 次；同一天重复调用返回 MySQL 里的同一条记录，不会重复中奖。
+- 每人每活动**每天** 1 次基础机会；签到宝箱发放的额外次数可以继续抽（每次都落一条记录，
+  `draw_no` 从 1 递增）。基础机会用完且没有额外次数时，重复调用返回当天最新一条记录，不会重复中奖。
 - 多奖项按 `weight` 加权：小奖权重高、实物大奖权重低；只从还有库存的奖项中选。
 - 全部抽空返回 `THANKS`，这次机会同样消耗。
-- 中奖与谢谢参与都落 `lottery_draw_records`；`uk_activity_user_day` 兜底一人一天一次，
-  `uk_prize_code` 防止同一奖券码重复中出。
+- 中奖与谢谢参与都落 `lottery_draw_records`；`uk_activity_user_day_no`
+  `(activity_id, user_id, draw_date, draw_no)` 兜底同一天同一顺位只一条，`uk_prize_code` 防止同一奖券码重复中出。
 - 券类中奖自动发一张 `source=LOTTERY` 的用户券，可与领券中心领取的同款券并存；
   实物中奖生成领取单，用户在「我的奖品」填地址。
-- `LotteryMyRecordView`：`{drawn, result, prizeId, prizeName, prizeType, prizeCode, drawnAt}`；
-  只返回**今天**的记录，没抽过时 `drawn=false`，其余字段为 null。
+- `LotteryMyRecordView`：`{drawn, result, prizeId, prizeName, prizeType, prizeCode, drawnAt, extraChances}`；
+  `drawn` 表示**今天**基础机会是否已用，记录取当天最新一条；`extraChances` 是额外次数余额
+  （所有抽奖活动通用，签到宝箱发放），没抽过时也会返回。
 - `LotteryPrizeRecordView`：`{id, activityId, activityName, prizeId, prizeName, prizeImage,
   prizeType, prizeCode, drawnAt, claim, userCouponId, couponStatus, couponValidTo}`。
 - 填地址请求：`{receiverName, receiverPhone, receiverAddress}`；已发货后返回 400。
 
-**并发保证**：Redis Set 按天做快速判断与 `SPOP` 原子领奖；MySQL 唯一键是最终兜底；
-MySQL 写入 / 发奖失败时奖券放回 Redis 奖池，用户可以重试。
+**并发保证**：Redis Set 按天做参与名单缓存与 `SPOP` 原子领奖；MySQL 唯一键是最终兜底；
+额外次数用条件更新 `balance = balance - 1 WHERE balance >= 1` 原子扣减；
+MySQL 写入 / 发奖失败时额外次数与奖券都退回，用户可以重试。
+
+## 29. 签到与招财树宝箱（2026-11-30，V46）
+
+### 顾客端（均需登录）
+
+| 方法 | 路径 | 请求 | 返回 |
+|---|---|---|---|
+| GET | `/api/checkin` | — | `CheckinOverviewView` |
+| POST | `/api/checkin/sign` | — | `CheckinOverviewView` |
+| POST | `/api/checkin/chests/{chestId}/open` | — | `CheckinOverviewView` |
+
+`CheckinOverviewView`：
+
+```json
+{
+  "month": "2026-11",
+  "signedDays": [1, 2, 3, 5],
+  "signedToday": false,
+  "todayEnergy": 20,
+  "energy": 50,
+  "chests": [
+    {
+      "id": 1,
+      "level": 1,
+      "energyThreshold": 50,
+      "state": "CLAIMABLE",
+      "stateLabel": "可开启",
+      "rewards": [
+        { "rewardType": "COUPON", "label": "签到满100减10券", "amount": 1 }
+      ]
+    }
+  ]
+}
+```
+
+- 能量：工作日签到 +10、周末 +20，按自然月累计，每月 1 号重置；
+- `signedDays` 是本月已签到日期（1–31）；`todayEnergy` 是今天签到可得 / 已得的能量；
+- 宝箱 `state`：`LOCKED` 未解锁 / `CLAIMABLE` 可开启 / `CLAIMED` 本月已领取；
+  停用的宝箱不返回；`rewardType` 为 `COUPON` / `LOTTERY_CHANCE`；
+- 签到重复调用返回 400「今天已经签到过了」；
+- 开箱：能量不足返回 400「能量还不够，继续签到攒能量吧」，本月已领返回 400
+  「本月已经领取过这个宝箱」；成功时奖励即时到账（券进「我的优惠券」，抽奖次数进抽奖页）。
+
+### 管理端（ADMIN）
+
+> RBAC 权限码（V46）：查看 `admin:checkin:view`，修改 `admin:checkin:manage`；
+> 修改进审计 `CHECKIN_CHEST_UPDATE`。
+
+| 方法 | 路径 | 请求 | 返回 |
+|---|---|---|---|
+| GET | `/api/admin/checkin/chests` | — | `CheckinChestAdminView[]` |
+| PUT | `/api/admin/checkin/chests/{chestId}` | `CheckinChestUpdateRequest` | `CheckinChestAdminView` |
+
+`CheckinChestAdminView`：`{id, level, energyThreshold, enabled,
+rewards: [{id, rewardType, couponId, couponName, amount}]}`
+
+`CheckinChestUpdateRequest`：`{energyThreshold, enabled, rewards: [{rewardType, couponId, amount}]}`
+
+- 奖励组合整体替换（先删后插），一个宝箱最多 5 条；
+- 券类奖励必须选**平台券**、数量固定 1 张，同一宝箱不能重复配置同一张券；
+  抽奖机会 `amount` 1–99，所有抽奖活动通用、长期有效；
+- 能量门槛必须大于 0；停用后顾客端不再展示该宝箱，已领取记录不受影响。
+

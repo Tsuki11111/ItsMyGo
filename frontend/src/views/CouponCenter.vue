@@ -6,6 +6,7 @@ import { claimCoupon, fetchCouponCenter } from '@/api/coupon'
 import { useBadgeStore } from '@/stores/badge'
 import { useUserStore } from '@/stores/user'
 import type { CouponView } from '@/api/types'
+import { couponRateText, couponThresholdText, isRateCoupon } from '@/utils/coupon'
 
 const router = useRouter()
 const route = useRoute()
@@ -57,11 +58,15 @@ onMounted(load)
 
       <article v-for="item in coupons" :key="item.id" class="coupon">
         <div class="amount">
-          <span class="symbol">¥</span>
-          <span class="num">{{ item.discountAmount.toFixed(2) }}</span>
-          <span class="threshold">
-            {{ item.thresholdAmount > 0 ? `满 ¥${item.thresholdAmount.toFixed(2)} 可用` : '无门槛' }}
-          </span>
+          <template v-if="isRateCoupon(item)">
+            <span class="num">{{ couponRateText(item) }}</span>
+            <span class="symbol">折</span>
+          </template>
+          <template v-else>
+            <span class="symbol">¥</span>
+            <span class="num">{{ item.discountAmount.toFixed(2) }}</span>
+          </template>
+          <span class="threshold">{{ couponThresholdText(item.thresholdAmount) }}</span>
         </div>
         <div class="detail">
           <p class="name">{{ item.name }}</p>

@@ -190,8 +190,10 @@ class CouponControllerTest extends ApiTestBase {
         long couponId = createCoupon(admin, couponJson("满100减20", "100.00", "20.00", 10,
                 LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(7), true));
 
+        // 迁移预置了签到宝箱用的内部券，这里按关键字只看本用例新建的这张
         mockMvc.perform(get("/api/admin/coupons")
-                        .header("Authorization", bearer(admin)))
+                        .header("Authorization", bearer(admin))
+                        .param("keyword", "满100减20"))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.records[0].name").value("满100减20"));
 

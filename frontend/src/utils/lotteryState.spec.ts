@@ -36,6 +36,16 @@ describe('resolveLotteryState', () => {
       .toBe('DRAWN')
   })
 
+  it('抽过但有额外次数时还能继续抽', () => {
+    expect(resolveLotteryState(activity, { drawn: true, extraChances: 2 },
+      at('2026-12-02T10:00:00'), false)).toBe('CAN_DRAW')
+  })
+
+  it('有额外次数但活动已结束仍返回 ENDED', () => {
+    expect(resolveLotteryState(activity, { drawn: true, extraChances: 2 },
+      at('2026-12-04T10:00:00'), false)).toBe('ENDED')
+  })
+
   it('活动结束后返回 ENDED', () => {
     expect(resolveLotteryState(activity, null, at('2026-12-04T10:00:00'), false))
       .toBe('ENDED')

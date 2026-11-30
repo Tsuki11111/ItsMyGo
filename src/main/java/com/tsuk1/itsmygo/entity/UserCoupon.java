@@ -27,6 +27,9 @@ public class UserCoupon {
     /** 抽奖中奖发放 */
     public static final String SOURCE_LOTTERY = "LOTTERY";
 
+    /** 签到宝箱发放 */
+    public static final String SOURCE_CHECKIN = "CHECKIN";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
@@ -34,10 +37,10 @@ public class UserCoupon {
 
     private Long couponId;
 
-    /** 来源：CLAIM 领券中心 / LOTTERY 抽奖 */
+    /** 来源：CLAIM 领券中心 / LOTTERY 抽奖 / CHECKIN 签到宝箱 */
     private String source;
 
-    /** 来源业务 id：领券为 0，抽奖为抽奖记录 id */
+    /** 来源业务 id：领券为 0，抽奖为抽奖记录 id，签到为宝箱领取记录 id */
     private Long sourceId;
 
     /** 领取时的商户快照；NULL 表示平台券 */
@@ -45,9 +48,16 @@ public class UserCoupon {
 
     private String couponName;
 
+    /** 领取时的券类型快照：AMOUNT / RATE */
+    private String discountType;
+
     private BigDecimal thresholdAmount;
 
+    /** 领取时的减免快照；折扣券为 0 */
     private BigDecimal discountAmount;
+
+    /** 领取时的折扣率快照 */
+    private BigDecimal discountRate;
 
     private LocalDateTime validFrom;
 

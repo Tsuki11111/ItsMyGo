@@ -53,6 +53,8 @@ public class CouponServiceImpl implements CouponService {
     public List<CouponView> claimable(Long userId) {
         List<Coupon> coupons = couponMapper.selectList(Wrappers.<Coupon>lambdaQuery()
                 .eq(Coupon::getStatus, ENABLED)
+                // 内部券（visible = 0）只在签到宝箱等渠道发放，领券中心不展示
+                .eq(Coupon::getVisible, 1)
                 .apply("valid_from <= NOW() AND valid_to >= NOW() AND claimed_count < total_count")
                 .orderByDesc(Coupon::getId));
         if (coupons.isEmpty()) return List.of();
@@ -88,8 +90,9 @@ public class CouponServiceImpl implements CouponService {
             views.add(new CouponView(
                     coupon.getId(), coupon.getMerchantId(),
                     merchantName(merchants, coupon.getMerchantId()),
-                    coupon.getName(), coupon.getThresholdAmount(),
-                    coupon.getDiscountAmount(), coupon.getTotalCount(), coupon.getClaimedCount(),
+                    coupon.getName(), normalizeType(coupon.getDiscountType()),
+                    coupon.getThresholdAmount(), coupon.getDiscountAmount(), coupon.getDiscountRate(),
+                    coupon.getTotalCount(), coupon.getClaimedCount(),
                     coupon.getTotalCount() - coupon.getClaimedCount(),
                     coupon.getValidFrom(), coupon.getValidTo(),
                     claimedIds.contains(coupon.getId())));
@@ -107,24 +110,17 @@ public class CouponServiceImpl implements CouponService {
         if (!Integer.valueOf(ENABLED).equals(coupon.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "优惠券已停用");
         }
+        // 内部券（签到宝箱等渠道专用）不允许绕过发放渠道直接领取
+        if (Integer.valueOf(0).equals(coupon.getVisible())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "该优惠券不能直接领取");
+        }
         if (coupon.getMerchantId() != null
                 && !isActive(merchantMapper.selectById(coupon.getMerchantId()))) {
             throw new BizException(ResultCode.BAD_REQUEST, "店铺已停用，无法领取该券");
         }
 
-        UserCoupon userCoupon = new UserCoupon();
-        userCoupon.setUserId(userId);
-        userCoupon.setCouponId(couponId);
-        userCoupon.setSource(UserCoupon.SOURCE_CLAIM);
-        userCoupon.setSourceId(0L);
-        userCoupon.setMerchantId(coupon.getMerchantId());
-        // 快照：模板以后改价/改期，不影响已领的券
-        userCoupon.setCouponName(coupon.getName());
-        userCoupon.setThresholdAmount(coupon.getThresholdAmount());
-        userCoupon.setDiscountAmount(coupon.getDiscountAmount());
-        userCoupon.setValidFrom(coupon.getValidFrom());
-        userCoupon.setValidTo(coupon.getValidTo());
-        userCoupon.setStatus(UserCoupon.UNUSED);
+        UserCoupon userCoupon = buildUserCoupon(coupon, userId,
+                UserCoupon.SOURCE_CLAIM, 0L);
 
         try {
             userCouponMapper.insert(userCoupon);
@@ -144,18 +140,8 @@ public class CouponServiceImpl implements CouponService {
         if (coupon == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "奖品券模板不存在");
         }
-        UserCoupon userCoupon = new UserCoupon();
-        userCoupon.setUserId(userId);
-        userCoupon.setCouponId(couponId);
-        userCoupon.setSource(UserCoupon.SOURCE_LOTTERY);
-        userCoupon.setSourceId(drawRecordId);
-        userCoupon.setMerchantId(coupon.getMerchantId());
-        userCoupon.setCouponName(coupon.getName());
-        userCoupon.setThresholdAmount(coupon.getThresholdAmount());
-        userCoupon.setDiscountAmount(coupon.getDiscountAmount());
-        userCoupon.setValidFrom(coupon.getValidFrom());
-        userCoupon.setValidTo(coupon.getValidTo());
-        userCoupon.setStatus(UserCoupon.UNUSED);
+        UserCoupon userCoupon = buildUserCoupon(coupon, userId,
+                UserCoupon.SOURCE_LOTTERY, drawRecordId);
         try {
             // 奖品券不占模板的领取库存：中奖是承诺，不能因为领券中心领完了发不出
             userCouponMapper.insert(userCoupon);
@@ -164,6 +150,42 @@ public class CouponServiceImpl implements CouponService {
             log.info("抽奖券已发放，跳过重复发放: userId={} couponId={} drawRecordId={}",
                     userId, couponId, drawRecordId);
         }
+    }
+
+    @Override
+    public void issueForCheckin(Long userId, Long couponId, Long claimId) {
+        Coupon coupon = couponMapper.selectById(couponId);
+        if (coupon == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "宝箱券模板不存在");
+        }
+        UserCoupon userCoupon = buildUserCoupon(coupon, userId,
+                UserCoupon.SOURCE_CHECKIN, claimId);
+        try {
+            // 同一条宝箱领取记录只会发一次；重复调用忽略
+            userCouponMapper.insert(userCoupon);
+        } catch (DuplicateKeyException e) {
+            log.info("签到宝箱券已发放，跳过重复发放: userId={} couponId={} claimId={}",
+                    userId, couponId, claimId);
+        }
+    }
+
+    /** 发券统一入口：把券模板的条款快照到用户券 */
+    private UserCoupon buildUserCoupon(Coupon coupon, Long userId, String source, Long sourceId) {
+        UserCoupon userCoupon = new UserCoupon();
+        userCoupon.setUserId(userId);
+        userCoupon.setCouponId(coupon.getId());
+        userCoupon.setSource(source);
+        userCoupon.setSourceId(sourceId);
+        userCoupon.setMerchantId(coupon.getMerchantId());
+        userCoupon.setCouponName(coupon.getName());
+        userCoupon.setDiscountType(normalizeType(coupon.getDiscountType()));
+        userCoupon.setThresholdAmount(coupon.getThresholdAmount());
+        userCoupon.setDiscountAmount(coupon.getDiscountAmount());
+        userCoupon.setDiscountRate(coupon.getDiscountRate());
+        userCoupon.setValidFrom(coupon.getValidFrom());
+        userCoupon.setValidTo(coupon.getValidTo());
+        userCoupon.setStatus(UserCoupon.UNUSED);
+        return userCoupon;
     }
 
     @Override
@@ -236,10 +258,12 @@ public class CouponServiceImpl implements CouponService {
     @Override
     public Coupon create(CouponRequest request) {
         validatePeriod(request);
+        validateDiscountTerms(request);
         validateMerchant(request.merchantId());
         Coupon coupon = new Coupon();
         apply(coupon, request);
         coupon.setClaimedCount(0);
+        coupon.setVisible(1);
         couponMapper.insert(coupon);
         return coupon;
     }
@@ -258,6 +282,7 @@ public class CouponServiceImpl implements CouponService {
             throw new BizException(ResultCode.BAD_REQUEST, "已有用户领取，不能修改券的归属或金额条款");
         }
         validatePeriod(request);
+        validateDiscountTerms(request);
         validateMerchant(request.merchantId());
         apply(coupon, request);
         couponMapper.updateById(coupon);
@@ -288,13 +313,18 @@ public class CouponServiceImpl implements CouponService {
     private CouponRequest withMerchant(CouponRequest request, Long merchantId) {
         return new CouponRequest(request.name(), request.thresholdAmount(),
                 request.discountAmount(), request.totalCount(), request.validFrom(),
-                request.validTo(), request.enabled(), merchantId);
+                request.validTo(), request.enabled(), merchantId,
+                request.discountType(), request.discountRate());
     }
 
     private boolean termsChanged(Coupon coupon, CouponRequest request) {
         return !Objects.equals(coupon.getMerchantId(), request.merchantId())
+                || !normalizeType(coupon.getDiscountType())
+                        .equals(normalizeType(request.discountType()))
+                || !Objects.equals(coupon.getDiscountRate(), request.discountRate())
                 || coupon.getThresholdAmount().compareTo(request.thresholdAmount()) != 0
-                || coupon.getDiscountAmount().compareTo(request.discountAmount()) != 0
+                || coupon.getDiscountAmount().compareTo(
+                        request.discountAmount() == null ? BigDecimal.ZERO : request.discountAmount()) != 0
                 || !coupon.getValidFrom().equals(request.validFrom())
                 || !coupon.getValidTo().equals(request.validTo());
     }
@@ -328,14 +358,42 @@ public class CouponServiceImpl implements CouponService {
     }
 
     private void apply(Coupon coupon, CouponRequest request) {
+        String type = normalizeType(request.discountType());
         coupon.setMerchantId(request.merchantId());
         coupon.setName(request.name().trim());
+        coupon.setDiscountType(type);
         coupon.setThresholdAmount(request.thresholdAmount());
-        coupon.setDiscountAmount(request.discountAmount());
+        if (Coupon.TYPE_RATE.equals(type)) {
+            coupon.setDiscountAmount(BigDecimal.ZERO);
+            coupon.setDiscountRate(request.discountRate());
+        } else {
+            coupon.setDiscountAmount(request.discountAmount());
+            coupon.setDiscountRate(null);
+        }
         coupon.setTotalCount(request.totalCount());
         coupon.setValidFrom(request.validFrom());
         coupon.setValidTo(request.validTo());
         coupon.setStatus(Boolean.TRUE.equals(request.enabled()) ? ENABLED : DISABLED);
+    }
+
+    /** 券类型规范化：没传按满减处理 */
+    private String normalizeType(String type) {
+        return Coupon.TYPE_RATE.equals(type) ? Coupon.TYPE_RATE : Coupon.TYPE_AMOUNT;
+    }
+
+    /** 满减券必须给正数减免；折扣券必须给 0-1 之间的折扣率（0.70 = 7 折） */
+    private void validateDiscountTerms(CouponRequest request) {
+        if (Coupon.TYPE_RATE.equals(normalizeType(request.discountType()))) {
+            BigDecimal rate = request.discountRate();
+            if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0
+                    || rate.compareTo(BigDecimal.ONE) > 0) {
+                throw new BizException(ResultCode.BAD_REQUEST,
+                        "折扣率必须在 0 到 1 之间（如 0.70 表示 7 折）");
+            }
+        } else if (request.discountAmount() == null
+                || request.discountAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "减免金额必须大于 0");
+        }
     }
 
     private void validatePeriod(CouponRequest request) {
@@ -347,8 +405,8 @@ public class CouponServiceImpl implements CouponService {
     private UserCouponView toView(UserCoupon coupon, String merchantName) {
         String status = coupon.getDisplayStatus() == null ? coupon.getStatus() : coupon.getDisplayStatus();
         return new UserCouponView(coupon.getId(), coupon.getCouponId(), coupon.getMerchantId(),
-                merchantName, coupon.getCouponName(),
-                coupon.getThresholdAmount(), coupon.getDiscountAmount(),
+                merchantName, coupon.getCouponName(), normalizeType(coupon.getDiscountType()),
+                coupon.getThresholdAmount(), coupon.getDiscountAmount(), coupon.getDiscountRate(),
                 coupon.getValidFrom(), coupon.getValidTo(), status,
                 coupon.getUsedOrderId(), coupon.getCreatedAt());
     }

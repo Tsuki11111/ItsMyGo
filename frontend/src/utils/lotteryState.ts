@@ -16,6 +16,8 @@ export interface ActivityTime {
 
 export interface LotteryRecordLike {
   drawn: boolean
+  /** 额外抽奖次数：大于 0 时即使今天已经抽过基础机会，也还能继续抽 */
+  extraChances?: number
 }
 
 export function resolveLotteryState(
@@ -27,7 +29,8 @@ export function resolveLotteryState(
   if (!activity) {
     return 'NO_ACTIVITY'
   }
-  if (record?.drawn) {
+  const hasExtra = (record?.extraChances ?? 0) > 0
+  if (record?.drawn && !hasExtra) {
     return 'DRAWN'
   }
   if (drawing) {

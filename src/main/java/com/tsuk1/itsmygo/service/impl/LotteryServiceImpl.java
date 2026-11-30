@@ -27,6 +27,7 @@ import com.tsuk1.itsmygo.mapper.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.LotteryPrizeClaimMapper;
 import com.tsuk1.itsmygo.mapper.LotteryPrizeMapper;
 import com.tsuk1.itsmygo.mapper.UserCouponMapper;
+import com.tsuk1.itsmygo.service.LotteryChanceService;
 import com.tsuk1.itsmygo.service.LotteryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -43,10 +44,14 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 顾客抽奖（每人每活动每天 1 次，多奖项按 weight 加权）。
+ * 顾客抽奖（每人每活动每天 1 次基础机会，多奖项按 weight 加权）。
  *
- * <p>一致性策略：Redis Set 只做快速判断和实时库存，MySQL 的
- * {@code uk_activity_user_day} 才是「一人一天一次」的最终兜底。Redis 与 MySQL 不一致时，
+ * <p>基础机会用完后，可以消耗签到宝箱发放的额外次数继续抽；
+ * 当天第几次抽奖记在 {@code draw_no} 上（1 = 基础机会，2 起为额外次数）。</p>
+ *
+ * <p>一致性策略：Redis Set 只做参与名单缓存和实时库存，MySQL 的
+ * {@code uk_activity_user_day_no (activity_id, user_id, draw_date, draw_no)}
+ * 才是「同一天同一顺位只能有一条记录」的最终兜底。Redis 与 MySQL 不一致时，
  * 以 MySQL 为准，并把抽走的奖券放回奖池。</p>
  *
  * <p>中奖落库与发奖（发券 / 实物领取单 / 通知）在 {@link LotteryFulfillmentService}
@@ -66,6 +71,7 @@ public class LotteryServiceImpl implements LotteryService {
     private final LotteryPrizePoolService prizePoolService;
     private final LotteryRedisStore redisStore;
     private final LotteryFulfillmentService fulfillmentService;
+    private final LotteryChanceService chanceService;
 
     public LotteryServiceImpl(ActivityMapper activityMapper,
                               LotteryPrizeMapper prizeMapper,
@@ -74,7 +80,8 @@ public class LotteryServiceImpl implements LotteryService {
                               UserCouponMapper userCouponMapper,
                               LotteryPrizePoolService prizePoolService,
                               LotteryRedisStore redisStore,
-                              LotteryFulfillmentService fulfillmentService) {
+                              LotteryFulfillmentService fulfillmentService,
+                              LotteryChanceService chanceService) {
         this.activityMapper = activityMapper;
         this.prizeMapper = prizeMapper;
         this.drawRecordMapper = drawRecordMapper;
@@ -83,6 +90,7 @@ public class LotteryServiceImpl implements LotteryService {
         this.prizePoolService = prizePoolService;
         this.redisStore = redisStore;
         this.fulfillmentService = fulfillmentService;
+        this.chanceService = chanceService;
     }
 
     @Override
@@ -111,12 +119,18 @@ public class LotteryServiceImpl implements LotteryService {
         validateActive(activity);
         LocalDate today = LocalDate.now();
 
-        // 快速路径：Redis 说今天已抽过，就直接查 MySQL 返回今天的已有记录
-        if (redisStore.isParticipant(activityId, userId, today)) {
-            LotteryDrawRecord existing = findRecord(activityId, userId, today);
-            if (existing != null) {
-                return toResponse(existing);
-            }
+        // 资格以 MySQL 为准：draw_no = 1 是每天的基础机会；用完后再抽就消耗额外次数
+        LotteryDrawRecord latest = latestRecord(activityId, userId, today);
+        int drawNo;
+        boolean extraConsumed = false;
+        if (latest == null) {
+            drawNo = 1;
+        } else if (!chanceService.tryConsume(userId)) {
+            // 基础机会已用且没有额外次数：返回今天已有的结果
+            return toResponse(latest);
+        } else {
+            extraConsumed = true;
+            drawNo = (latest.getDrawNo() == null ? 1 : latest.getDrawNo()) + 1;
         }
 
         prizePoolService.ensureInitialized(activity);
@@ -148,25 +162,28 @@ public class LotteryServiceImpl implements LotteryService {
         record.setActivityId(activityId);
         record.setUserId(userId);
         record.setDrawDate(today);
+        record.setDrawNo(drawNo);
         record.setPrizeId(wonPrize == null ? null : wonPrize.getId());
         record.setPrizeCode(prizeCode);
         record.setResult(wonPrize == null
                 ? LotteryDrawResult.THANKS.name() : LotteryDrawResult.WIN.name());
 
         try {
-            // 记录 + 发奖同一事务：发奖失败整笔回滚，下面 catch 把奖券放回 Redis
+            // 记录 + 发奖同一事务：发奖失败整笔回滚，下面 catch 把次数和奖券退回
             fulfillmentService.persistAndFulfill(record, wonPrize, activity);
         } catch (DuplicateKeyException e) {
-            LotteryDrawRecord existing = findRecord(activityId, userId, today);
+            // 并发下同一个用户抢到了同一个 draw_no：退回本次消耗的次数，返回已落库的那条
+            refundChanceQuietly(userId, extraConsumed);
+            LotteryDrawRecord existing = findRecord(activityId, userId, today, drawNo);
             if (existing != null) {
-                // 同一用户今天已有记录：本次抽到的奖券退回池子，返回已有结果
                 returnPrizeQuietly(activity, wonPrize, prizeCode);
                 return toResponse(existing);
             }
             // 不是同一用户的重复：说明奖券码已被别人用过，不能再放回池子
             throw new BizException(ResultCode.CONFLICT, "抽奖冲突，请重试");
         } catch (RuntimeException e) {
-            // 落库/发奖失败：奖券放回，让用户可以重新抽
+            // 落库/发奖失败：次数与奖券都退回，让用户可以重新抽
+            refundChanceQuietly(userId, extraConsumed);
             returnPrizeQuietly(activity, wonPrize, prizeCode);
             throw e;
         }
@@ -180,9 +197,11 @@ public class LotteryServiceImpl implements LotteryService {
     @Override
     public LotteryMyRecordView myRecord(Long userId, Long activityId) {
         requireLotteryActivity(activityId);
-        LotteryDrawRecord record = findRecord(activityId, userId, LocalDate.now());
+        // 额外次数与活动无关，所有抽奖活动通用；没抽过也返回，前端据此显示「再抽一次」
+        int extraChances = chanceService.balance(userId);
+        LotteryDrawRecord record = latestRecord(activityId, userId, LocalDate.now());
         if (record == null) {
-            return new LotteryMyRecordView(false, null, null, null, null, null, null);
+            return new LotteryMyRecordView(false, null, null, null, null, null, null, extraChances);
         }
         LotteryPrize prize = record.getPrizeId() == null
                 ? null : prizeMapper.selectById(record.getPrizeId());
@@ -193,7 +212,8 @@ public class LotteryServiceImpl implements LotteryService {
                 prize == null ? null : prize.getName(),
                 prize == null ? null : prize.getPrizeType(),
                 record.getPrizeCode(),
-                record.getCreatedAt());
+                record.getCreatedAt(),
+                extraChances);
     }
 
     @Override
@@ -317,11 +337,24 @@ public class LotteryServiceImpl implements LotteryService {
         }
     }
 
-    private LotteryDrawRecord findRecord(Long activityId, Long userId, LocalDate drawDate) {
+    /** 当天最后一次抽奖记录；没有抽过返回 null */
+    private LotteryDrawRecord latestRecord(Long activityId, Long userId, LocalDate drawDate) {
+        List<LotteryDrawRecord> records = drawRecordMapper.selectList(
+                Wrappers.<LotteryDrawRecord>lambdaQuery()
+                        .eq(LotteryDrawRecord::getActivityId, activityId)
+                        .eq(LotteryDrawRecord::getUserId, userId)
+                        .eq(LotteryDrawRecord::getDrawDate, drawDate)
+                        .orderByDesc(LotteryDrawRecord::getDrawNo));
+        return records.isEmpty() ? null : records.get(0);
+    }
+
+    private LotteryDrawRecord findRecord(Long activityId, Long userId, LocalDate drawDate,
+                                         int drawNo) {
         return drawRecordMapper.selectOne(Wrappers.<LotteryDrawRecord>lambdaQuery()
                 .eq(LotteryDrawRecord::getActivityId, activityId)
                 .eq(LotteryDrawRecord::getUserId, userId)
-                .eq(LotteryDrawRecord::getDrawDate, drawDate));
+                .eq(LotteryDrawRecord::getDrawDate, drawDate)
+                .eq(LotteryDrawRecord::getDrawNo, drawNo));
     }
 
     private Map<Long, LotteryPrize> loadPrizes(Set<Long> prizeIds) {
@@ -381,6 +414,18 @@ public class LotteryServiceImpl implements LotteryService {
                 claim.getReceiverAddress(),
                 claim.getTrackingNo(),
                 claim.getShippedAt());
+    }
+
+    /** 退回额外抽奖次数：补回失败只记日志，不覆盖原始异常 */
+    private void refundChanceQuietly(Long userId, boolean extraConsumed) {
+        if (!extraConsumed) {
+            return;
+        }
+        try {
+            chanceService.add(userId, 1);
+        } catch (RuntimeException e) {
+            log.error("退回额外抽奖次数失败: userId={} err={}", userId, e.getMessage());
+        }
     }
 
     private void returnPrizeQuietly(Activity activity, LotteryPrize prize, String prizeCode) {

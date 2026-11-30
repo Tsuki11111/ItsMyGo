@@ -12,6 +12,8 @@ import type {
   AdminUserView,
   CategoryNode,
   CategoryPayload,
+  CheckinChestAdminView,
+  CheckinChestUpdatePayload,
   Coupon,
   CouponPayload,
   LotteryClaimView,
@@ -358,4 +360,17 @@ export function fetchAdminActivityRecords(
 /** 实物奖品填运单号发货 */
 export function shipAdminLotteryClaim(claimId: number, trackingNo: string): Promise<LotteryClaimView> {
   return put<LotteryClaimView>(`/admin/activities/claims/${claimId}/ship`, { trackingNo })
+}
+
+// ── 签到宝箱配置 ──
+
+export function fetchAdminCheckinChests(): Promise<CheckinChestAdminView[]> {
+  return get<CheckinChestAdminView[]>('/admin/checkin/chests')
+}
+
+export function updateAdminCheckinChest(
+  chestId: number,
+  payload: CheckinChestUpdatePayload,
+): Promise<CheckinChestAdminView> {
+  return put<CheckinChestAdminView>(`/admin/checkin/chests/${chestId}`, payload)
 }

@@ -19,8 +19,8 @@ public record CouponRequest(
         @DecimalMin(value = "0.00", message = "使用门槛不能为负数")
         BigDecimal thresholdAmount,
 
-        @NotNull(message = "减免金额不能为空")
-        @DecimalMin(value = "0.01", message = "减免金额必须大于 0")
+        /** 满减券必填；折扣券可空，服务层会置 0 */
+        @DecimalMin(value = "0.00", message = "减免金额不能为负数")
         BigDecimal discountAmount,
 
         @NotNull(message = "发放总量不能为空")
@@ -37,6 +37,20 @@ public record CouponRequest(
         Boolean enabled,
 
         /** NULL=平台券；非空=指定店铺券 */
-        Long merchantId
+        Long merchantId,
+
+        /** AMOUNT 满减 / RATE 折扣；不传按满减处理 */
+        String discountType,
+
+        /** 折扣率，如 0.70 表示 7 折；仅折扣券必填 */
+        BigDecimal discountRate
 ) {
+
+    /** 兼容旧调用：未传券类型时按满减处理 */
+    public CouponRequest(String name, BigDecimal thresholdAmount, BigDecimal discountAmount,
+                         Integer totalCount, LocalDateTime validFrom, LocalDateTime validTo,
+                         Boolean enabled, Long merchantId) {
+        this(name, thresholdAmount, discountAmount, totalCount, validFrom, validTo,
+                enabled, merchantId, null, null);
+    }
 }

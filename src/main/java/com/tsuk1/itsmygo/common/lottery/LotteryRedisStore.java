@@ -60,12 +60,6 @@ public class LotteryRedisStore {
         return added != null && added > 0;
     }
 
-    /** 快速判断用户今天是否抽过；真正兜底仍靠 MySQL 的 uk_activity_user_day */
-    public boolean isParticipant(Long activityId, Long userId, LocalDate date) {
-        return Boolean.TRUE.equals(redisTemplate.opsForSet()
-                .isMember(participantsKey(activityId, date), String.valueOf(userId)));
-    }
-
     /** 奖池剩余数量 */
     public long remainingStock(Long activityId, Long prizeId) {
         Long size = redisTemplate.opsForSet().size(prizePoolKey(activityId, prizeId));
