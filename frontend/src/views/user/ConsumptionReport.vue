@@ -222,12 +222,12 @@ onMounted(load)
         </div>
       </template>
 
-      <el-empty
+      <EmptyState
         v-else-if="!loading"
         description="本期还没有已支付的订单，暂无消费数据"
       >
         <el-button type="primary" @click="router.push('/')">去逛逛</el-button>
-      </el-empty>
+      </EmptyState>
     </div>
   </div>
 </template>
@@ -450,14 +450,14 @@ onMounted(load)
 .rank-track {
   height: 5px;
   background: var(--c-pink-tint);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 
 .rank-bar {
   height: 100%;
   background: var(--c-pink);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 @media (max-width: 820px) {

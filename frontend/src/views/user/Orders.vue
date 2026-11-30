@@ -95,7 +95,7 @@ function formatTime(value: string): string {
       </div>
 
       <div v-loading="loading" class="list">
-        <el-empty v-if="!loading && orders.length === 0" description="这里还没有订单" />
+        <EmptyState v-if="!loading && orders.length === 0" description="这里还没有订单" />
 
         <article v-for="order in orders" :key="order.order.id" class="order-card">
           <div class="card-head">

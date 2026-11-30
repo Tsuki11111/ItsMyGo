@@ -93,9 +93,9 @@ onMounted(load)
       本次结算按店铺拆成了 {{ orders.length }} 个订单，请分别支付。
     </p>
 
-    <el-empty v-if="!loading && orders.length === 0" description="没有找到订单">
+    <EmptyState v-if="!loading && orders.length === 0" description="没有找到订单">
       <el-button type="primary" @click="router.push('/user/orders')">去我的订单</el-button>
-    </el-empty>
+    </EmptyState>
 
     <section v-for="view in orders" :key="view.order.id" class="block">
       <div class="order-head">

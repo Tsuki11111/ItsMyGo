@@ -140,6 +140,10 @@
   签到：宝箱档位固定 5 档（管理端只能改门槛 / 启停 / 奖励，不能增删档位）；
   券类奖励数量固定 1 张（想要多张券请配置不同券模板）；签到 / 能量按服务器本地时区计算；
   签到页动画与开箱交互没有自动化测试，靠实际浏览器验证。
+  前端巨型组件待拆分（2026-11-30 审计）：AgentChatPanel 1564 行、admin/AgentEval 1252、
+  ProductCommunity 844、ProductDetail 814、ProductList 794、OrderDetail 752、admin/Knowledge 742、
+  Lottery 710 —— 改动这些文件时优先抽子组件，不要再往里加逻辑；商家后台 8 个页面没有测试账号，
+  审计未覆盖。
 
 ⚠️ **四个对接约定**（细节见 implementation §4.3）：
 响应拦截器按 **body 的 `code`** 判断而不是 HTTP 状态码；库存走独立接口；

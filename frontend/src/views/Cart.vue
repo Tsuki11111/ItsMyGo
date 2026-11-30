@@ -170,9 +170,9 @@ function goCheckout() {
   <div v-loading="loading" class="cart-page">
     <h1 class="page-title">购物车</h1>
 
-    <el-empty v-if="!loading && items.length === 0" description="购物车还是空的">
+    <EmptyState v-if="!loading && items.length === 0" description="购物车还是空的">
       <el-button type="primary" @click="router.push('/')">去逛逛</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="items.length">
       <section class="block cart-toolbar">

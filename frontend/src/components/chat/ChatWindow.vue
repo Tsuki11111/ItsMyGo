@@ -123,10 +123,10 @@ defineExpose({ scrollToBottom })
             </el-button>
           </div>
 
-          <el-empty
+          <EmptyState
             v-if="messages.length === 0"
             description="还没有消息，打个招呼吧"
-            :image-size="80"
+            :size="80"
           />
 
           <TransitionGroup name="bubble" tag="div" class="bubble-list">
@@ -181,7 +181,7 @@ defineExpose({ scrollToBottom })
       </div>
     </template>
 
-    <el-empty v-else description="选择一个会话开始聊天" class="blank" />
+    <EmptyState v-else description="选择一个会话开始聊天" class="blank" />
   </section>
 </template>
 
@@ -190,7 +190,7 @@ defineExpose({ scrollToBottom })
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fafafa;
+  background: var(--c-fill);
 }
 
 .window-head {
@@ -226,7 +226,7 @@ defineExpose({ scrollToBottom })
   width: 36px;
   height: 36px;
   flex: none;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--c-pink-tint);
 }
@@ -292,7 +292,7 @@ defineExpose({ scrollToBottom })
   width: 64px;
   height: 8px;
   margin: 2px auto 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .skeleton-bubble-row {
@@ -306,7 +306,7 @@ defineExpose({ scrollToBottom })
 
 .skeleton-bubble {
   height: 38px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .skeleton-messages {
@@ -317,13 +317,13 @@ defineExpose({ scrollToBottom })
   width: 36px;
   height: 36px;
   flex: none;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 
 .skeleton-line {
   display: block;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 
 .skeleton-name {
@@ -349,7 +349,7 @@ defineExpose({ scrollToBottom })
   width: 72%;
   height: 34px;
   margin: 5px auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .shimmer {

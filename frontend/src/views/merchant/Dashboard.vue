@@ -110,7 +110,7 @@ onMounted(load)
               <span class="amount">¥{{ item.price }}</span>
             </div>
           </div>
-          <el-empty v-else description="还没有在售商品" :image-size="60" />
+          <EmptyState v-else description="还没有在售商品" :size="60" />
         </div>
 
         <div class="panel">
@@ -130,7 +130,7 @@ onMounted(load)
               <span class="stock danger">剩 {{ item.stock }}</span>
             </div>
           </div>
-          <el-empty v-else description="没有低库存商品" :image-size="60" />
+          <EmptyState v-else description="没有低库存商品" :size="60" />
         </div>
       </div>
 
@@ -149,7 +149,7 @@ onMounted(load)
             <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
           </el-table-column>
         </el-table>
-        <el-empty v-else description="还没有订单" :image-size="60" />
+        <EmptyState v-else description="还没有订单" :size="60" />
       </div>
     </template>
   </div>
@@ -193,7 +193,7 @@ onMounted(load)
   padding: 16px;
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .stat-card.clickable {
@@ -208,7 +208,7 @@ onMounted(load)
 
 .stat-card.primary {
   background: linear-gradient(135deg, #fff5f8, #fff);
-  border-color: #f2cede;
+  border-color: var(--c-border);
 }
 
 .stat-label {
@@ -242,7 +242,7 @@ onMounted(load)
   color: var(--el-text-color-secondary);
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .mini-strip strong {
@@ -254,7 +254,7 @@ onMounted(load)
   padding: 16px;
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .panel.wide {
@@ -303,7 +303,7 @@ onMounted(load)
   height: 42px;
   flex: none;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .product-main {

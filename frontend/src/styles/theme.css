@@ -4,44 +4,82 @@
  * 规则：粉色只出现在三个地方 —— 价格、主按钮、选中态。
  * 其他一切（卡片边框、分类导航、销量文字）用中性色。
  * 这条规矩比具体色值重要：粉色一多就腻，一腻就廉价。
+ *
+ * 对比度：粉点色取深玫红 #b23b63（白底 5.68:1、白字压粉底 5.68:1、压在
+ * --c-pink-soft 上 4.76:1），浅粉 #e8638f 只做装饰面（阴影、浅底），不再承载文字；
+ * 三档文字色都按 WCAG AA 小字 4.5:1 校过（--c-text-3 在最浅粉底上 4.7:1）。
  */
 :root {
   /* ── 品牌粉 ── */
-  --c-pink: #e8638f;          /* 点：价格、主按钮、选中态 */
-  --c-pink-hover: #d9537e;
+  --c-pink: #b23b63;          /* 点：价格、主按钮、选中态、粉色文字 */
+  --c-pink-hover: #992f53;
   --c-pink-soft: #ffe4ef;     /* 浅：标签底、选中背景 */
   --c-pink-tint: #fff5f9;     /* 更浅：区块背景、商品图占位 */
 
   /* ── 中性色 ── */
   --c-text: #2d2d2d;          /* 近黑。粉色页面很"轻"，得靠它压住 */
-  --c-text-2: #7a7a7a;
-  --c-text-3: #b8b8b8;
+  --c-text-2: #5c5c5c;        /* 次要文字：白底 6.44:1 */
+  --c-text-3: #707070;        /* 图注 / 元信息：白底 4.95:1、最浅粉底 4.7:1 */
 
   --c-bg: #fffbfd;            /* 带一丝粉的页面底 */
   --c-card: #ffffff;
+  --c-fill: #fafafa;          /* 中性浅面：代码块、气泡、只读面板 */
+  --c-danger: #c0392b;        /* 危险 / 删除文字：白底 5.44:1 */
   --c-border: #f5e6ec;
 
   /* ── 圆角：糖果风的核心视觉语言，别用小圆角 ── */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
   --radius-card: 16px;
   --radius-btn: 24px;
-  --radius-tag: 8px;
+  --radius-pill: 999px;
+  --radius-tag: var(--radius-sm);
 
   /* ── 阴影：带粉色，不用灰色（灰阴影配粉背景会显脏）── */
   --shadow-card: 0 4px 18px rgba(232, 99, 143, 0.14);
   --shadow-card-hover: 0 10px 28px rgba(232, 99, 143, 0.22);
 
   /* ── Element Plus 主题覆盖 ── */
-  --el-color-primary: #e8638f;
-  --el-color-primary-light-3: #ef8aab;
-  --el-color-primary-light-5: #f4a9c3;
+  --el-color-primary: #b23b63;
+  /* hover 比主色更深：白字压上去仍有 6.4:1（浅色 hover 会让白字不达标） */
+  --el-color-primary-light-3: #992f53;
+  /* light-5 仍保持浅色，只用于 disabled 主按钮的底色 */
+  --el-color-primary-light-5: #f0a9c1;
   --el-color-primary-light-7: #f9c8db;
   --el-color-primary-light-8: #fbd8e6;
   --el-color-primary-light-9: #ffe4ef;
-  --el-color-primary-dark-2: #d9537e;
+  --el-color-primary-dark-2: #8f2b4d;
+
+  /* 语义色：Element 默认的 success/warning/danger/info 作为小字压在浅底上不到 4.5:1，
+     统一换成更深一档；light-9 保持浅底，tag / plain 变体的文字才达标 */
+  --el-color-success: #2e7d32;
+  --el-color-success-light-3: #256628;
+  --el-color-success-light-5: #b5dcb7;
+  --el-color-success-light-9: #f0f9eb;
+  --el-color-success-dark-2: #1f5a22;
+  --el-color-warning: #9a5b00;
+  --el-color-warning-light-3: #824d00;
+  --el-color-warning-light-5: #f0d3a0;
+  --el-color-warning-light-9: #fdf6ec;
+  --el-color-warning-dark-2: #6f4200;
+  --el-color-danger: #c0392b;
+  --el-color-danger-light-3: #a82f23;
+  --el-color-danger-light-5: #f1b7b2;
+  --el-color-danger-light-9: #fdf0ee;
+  --el-color-danger-dark-2: #96281e;
+  --el-color-info: #5c6b7a;
+  --el-color-info-light-3: #4c5a67;
+  --el-color-info-light-5: #c7ccd2;
+  --el-color-info-light-9: #f4f4f5;
+  --el-color-info-dark-2: #3f4b56;
 
   --el-border-radius-base: 10px;
   --el-text-color-primary: #2d2d2d;
-  --el-text-color-regular: #7a7a7a;
+  --el-text-color-regular: #5c5c5c;
+  --el-text-color-secondary: #707070;
+  --el-text-color-placeholder: #6f6f6f;
   --el-border-color-lighter: #f5e6ec;
 }
 
@@ -72,4 +110,19 @@ body {
 .price-num {
   font-family: ui-monospace, 'SF Mono', Consolas, monospace;
   font-weight: 700;
+}
+
+/*
+ * 系统开启「减少动态效果」时：装饰动画与过渡都停掉，内容直接呈现最终状态。
+ * JS 驱动的自动播放（首页轮播）在组件里读 usePrefersReducedMotion 关闭。
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

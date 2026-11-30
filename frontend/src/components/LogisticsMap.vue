@@ -69,7 +69,7 @@ function courierSvg(size = 34): string {
   return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
       <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 4}"
-        fill="#d6336c" stroke="#ffffff" stroke-width="4"/>
+        fill="#b23b63" stroke="#ffffff" stroke-width="4"/>
       <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 13}" fill="#ffffff"/>
     </svg>`,
   )
@@ -233,7 +233,7 @@ async function init() {
           width: 28,
           height: 28,
           anchor: { x: 14, y: 14 },
-          src: dotSvg('#d6336c', 28),
+          src: dotSvg('#b23b63', 28),
         }),
         courier: new tmap.MarkerStyle({
           width: 34,
@@ -248,7 +248,7 @@ async function init() {
       map,
       styles: {
         route: new tmap.PolylineStyle({
-          color: '#d6336c',
+          color: '#b23b63',
           width: 5,
           lineCap: 'round',
         }),
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: #f8f9fb;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .map-canvas {
@@ -348,7 +348,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   color: var(--c-pink);
   background: var(--c-pink-tint);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .map-legend {
@@ -362,7 +362,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   color: var(--c-text-2);
   background: rgba(255, 255, 255, 0.92);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 

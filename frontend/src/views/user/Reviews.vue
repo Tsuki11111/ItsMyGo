@@ -38,7 +38,7 @@ onMounted(load)
     <h2 class="block-title">我的评价</h2>
 
     <div v-loading="loading" class="list">
-      <el-empty v-if="!loading && items.length === 0" description="还没有发表过评价" />
+      <EmptyState v-if="!loading && items.length === 0" description="还没有发表过评价" />
 
       <article v-for="item in items" :key="item.id" class="review-card">
         <div class="product">
@@ -119,7 +119,7 @@ onMounted(load)
   width: 48px;
   height: 48px;
   flex: none;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 

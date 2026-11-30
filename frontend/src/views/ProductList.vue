@@ -14,9 +14,11 @@ import { fetchActivities } from '@/api/activity'
 import { fetchBrands, fetchCategoryTree, fetchProducts } from '@/api/product'
 import type { ActivityView, BrandView, CategoryNode, Product } from '@/api/types'
 import { ongoingActivities } from '@/utils/activity'
+import { usePrefersReducedMotion } from '@/utils/motion'
 
 const route = useRoute()
 const router = useRouter()
+const reducedMotion = usePrefersReducedMotion()
 
 const products = ref<Product[]>([])
 const categories = ref<CategoryNode[]>([])
@@ -256,7 +258,7 @@ onBeforeUnmount(() => observer?.disconnect())
       </aside>
 
       <div class="banner">
-        <el-carousel :interval="4000" arrow="hover">
+        <el-carousel :interval="4000" :autoplay="!reducedMotion" arrow="hover">
           <el-carousel-item v-for="banner in banners" :key="banner.title">
             <div
               class="banner-slide"
@@ -352,7 +354,7 @@ onBeforeUnmount(() => observer?.disconnect())
         </article>
       </div>
 
-      <el-empty v-if="!loading && products.length === 0" :description="emptyText" />
+      <EmptyState v-if="!loading && products.length === 0" :description="emptyText" />
 
       <!-- 滚到底部的加载哨兵：IntersectionObserver 盯着它，进视口就去拉下一页 -->
       <div ref="sentinel" class="load-more">
@@ -509,7 +511,7 @@ onBeforeUnmount(() => observer?.disconnect())
   align-self: flex-start;
   margin-bottom: 10px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 11px;
   font-weight: 600;
   color: var(--activity-color);

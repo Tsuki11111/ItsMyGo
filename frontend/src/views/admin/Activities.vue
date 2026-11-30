@@ -43,7 +43,7 @@ const form = reactive({
   type: 'LOTTERY',
   name: '',
   description: '',
-  primaryColor: '#e8638f',
+  primaryColor: '#b23b63',
   coverImage: '',
   startAt: '',
   endAt: '',
@@ -114,7 +114,7 @@ function openCreate() {
     type: 'LOTTERY',
     name: '',
     description: '',
-    primaryColor: '#e8638f',
+    primaryColor: '#b23b63',
     coverImage: '',
     startAt: toLocal(now),
     endAt: toLocal(weekLater),
@@ -129,7 +129,7 @@ function openEdit(row: ActivityView) {
     type: row.type,
     name: row.name,
     description: row.description,
-    primaryColor: row.primaryColor || '#e8638f',
+    primaryColor: row.primaryColor || '#b23b63',
     coverImage: row.coverImage,
     startAt: row.startAt,
     endAt: row.endAt ?? '',
@@ -367,6 +367,7 @@ onMounted(load)
             :src="row.coverImage"
             fit="cover"
             class="cover-thumb"
+            alt="活动封面"
           />
           <div v-else class="cover-thumb cover-empty" :style="{ background: row.primaryColor }">
             <el-icon><Calendar /></el-icon>
@@ -412,7 +413,7 @@ onMounted(load)
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="还没有活动" />
+        <EmptyState description="还没有活动" />
       </template>
     </el-table>
 
@@ -477,7 +478,7 @@ onMounted(load)
       <el-table v-loading="prizeLoading" :data="prizes" border size="small">
         <el-table-column label="图片" width="70" align="center">
           <template #default="{ row }">
-            <el-image v-if="row.image" :src="row.image" fit="cover" class="prize-thumb" />
+            <el-image v-if="row.image" :src="row.image" fit="cover" class="prize-thumb" alt="奖项图片" />
             <div v-else class="prize-thumb prize-empty"><el-icon><Picture /></el-icon></div>
           </template>
         </el-table-column>
@@ -497,7 +498,7 @@ onMounted(load)
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="还没有奖项" />
+          <EmptyState description="还没有奖项" />
         </template>
       </el-table>
 
@@ -583,7 +584,7 @@ onMounted(load)
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="还没有中奖记录" />
+          <EmptyState description="还没有中奖记录" />
         </template>
       </el-table>
       <div v-if="recordsTotal > recordsSize" class="records-pager">
@@ -615,7 +616,7 @@ onMounted(load)
 .cover-thumb {
   width: 64px;
   height: 40px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   display: block;
 }
 

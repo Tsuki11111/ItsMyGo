@@ -92,7 +92,7 @@ async function submit() {
   margin-bottom: 14px;
   padding: 10px 12px;
   background: var(--c-pink-tint);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .name {

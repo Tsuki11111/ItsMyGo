@@ -107,7 +107,7 @@ onMounted(load)
               <div class="todo-sub">{{ order.merchantName }} · {{ order.createdAt }}</div>
             </div>
           </div>
-          <el-empty v-else description="没有待发货订单" :image-size="60" />
+          <EmptyState v-else description="没有待发货订单" :size="60" />
         </div>
 
         <div class="panel">
@@ -129,7 +129,7 @@ onMounted(load)
               <div class="todo-sub">{{ order.merchantName }} · {{ order.createdAt }}</div>
             </div>
           </div>
-          <el-empty v-else description="没有待退款订单" :image-size="60" />
+          <EmptyState v-else description="没有待退款订单" :size="60" />
         </div>
 
         <div class="panel">
@@ -151,7 +151,7 @@ onMounted(load)
               <div class="todo-sub">{{ merchant.contactName }} · {{ merchant.createdAt }}</div>
             </div>
           </div>
-          <el-empty v-else description="没有待审核商户" :image-size="60" />
+          <EmptyState v-else description="没有待审核商户" :size="60" />
         </div>
 
         <div class="panel">
@@ -180,7 +180,7 @@ onMounted(load)
               </div>
             </div>
           </div>
-          <el-empty v-else description="库存充足" :image-size="60" />
+          <EmptyState v-else description="库存充足" :size="60" />
         </div>
       </div>
     </template>
@@ -224,7 +224,7 @@ onMounted(load)
   padding: 16px;
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .stat-card.clickable {
@@ -239,7 +239,7 @@ onMounted(load)
 
 .stat-card.primary {
   background: linear-gradient(135deg, #fff5f8, #fff);
-  border-color: #f2cede;
+  border-color: var(--c-border);
 }
 
 .stat-label {
@@ -273,7 +273,7 @@ onMounted(load)
   color: var(--el-text-color-secondary);
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .mini-strip strong {
@@ -285,7 +285,7 @@ onMounted(load)
   padding: 16px;
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .panel.wide {
@@ -325,7 +325,7 @@ onMounted(load)
 .todo {
   padding: 8px 6px;
   border-bottom: 1px dashed var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -368,7 +368,7 @@ onMounted(load)
   gap: 10px;
   padding: 8px 6px;
   border-bottom: 1px dashed var(--el-border-color-lighter);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
@@ -381,7 +381,7 @@ onMounted(load)
   height: 38px;
   flex: none;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .low-stock-info {

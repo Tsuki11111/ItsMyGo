@@ -215,7 +215,7 @@ onMounted(async () => {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="没有符合条件的订单" />
+        <EmptyState description="没有符合条件的订单" />
       </template>
     </el-table>
 
@@ -244,7 +244,7 @@ onMounted(async () => {
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {

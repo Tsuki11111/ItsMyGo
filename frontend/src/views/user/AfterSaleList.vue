@@ -113,7 +113,7 @@ onMounted(load)
 <style scoped>
 .list-page {
   background: #fff;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 18px 20px;
   box-shadow: 0 2px 10px rgba(180, 140, 150, 0.08);
 }

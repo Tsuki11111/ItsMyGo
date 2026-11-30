@@ -193,7 +193,7 @@ onMounted(async () => {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="还没有商品" />
+        <EmptyState description="还没有商品" />
       </template>
     </el-table>
 
@@ -223,7 +223,7 @@ onMounted(async () => {
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {
@@ -249,7 +249,7 @@ onMounted(async () => {
 .thumb {
   width: 48px;
   height: 48px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 

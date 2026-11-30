@@ -85,9 +85,9 @@ onMounted(load)
 
 <template>
   <div v-loading="loading" class="shop-page">
-    <el-empty v-if="notFound" description="店铺不存在或已停用">
+    <EmptyState v-if="notFound" description="店铺不存在或已停用">
       <el-button type="primary" @click="router.push('/')">回到首页</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="shop">
       <section class="shop-head">
@@ -117,7 +117,7 @@ onMounted(load)
           <span class="count">共 {{ total }} 件</span>
         </div>
 
-        <el-empty v-if="!loading && products.length === 0" description="店铺还没有上架商品" />
+        <EmptyState v-if="!loading && products.length === 0" description="店铺还没有上架商品" />
 
         <div v-else class="grid">
           <article
@@ -174,7 +174,7 @@ onMounted(load)
   width: 72px;
   height: 72px;
   flex: none;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--c-pink-tint);
   font-size: 26px;

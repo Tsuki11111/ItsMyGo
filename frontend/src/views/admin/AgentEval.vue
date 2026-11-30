@@ -632,7 +632,7 @@ onBeforeUnmount(stopPolling)
               </span>
             </button>
           </el-scrollbar>
-          <el-empty v-else :image-size="54" description="还没有评测报告" />
+          <EmptyState v-else :size="54" description="还没有评测报告" />
         </el-card>
       </el-col>
 
@@ -707,7 +707,7 @@ onBeforeUnmount(stopPolling)
         </el-card>
 
         <el-card v-else class="result-card empty-card" shadow="never" v-loading="resultLoading">
-          <el-empty description="从左侧开始一次评测，或打开历史报告" />
+          <EmptyState description="从左侧开始一次评测，或打开历史报告" />
         </el-card>
       </el-col>
     </el-row>
@@ -907,7 +907,7 @@ onBeforeUnmount(stopPolling)
 .agent-eval-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {
@@ -978,9 +978,9 @@ onBeforeUnmount(stopPolling)
   margin-bottom: 14px;
   padding: 9px 11px;
   color: var(--el-text-color-secondary);
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1064,7 +1064,7 @@ onBeforeUnmount(stopPolling)
   color: var(--el-text-color-regular);
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: border-color .18s, background .18s;
 }
@@ -1117,8 +1117,8 @@ onBeforeUnmount(stopPolling)
 .metric {
   padding: 10px 11px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 7px;
-  background: #fafafa;
+  border-radius: var(--radius-sm);
+  background: var(--c-fill);
 }
 
 .metric-label {
@@ -1192,9 +1192,9 @@ onBeforeUnmount(stopPolling)
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--el-text-color-regular);
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-family: inherit;
   font-size: 12px;
   line-height: 1.7;
@@ -1222,9 +1222,9 @@ onBeforeUnmount(stopPolling)
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--el-text-color-regular);
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   font-family: var(--el-font-family-mono, ui-monospace, monospace);
   font-size: 11px;
   line-height: 1.7;

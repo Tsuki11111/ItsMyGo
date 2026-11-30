@@ -90,7 +90,7 @@ const cancelled = computed(() => props.logistics.status === 'CANCELLED')
   font-size: 12px;
   color: var(--c-pink);
   background: var(--c-pink-tint);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .courier-row {
@@ -102,7 +102,7 @@ const cancelled = computed(() => props.logistics.status === 'CANCELLED')
   font-size: 13px;
   color: var(--c-text);
   background: #fafafb;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .courier-row em {

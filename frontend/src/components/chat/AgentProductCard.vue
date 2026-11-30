@@ -64,7 +64,7 @@ const hasStock = computed(() => Number(props.product.stock || 0) > 0)
   overflow: hidden;
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .image-link {
@@ -77,7 +77,7 @@ const hasStock = computed(() => Number(props.product.stock || 0) > 0)
   width: 100%;
   height: 150px;
   object-fit: cover;
-  background: #fafafa;
+  background: var(--c-fill);
 }
 
 .product-image.placeholder {
@@ -132,7 +132,7 @@ const hasStock = computed(() => Number(props.product.stock || 0) > 0)
 }
 
 .stock.none {
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .meta {
@@ -168,7 +168,7 @@ const hasStock = computed(() => Number(props.product.stock || 0) > 0)
   color: #fff;
   text-decoration: none;
   background: var(--c-pink);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .detail-btn:hover {

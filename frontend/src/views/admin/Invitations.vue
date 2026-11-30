@@ -290,7 +290,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer))
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="还没有管理员邀请" />
+        <EmptyState description="还没有管理员邀请" />
       </template>
     </el-table>
   </div>
@@ -300,7 +300,7 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer))
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {
@@ -330,16 +330,16 @@ onBeforeUnmount(() => window.clearTimeout(searchTimer))
 .bootstrap-tip code {
   padding: 0 3px;
   background: var(--el-fill-color);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .invite-card,
 .link-card {
   padding: 14px;
   margin-bottom: 14px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .invite-row {

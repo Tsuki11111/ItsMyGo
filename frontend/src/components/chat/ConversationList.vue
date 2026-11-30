@@ -83,10 +83,10 @@ function formatTime(value: string | null): string {
         </div>
       </div>
 
-      <el-empty
+      <EmptyState
         v-if="!loading && items.length === 0"
         description="还没有与商家的会话"
-        :image-size="70"
+        :size="70"
       />
 
       <button
@@ -170,7 +170,7 @@ function formatTime(value: string | null): string {
   text-align: left;
   background: none;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: background 0.14s;
   animation: rise-in 0.2s ease both;
@@ -190,7 +190,7 @@ function formatTime(value: string | null): string {
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .skeleton-main {
@@ -205,7 +205,7 @@ function formatTime(value: string | null): string {
 .skeleton-line {
   display: block;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 
 .skeleton-line.short {
@@ -259,7 +259,7 @@ function formatTime(value: string | null): string {
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--c-pink-tint);
 }
@@ -270,7 +270,7 @@ function formatTime(value: string | null): string {
   justify-content: center;
   font-size: 20px;
   color: #fff;
-  background: linear-gradient(135deg, var(--c-pink), #f39ab9);
+  background: linear-gradient(135deg, var(--c-pink), var(--c-pink-hover));
 }
 
 .agent-tag {
@@ -280,7 +280,7 @@ function formatTime(value: string | null): string {
   font-weight: 600;
   color: var(--c-pink);
   background: var(--c-pink-tint);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .online-dot {
@@ -346,7 +346,7 @@ function formatTime(value: string | null): string {
   text-align: center;
   color: #fff;
   background: var(--c-pink);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 
 .load-more {

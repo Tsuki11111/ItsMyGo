@@ -77,7 +77,7 @@ async function onUpload(options: UploadRequestOptions) {
   height: 120px;
   object-fit: cover;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .preview-actions {

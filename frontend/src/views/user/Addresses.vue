@@ -190,7 +190,7 @@ function fullAddress(address: Address): string {
   font-size: 11px;
   color: var(--c-pink);
   background: var(--c-pink-soft);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .addr-detail {
@@ -222,6 +222,6 @@ function fullAddress(address: Address): string {
 }
 
 .text-btn.danger:hover {
-  color: #d9534f;
+  color: var(--c-danger);
 }
 </style>

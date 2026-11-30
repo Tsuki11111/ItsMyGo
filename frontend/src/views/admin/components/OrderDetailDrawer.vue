@@ -253,7 +253,7 @@ async function reject() {
         </div>
       </template>
 
-      <el-empty v-else-if="!loading" description="订单不存在" />
+      <EmptyState v-else-if="!loading" description="订单不存在" />
     </div>
   </el-drawer>
 </template>
@@ -299,7 +299,7 @@ async function reject() {
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 

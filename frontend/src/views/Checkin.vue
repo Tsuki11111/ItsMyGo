@@ -492,7 +492,7 @@ onBeforeUnmount(() => {
 
 .cloud {
   position: absolute;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.8);
   filter: blur(10px);
   pointer-events: none;
@@ -568,7 +568,7 @@ onBeforeUnmount(() => {
   height: 9px;
   overflow: hidden;
   background: #f1e3c2;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .energy-bar i {
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
   color: #4a2c06;
   background: linear-gradient(135deg, #ffd257, #f39a1f);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   box-shadow: 0 10px 22px rgba(233, 150, 31, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition: transform 0.15s, box-shadow 0.15s;
@@ -783,7 +783,7 @@ onBeforeUnmount(() => {
 .chest-spot.claimable:focus-visible {
   outline: 3px solid #ffd75e;
   outline-offset: 6px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 
 .chest-tip {
@@ -794,7 +794,7 @@ onBeforeUnmount(() => {
   color: #5c4416;
   background: rgba(255, 252, 240, 0.92);
   border: 1px solid rgba(255, 226, 150, 0.9);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(60, 42, 10, 0.12);
 }
@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
   color: #6b7463;
   background: #faf9f5;
   border: 1.5px solid transparent;
-  border-radius: 13px;
+  border-radius: var(--radius-lg);
   transition: background 0.2s, border-color 0.2s;
 }
 
@@ -967,7 +967,7 @@ onBeforeUnmount(() => {
 .fly-chest:focus-visible {
   outline: 3px solid #ffd75e;
   outline-offset: 10px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
 }
 
 .fly-chest.landed :deep(.chest) {
@@ -984,7 +984,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   animation: hint-pulse 1.2s ease-in-out infinite;
 }
 
@@ -1030,7 +1030,7 @@ onBeforeUnmount(() => {
   padding: 11px 14px;
   background: #fff7e2;
   border: 1px solid #f4e3ba;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .reward-item + .reward-item {
@@ -1074,7 +1074,7 @@ onBeforeUnmount(() => {
   color: #4a2c06;
   background: linear-gradient(135deg, #ffd257, #f39a1f);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
 }
 

@@ -129,14 +129,14 @@ const html = computed(() =>
 
 .policy-body :deep(th) {
   color: var(--c-text);
-  background: #fafafa;
+  background: var(--c-fill);
   font-weight: 600;
 }
 
 .policy-body :deep(code) {
   padding: 1px 5px;
   background: var(--c-pink-tint);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 12px;
 }

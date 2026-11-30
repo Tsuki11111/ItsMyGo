@@ -137,8 +137,8 @@ function submit() {
   margin-top: 12px;
   padding: 12px 14px;
   background: #fff;
-  border: 1px solid #f2cede;
-  border-radius: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
   box-shadow: 0 2px 10px rgba(214, 51, 108, 0.06);
 }
 
@@ -191,7 +191,7 @@ function submit() {
 
 .required {
   margin-left: 2px;
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .field-control {
@@ -201,7 +201,7 @@ function submit() {
 .form-error {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .form-hint {

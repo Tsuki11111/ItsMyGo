@@ -87,8 +87,8 @@ function exactMoney(value: number): string {
     <svg :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="近 7 天成交折线图">
       <defs>
         <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d6336c" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#d6336c" stop-opacity="0" />
+          <stop offset="0%" stop-color="#b23b63" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#b23b63" stop-opacity="0" />
         </linearGradient>
       </defs>
 
@@ -211,8 +211,8 @@ svg {
   white-space: nowrap;
   pointer-events: none;
   background: #fff;
-  border: 1px solid #f2cede;
-  border-radius: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   transform: translate(-50%, -120%);
 }

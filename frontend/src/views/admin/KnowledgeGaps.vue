@@ -339,7 +339,7 @@ onMounted(load)
   margin-bottom: 12px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .field {

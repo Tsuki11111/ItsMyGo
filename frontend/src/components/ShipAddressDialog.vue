@@ -217,6 +217,6 @@ async function save() {
   line-height: 1.6;
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 </style>

@@ -136,7 +136,7 @@ function timeText(ts: string) {
       </el-button>
     </div>
     <div v-loading="loading" class="notify-body">
-      <el-empty v-if="!loading && items.length === 0" description="暂无通知" :image-size="60" />
+      <EmptyState v-if="!loading && items.length === 0" description="暂无通知" :size="60" />
       <div
         v-for="item in items"
         :key="item.id"
@@ -160,7 +160,7 @@ function timeText(ts: string) {
   width: 34px;
   height: 34px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -186,7 +186,7 @@ function timeText(ts: string) {
 
 .notify-item {
   padding: 8px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 

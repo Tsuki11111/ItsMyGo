@@ -300,14 +300,14 @@ async function onAddressSaved(address: Address) {
   <div v-loading="loading" class="checkout-page">
     <h1 class="page-title">确认订单</h1>
 
-    <el-empty
+    <EmptyState
       v-if="!loading && !hasGoods"
       :description="fromCart ? '购物车里还没有勾选可结算的商品' : '没有要结算的商品'"
     >
       <el-button type="primary" @click="router.push(fromCart ? '/cart' : '/')">
         {{ fromCart ? '回购物车' : '去逛逛' }}
       </el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="hasGoods">
       <!-- ── 收货地址 ── -->
@@ -539,7 +539,7 @@ async function onAddressSaved(address: Address) {
   font-size: 11px;
   color: var(--c-pink);
   background: var(--c-pink-soft);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .addr-detail {

@@ -393,7 +393,7 @@ onBeforeUnmount(stopPolling)
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="知识库还没有文档" />
+          <EmptyState description="知识库还没有文档" />
         </template>
       </el-table>
     </section>
@@ -449,7 +449,7 @@ onBeforeUnmount(stopPolling)
               <el-table-column prop="version" label="版本" width="70" align="center" />
               <el-table-column prop="sectionCount" label="章节" width="70" align="right" />
               <template #empty>
-                <el-empty description="还没有平台政策" />
+                <EmptyState description="还没有平台政策" />
               </template>
             </el-table>
           </section>
@@ -482,7 +482,7 @@ onBeforeUnmount(stopPolling)
                 </article>
               </div>
             </template>
-            <el-empty v-else description="从左侧选择一份政策查看章节" />
+            <EmptyState v-else description="从左侧选择一份政策查看章节" />
           </section>
         </div>
       </el-tab-pane>
@@ -494,7 +494,7 @@ onBeforeUnmount(stopPolling)
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .kb-tabs {
@@ -511,9 +511,9 @@ onBeforeUnmount(stopPolling)
 .policy-upload {
   margin-bottom: 14px;
   padding: 12px 14px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .policy-upload-hint {
@@ -541,9 +541,9 @@ onBeforeUnmount(stopPolling)
 .policy-detail {
   min-height: 320px;
   padding: 16px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .policy-detail-head {
@@ -648,9 +648,9 @@ onBeforeUnmount(stopPolling)
 
 .upload-card {
   padding: 16px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .upload-actions {
@@ -682,7 +682,7 @@ onBeforeUnmount(stopPolling)
   margin-bottom: 10px;
   background: #fff;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .task-head {

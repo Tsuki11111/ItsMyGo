@@ -148,7 +148,7 @@ function goOrders() {
           <el-button @click="goOrders">查看该店订单</el-button>
         </div>
       </template>
-      <el-empty v-else-if="!loading" description="暂无经营数据" />
+      <EmptyState v-else-if="!loading" description="暂无经营数据" />
     </div>
   </el-drawer>
 </template>
@@ -181,8 +181,8 @@ function goOrders() {
 
 .kpi {
   padding: 12px;
-  background: #fafafa;
-  border-radius: 6px;
+  background: var(--c-fill);
+  border-radius: var(--radius-xs);
 }
 
 .kpi span {
@@ -220,7 +220,7 @@ function goOrders() {
   width: 36px;
   height: 36px;
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 

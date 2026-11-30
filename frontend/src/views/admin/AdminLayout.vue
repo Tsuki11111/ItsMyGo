@@ -128,7 +128,7 @@ function logout() {
   text-align: center;
   color: #fff;
   background: var(--c-pink);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
 }
 
 .admin-header {

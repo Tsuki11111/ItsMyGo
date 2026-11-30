@@ -123,6 +123,7 @@ function formatTime(value: string): string {
         preview-teleported
         fit="cover"
         class="chat-image"
+        alt="聊天图片"
       />
 
       <template v-else-if="message.contentType === 'PROMOTION'">
@@ -188,7 +189,7 @@ function formatTime(value: string): string {
               }}{{ item.district }}{{ item.detail }}
             </el-radio>
           </el-radio-group>
-          <el-empty v-if="!addressLoading && !addresses.length" description="还没有收货地址" />
+          <EmptyState v-if="!addressLoading && !addresses.length" description="还没有收货地址" />
         </div>
         <template #footer>
           <el-button @click="addressDialog = false">取消</el-button>
@@ -254,7 +255,7 @@ function formatTime(value: string): string {
   line-height: 1.5;
   color: var(--c-text-2);
   background: var(--c-pink-tint);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-align: center;
 }
 
@@ -288,7 +289,7 @@ function formatTime(value: string): string {
 .message-row.agent .bubble {
   max-width: 82%;
   background: #fff7fa;
-  border-color: #f2cede;
+  border-color: var(--c-border);
   box-shadow: 0 2px 8px rgba(214, 51, 108, 0.06);
 }
 
@@ -298,7 +299,7 @@ function formatTime(value: string): string {
   padding: 9px 12px 7px;
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   word-break: break-word;
 }
 
@@ -330,7 +331,7 @@ function formatTime(value: string): string {
   display: block;
   width: 220px;
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: zoom-in;
 }
 
@@ -347,7 +348,7 @@ function formatTime(value: string): string {
   width: 64px;
   height: 64px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--c-pink-tint);
 }

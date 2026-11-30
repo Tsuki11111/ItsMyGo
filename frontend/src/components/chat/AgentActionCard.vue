@@ -542,8 +542,8 @@ async function saveEdit() {
   margin-bottom: 12px;
   padding: 14px;
   background: #fff;
-  border: 1px solid #f2cede;
-  border-radius: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
   box-shadow: 0 2px 10px rgba(214, 51, 108, 0.06);
 }
 
@@ -566,8 +566,8 @@ async function saveEdit() {
   flex: none;
   font-size: 16px;
   color: #fff;
-  background: linear-gradient(135deg, var(--c-pink), #f39ab9);
-  border-radius: 9px;
+  background: linear-gradient(135deg, var(--c-pink), var(--c-pink-hover));
+  border-radius: var(--radius-sm);
 }
 
 .action-title {
@@ -595,7 +595,7 @@ async function saveEdit() {
   line-height: 1.6;
   color: var(--c-text-2);
   background: var(--c-pink-tint);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .address-line {
@@ -728,13 +728,13 @@ async function saveEdit() {
   line-height: 1.5;
   color: #8a6d3b;
   background: #fdf7e3;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .error {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .actions {

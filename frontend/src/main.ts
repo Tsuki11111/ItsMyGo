@@ -8,6 +8,7 @@ import 'element-plus/dist/index.css'
 import './styles/theme.css'
 
 import App from './App.vue'
+import EmptyState from './components/EmptyState.vue'
 import router from './router'
 import { permission } from './directives/permission'
 
@@ -15,5 +16,6 @@ createApp(App)
   .use(createPinia())
   .use(router)
   .use(ElementPlus, { locale: zhCn })
+  .component('EmptyState', EmptyState)
   .directive('permission', permission)
   .mount('#app')

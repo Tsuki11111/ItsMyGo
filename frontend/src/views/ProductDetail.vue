@@ -252,9 +252,9 @@ onMounted(load)
 
 <template>
   <div v-loading="loading" class="detail-page">
-    <el-empty v-if="notFound" description="商品不存在或已下架">
+    <EmptyState v-if="notFound" description="商品不存在或已下架">
       <el-button type="primary" @click="router.push('/')">回到首页</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="product">
       <el-breadcrumb separator="/" class="crumb">
@@ -512,7 +512,7 @@ onMounted(load)
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--c-pink-tint);
   font-size: 16px;

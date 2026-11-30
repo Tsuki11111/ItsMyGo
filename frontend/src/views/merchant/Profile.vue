@@ -144,7 +144,7 @@ onMounted(load)
 .block {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .head {

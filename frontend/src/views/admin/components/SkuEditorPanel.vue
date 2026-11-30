@@ -300,10 +300,10 @@ defineExpose({
           </div>
         </div>
 
-        <el-empty
+        <EmptyState
           v-if="specs.length === 0"
           description="当前是单规格商品：价格/库存请在「基础信息」维护；需要多规格时点「添加规格」"
-          :image-size="60"
+          :size="60"
         />
 
         <div v-for="(spec, specIndex) in specs" :key="specIndex" class="spec-card">
@@ -413,9 +413,9 @@ defineExpose({
 .spec-card {
   padding: 12px;
   margin-bottom: 10px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .spec-head {

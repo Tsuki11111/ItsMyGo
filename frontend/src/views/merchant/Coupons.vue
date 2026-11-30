@@ -222,7 +222,7 @@ onMounted(load)
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="还没有店铺优惠券" />
+        <EmptyState description="还没有店铺优惠券" />
       </template>
     </el-table>
 
@@ -292,7 +292,7 @@ onMounted(load)
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {

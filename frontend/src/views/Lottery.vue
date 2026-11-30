@@ -48,7 +48,7 @@ const state = computed(() => resolveLotteryState(
 ))
 
 const pageStyle = computed(() => ({
-  '--activity-color': activity.value?.primaryColor || '#e8638f',
+  '--activity-color': activity.value?.primaryColor || '#b23b63',
 }))
 
 const statusText = computed(() => {
@@ -340,9 +340,9 @@ onBeforeUnmount(() => {
       </section>
     </template>
 
-    <el-empty v-if="!loading && !activity" description="活动不存在或已下线">
+    <EmptyState v-if="!loading && !activity" description="活动不存在或已下线">
       <el-button type="primary" @click="router.push('/activities')">返回活动中心</el-button>
-    </el-empty>
+    </EmptyState>
 
     <el-dialog
       v-model="resultVisible"
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: var(--activity-color);
   background: color-mix(in srgb, var(--activity-color) 14%, #fff);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .countdown {

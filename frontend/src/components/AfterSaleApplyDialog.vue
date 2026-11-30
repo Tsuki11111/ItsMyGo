@@ -185,7 +185,7 @@ async function submit() {
       <el-form-item label="凭证">
         <div class="evidence">
           <div v-for="(url, index) in evidence" :key="url" class="evidence-item">
-            <el-image :src="url" fit="cover" class="evidence-img" />
+            <el-image :src="url" fit="cover" class="evidence-img" :alt="`售后凭证 ${index + 1}`" />
             <el-button link type="danger" size="small" @click="removeEvidence(index)">移除</el-button>
           </div>
           <el-upload
@@ -220,7 +220,7 @@ async function submit() {
   align-items: center;
   gap: 10px;
   padding: 6px 0;
-  border-bottom: 1px dashed #f0e4e8;
+  border-bottom: 1px dashed var(--c-border);
 }
 .sub {
   color: #999;
@@ -239,7 +239,7 @@ async function submit() {
 .evidence-img {
   width: 72px;
   height: 72px;
-  border-radius: 6px;
-  border: 1px solid #f0e4e8;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--c-border);
 }
 </style>

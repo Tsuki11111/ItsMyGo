@@ -91,9 +91,9 @@ onMounted(load)
     <h2 class="page-title">我的奖品</h2>
 
     <div v-loading="loading" class="prize-list">
-      <el-empty v-if="!loading && items.length === 0" description="还没有中奖记录">
+      <EmptyState v-if="!loading && items.length === 0" description="还没有中奖记录">
         <el-button type="primary" @click="router.push('/activities')">去活动中心</el-button>
-      </el-empty>
+      </EmptyState>
 
       <article v-for="item in items" :key="item.id" class="prize-card">
         <div class="prize-thumb">
@@ -213,7 +213,7 @@ onMounted(load)
   justify-content: center;
   overflow: hidden;
   background: #f7f7fa;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   color: var(--c-pink);
   font-size: 28px;
 }

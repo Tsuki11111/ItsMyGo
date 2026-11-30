@@ -69,9 +69,9 @@ function formatDate(value: string): string {
     </div>
 
     <div v-loading="loading" class="list">
-      <el-empty v-if="!loading && items.length === 0" description="这里还没有优惠券">
+      <EmptyState v-if="!loading && items.length === 0" description="这里还没有优惠券">
         <el-button type="primary" @click="router.push('/coupons')">去领券</el-button>
-      </el-empty>
+      </EmptyState>
 
       <article
         v-for="item in items"
@@ -168,7 +168,7 @@ function formatDate(value: string): string {
   align-items: stretch;
   margin-bottom: 12px;
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 

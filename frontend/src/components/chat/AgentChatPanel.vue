@@ -810,6 +810,7 @@ onBeforeUnmount(() => {
                         preview-teleported
                         fit="contain"
                         class="answer-image"
+                        :alt="block.image.caption || '聊天图片'"
                       />
                       <span class="image-index">图 {{ block.index }}</span>
                     </div>
@@ -830,6 +831,7 @@ onBeforeUnmount(() => {
                         preview-teleported
                         fit="contain"
                         class="answer-image"
+                        :alt="item.image.caption || '聊天图片'"
                       />
                       <span class="image-index">图 {{ item.index }}</span>
                     </div>
@@ -967,7 +969,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #fafafa;
+  background: var(--c-fill);
 }
 
 .window-head {
@@ -1008,8 +1010,8 @@ onBeforeUnmount(() => {
   flex: none;
   font-size: 18px;
   color: #fff;
-  background: linear-gradient(135deg, var(--c-pink), #f39ab9);
-  border-radius: 9px;
+  background: linear-gradient(135deg, var(--c-pink), var(--c-pink-hover));
+  border-radius: var(--radius-sm);
 }
 
 .who {
@@ -1074,7 +1076,7 @@ onBeforeUnmount(() => {
   color: var(--c-text);
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .action-list {
@@ -1092,7 +1094,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
   background: #fff8e6;
   border: 1px solid #ffe1a8;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .pay-tip-text {
@@ -1106,7 +1108,7 @@ onBeforeUnmount(() => {
 .pay-tip-amount {
   flex: none;
   font-weight: 600;
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .pay-tip-action {
@@ -1201,8 +1203,8 @@ onBeforeUnmount(() => {
   flex: none;
   font-size: 14px;
   color: #fff;
-  background: linear-gradient(135deg, var(--c-pink), #f39ab9);
-  border-radius: 8px;
+  background: linear-gradient(135deg, var(--c-pink), var(--c-pink-hover));
+  border-radius: var(--radius-sm);
 }
 
 .bubble {
@@ -1213,7 +1215,7 @@ onBeforeUnmount(() => {
   line-height: 1.65;
   color: var(--c-text);
   background: var(--c-pink-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow-wrap: anywhere;
 }
 
@@ -1276,7 +1278,7 @@ onBeforeUnmount(() => {
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 12px;
   background: var(--c-pink-tint);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .markdown-body :deep(pre) {
@@ -1284,7 +1286,7 @@ onBeforeUnmount(() => {
   padding: 10px;
   overflow-x: auto;
   background: #f6f8fa;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .markdown-body :deep(pre code) {
@@ -1324,7 +1326,7 @@ onBeforeUnmount(() => {
 
 .markdown-body :deep(img) {
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .trace-box {
@@ -1448,7 +1450,7 @@ onBeforeUnmount(() => {
   line-height: 1.4;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .image-item figcaption {
@@ -1464,7 +1466,7 @@ onBeforeUnmount(() => {
   height: 280px;
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: zoom-in;
 }
 
@@ -1494,7 +1496,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
   color: #b88230;
   background: #fff8e6;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .usage {
@@ -1506,7 +1508,7 @@ onBeforeUnmount(() => {
 .error {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #d9534f;
+  color: var(--c-danger);
 }
 
 .stopped {

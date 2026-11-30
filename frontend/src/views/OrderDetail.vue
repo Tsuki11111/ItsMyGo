@@ -225,9 +225,9 @@ onMounted(load)
 
 <template>
   <div v-loading="loading" class="order-page">
-    <el-empty v-if="notFound" description="订单不存在">
+    <EmptyState v-if="notFound" description="订单不存在">
       <el-button type="primary" @click="router.push('/')">回到首页</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="view && order">
       <el-breadcrumb separator="/" class="crumb">

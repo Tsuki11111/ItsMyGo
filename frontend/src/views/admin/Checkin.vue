@@ -154,7 +154,7 @@ onMounted(async () => {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="还没有宝箱配置" />
+        <EmptyState description="还没有宝箱配置" />
       </template>
     </el-table>
 
@@ -236,7 +236,7 @@ onMounted(async () => {
 .admin-page {
   background: #fff;
   padding: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .page-head {

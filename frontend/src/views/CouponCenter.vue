@@ -54,7 +54,7 @@ onMounted(load)
     </div>
 
     <div v-loading="loading" class="list">
-      <el-empty v-if="!loading && coupons.length === 0" description="暂时没有可领取的优惠券" />
+      <EmptyState v-if="!loading && coupons.length === 0" description="暂时没有可领取的优惠券" />
 
       <article v-for="item in coupons" :key="item.id" class="coupon">
         <div class="amount">

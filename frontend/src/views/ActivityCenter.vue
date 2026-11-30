@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div v-loading="loading" class="activity-grid">
-      <el-empty v-if="!loading && activities.length === 0" description="暂无活动" />
+      <EmptyState v-if="!loading && activities.length === 0" description="暂无活动" />
 
       <article
         v-for="item in cards"
@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
   min-height: 180px;
 }
 
-.activity-grid :deep(.el-empty) {
+.activity-grid :deep(.empty-state) {
   grid-column: 1 / -1;
 }
 
@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
   top: 10px;
   padding: 2px 9px;
   font-size: 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .type-badge {

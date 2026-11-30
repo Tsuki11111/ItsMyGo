@@ -72,9 +72,9 @@ onMounted(load)
 
 <template>
   <div v-loading="loading" class="after-sale-page">
-    <el-empty v-if="!detail && !loading" description="售后单不存在">
+    <EmptyState v-if="!detail && !loading" description="售后单不存在">
       <el-button type="primary" @click="router.push('/user/after-sales')">返回我的售后</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else-if="detail">
       <el-breadcrumb separator="/" class="crumb">
@@ -112,12 +112,13 @@ onMounted(load)
 
         <div v-if="detail.evidenceImages.length" class="evidence">
           <el-image
-            v-for="url in detail.evidenceImages"
+            v-for="(url, index) in detail.evidenceImages"
             :key="url"
             :src="url"
             fit="cover"
             class="evidence-img"
             :preview-src-list="detail.evidenceImages"
+            :alt="`售后凭证 ${index + 1}`"
           />
         </div>
 
@@ -177,7 +178,7 @@ onMounted(load)
 }
 .card {
   background: #fff;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 18px 20px;
   margin-bottom: 14px;
   box-shadow: 0 2px 10px rgba(180, 140, 150, 0.08);
@@ -208,8 +209,8 @@ onMounted(load)
 .evidence-img {
   width: 84px;
   height: 84px;
-  border-radius: 6px;
-  border: 1px solid #f0e4e8;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--c-border);
 }
 .actions {
   display: flex;

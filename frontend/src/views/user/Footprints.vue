@@ -72,9 +72,9 @@ onMounted(load)
     </div>
 
     <div v-loading="loading" class="grid">
-      <el-empty v-if="!loading && items.length === 0" description="还没有浏览记录" class="empty">
+      <EmptyState v-if="!loading && items.length === 0" description="还没有浏览记录" class="empty">
         <el-button type="primary" @click="router.push('/')">去逛逛</el-button>
-      </el-empty>
+      </EmptyState>
 
       <article v-for="item in items" :key="item.id" class="fp-card">
         <button type="button" class="thumb" @click="open(item)">

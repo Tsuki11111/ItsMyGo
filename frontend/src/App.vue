@@ -353,7 +353,7 @@ onBeforeUnmount(() => badgeStore.stopPolling())
   overflow: hidden;
   background: var(--c-card);
   border: 1px solid var(--c-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -495,7 +495,7 @@ onBeforeUnmount(() => badgeStore.stopPolling())
   padding: 6px;
   background: #fff;
   border: 1px solid var(--c-border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 10px 30px rgba(232, 99, 143, 0.18);
 }
 
@@ -511,7 +511,7 @@ onBeforeUnmount(() => badgeStore.stopPolling())
   color: var(--c-text-2);
   background: none;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   text-decoration: none;
   transition: background 0.14s, color 0.14s;

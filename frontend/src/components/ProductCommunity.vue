@@ -320,10 +320,10 @@ onMounted(() => {
         </button>
       </div>
 
-      <el-empty
+      <EmptyState
         v-if="!reviewLoading && reviews.length === 0"
         :description="reviewRating === null ? '还没有评价' : '这个星级下还没有评价'"
-        :image-size="60"
+        :size="60"
       />
       <div v-else v-loading="reviewLoading" class="review-list">
         <article v-for="review in reviews" :key="review.id" class="review-item">
@@ -386,10 +386,10 @@ onMounted(() => {
         </button>
       </div>
 
-      <el-empty
+      <EmptyState
         v-if="!questionLoading && questions.length === 0"
         description="还没有人提问，来问第一个问题吧"
-        :image-size="60"
+        :size="60"
       />
       <div v-else v-loading="questionLoading" class="question-list">
         <article v-for="question in questions" :key="question.id" class="question-item">
@@ -444,10 +444,10 @@ onMounted(() => {
         </div>
 
         <div v-loading="answerLoading" class="dialog-answers">
-          <el-empty
+          <EmptyState
             v-if="!answerLoading && answers.length === 0"
             description="还没有回答"
-            :image-size="48"
+            :size="48"
           />
           <div v-for="answer in answers" :key="answer.id" class="dialog-answer">
             <div class="review-user">
@@ -586,14 +586,14 @@ onMounted(() => {
   height: 6px;
   overflow: hidden;
   background: var(--c-pink-tint);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .dist-track i {
   display: block;
   height: 100%;
   background: var(--c-pink);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .dist-count {
@@ -613,7 +613,7 @@ onMounted(() => {
   color: var(--c-text-2);
   background: var(--c-card);
   border: 1px solid var(--c-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -684,7 +684,7 @@ onMounted(() => {
 .question-badge {
   flex: none;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   font-size: 10px;
 }
 
@@ -719,8 +719,8 @@ onMounted(() => {
 .answer-preview {
   margin-top: 9px;
   padding: 8px 10px;
-  background: #fafafa;
-  border-radius: 6px;
+  background: var(--c-fill);
+  border-radius: var(--radius-xs);
 }
 
 .answer-row {
@@ -763,9 +763,9 @@ onMounted(() => {
 .ask-box {
   padding: 12px;
   margin-bottom: 14px;
-  background: #fafafa;
+  background: var(--c-fill);
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .ask-foot {
@@ -786,7 +786,7 @@ onMounted(() => {
   margin-bottom: 12px;
   color: var(--c-text);
   background: var(--c-pink-tint);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   line-height: 1.7;
 }
