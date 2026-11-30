@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityPhase, activityPhaseLabel, formatActivityDate } from './activity'
+import { activityPhase, activityPhaseLabel, formatActivityDate, ongoingActivities } from './activity'
 
 const activity = {
   status: 1,
@@ -40,5 +40,21 @@ describe('activityPhaseLabel', () => {
 describe('formatActivityDate', () => {
   it('只保留日期', () => {
     expect(formatActivityDate('2026-12-01T10:00:00')).toBe('2026-12-01')
+  })
+})
+
+describe('ongoingActivities', () => {
+  it('只保留进行中的活动，顺序不变', () => {
+    const list = [
+      { id: 1, ...activity },
+      { id: 2, ...activity, startAt: '2026-12-05T10:00:00', endAt: '2026-12-06T10:00:00' },
+      { id: 3, ...activity, endAt: '2026-11-29T10:00:00' },
+    ]
+    expect(ongoingActivities(list, at('2026-12-02T10:00:00')).map((item) => item.id)).toEqual([1])
+  })
+
+  it('管理端已结束的活动即使时间未到也不展示', () => {
+    const list = [{ id: 1, ...activity, status: 2 }]
+    expect(ongoingActivities(list, at('2026-12-02T10:00:00'))).toEqual([])
   })
 })

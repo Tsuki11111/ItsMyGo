@@ -57,6 +57,8 @@
   奖品类型 / 券模板，奖项可编辑 / 删除）、中奖记录与实物发货。多个抽奖活动各自独立；旧 `/api/lottery/active`、
   `/api/admin/lottery/activities/**` 已删除。活动管理页已接 RBAC 权限码（V43：
   `admin:activity:view` / `admin:activity:manage`），运营子角色默认可管理活动。
+  首页轮播在静态运营图之后展示**进行中**的活动（2026-11-30），点击进入抽奖页；
+  未开始 / 已结束不上首页，活动接口失败只保留静态图。
 - **购物车角标缓存（2026-11-27，D37）**：新增 `GET /api/cart/count`，Redis Hash
   计数缓存（`its-my-go:cart:count:{userId}`，TTL 5 分钟 ±20%），顶栏 30 秒轮询不再
   每用户每分钟查 4 条 SQL；加购 / 改数量 / 删除 / 下单补账后失效；购物车页与下单

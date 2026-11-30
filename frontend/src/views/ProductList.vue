@@ -4,13 +4,16 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Box, Briefcase, Cellphone, Coin, Connection, Cpu, Files, Monitor, Mouse, Printer, Share,
 } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import type { Component } from 'vue'
 import ProductImage from '@/components/ProductImage.vue'
 import bannerNewUser from '@/assets/banners/new-user.webp'
 import bannerPrinter from '@/assets/banners/printer.webp'
 import bannerOffice from '@/assets/banners/office-festival.webp'
+import { fetchActivities } from '@/api/activity'
 import { fetchBrands, fetchCategoryTree, fetchProducts } from '@/api/product'
-import type { BrandView, CategoryNode, Product } from '@/api/types'
+import type { ActivityView, BrandView, CategoryNode, Product } from '@/api/types'
+import { ongoingActivities } from '@/utils/activity'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,6 +62,40 @@ const banners = [
   { title: '打印机专场', desc: '激光 / 一体机 低至 5 折', image: bannerPrinter },
   { title: '办公设备节', desc: '满 2000 减 200', image: bannerOffice },
 ]
+
+/** 主页轮播里追加的活动：只取进行中的，排在静态运营图之后 */
+const activityBanners = ref<ActivityView[]>([])
+
+/**
+ * 拉活动失败不影响首页浏览：只保留静态 banner。
+ * 活动接口是公开的，失败时 http 拦截器已经提示过一次，这里不再重复弹窗。
+ */
+async function loadActivities() {
+  try {
+    activityBanners.value = ongoingActivities(await fetchActivities(), Date.now())
+  } catch {
+    activityBanners.value = []
+  }
+}
+
+/** 活动轮播项点击：抽奖进转盘页，其它类型与活动中心保持一致，先提示暂未开放 */
+function openActivity(activity: ActivityView) {
+  if (activity.type !== 'LOTTERY') {
+    ElMessage.info('该活动即将开放')
+    return
+  }
+  router.push(`/lottery/${activity.id}`)
+}
+
+/**
+ * 活动有封面就用封面当背景（左侧白色遮罩压亮，保证文字可读）；
+ * 没有封面时不设背景图，交给 CSS 用活动主色调画渐变兜底。
+ */
+function activityCoverStyle(activity: ActivityView): Record<string, string> {
+  if (!activity.coverImage) return {}
+  const tint = 'linear-gradient(90deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .68) 38%, rgba(255, 255, 255, 0) 68%)'
+  return { backgroundImage: `${tint}, url("${activity.coverImage}")` }
+}
 
 /**
  * 品牌图标由后端按 MINIO_PUBLIC_ENDPOINT 返回完整 URL，
@@ -169,6 +206,7 @@ const sentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 
 onMounted(async () => {
+  void loadActivities()
   const [categoryList, brandList] = await Promise.all([fetchCategoryTree(), fetchBrands()])
   categories.value = categoryList
   brands.value = brandList
@@ -228,6 +266,21 @@ onBeforeUnmount(() => observer?.disconnect())
             >
               <h2>{{ banner.title }}</h2>
               <p>{{ banner.desc }}</p>
+            </div>
+          </el-carousel-item>
+          <el-carousel-item
+            v-for="activity in activityBanners"
+            :key="`activity-${activity.id}`"
+          >
+            <div
+              class="banner-slide banner-slide--activity"
+              :class="{ 'is-link': activity.type === 'LOTTERY' }"
+              :style="{ '--activity-color': activity.primaryColor, ...activityCoverStyle(activity) }"
+              @click="openActivity(activity)"
+            >
+              <span class="banner-tag">{{ activity.typeLabel }} · 进行中</span>
+              <h2>{{ activity.name }}</h2>
+              <p>{{ activity.description || '点进来看看' }}</p>
             </div>
           </el-carousel-item>
         </el-carousel>
@@ -426,6 +479,57 @@ onBeforeUnmount(() => observer?.disconnect())
   margin: 10px 0 0;
   font-size: 14px;
   color: #7a5361;
+}
+
+/* 活动轮播：主色调画渐变兜底背景 + 左侧色条，文案压在左侧留白区 */
+.banner-slide--activity {
+  position: relative;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--activity-color) 24%, #fff),
+    #fff 64%
+  );
+}
+
+.banner-slide--activity.is-link {
+  cursor: pointer;
+}
+
+.banner-slide--activity::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24px;
+  bottom: 24px;
+  width: 5px;
+  background: var(--activity-color);
+}
+
+.banner-tag {
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--activity-color);
+  background: color-mix(in srgb, var(--activity-color) 16%, #fff);
+}
+
+.banner-slide--activity h2 {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.banner-slide--activity p {
+  max-width: 70%;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* ── 品牌专区 ── */
@@ -678,6 +782,13 @@ onBeforeUnmount(() => observer?.disconnect())
   }
   .banner-slide h2 {
     font-size: 24px;
+  }
+  .banner-slide--activity h2 {
+    font-size: 20px;
+  }
+  .banner-slide--activity p {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 }
 </style>

@@ -3403,6 +3403,16 @@ Vitest 13/13、`npm run build` 通过。
 - 活动封面演示图放在 `frontend/public/activity/`（Unsplash，来源见该目录 `SOURCES.md`）；
 - 旧 `/api/lottery/active`、`/api/admin/lottery/activities/**` 已删除。
 
+**首页轮播（`ProductList.vue`，2026-11-30）**
+
+- 静态运营 banner 保留在前，之后追加 `GET /api/activities` 中**进行中**的活动；
+  筛选逻辑是 `utils/activity.ts` 的 `ongoingActivities` 纯函数（管理端状态 + 起止时间，带单测），
+  顺序沿用后端开始时间倒序；
+- 有封面用封面 + 左侧白色遮罩保证文字可读，没有封面用主色调渐变兜底；
+  主色同时用于左侧色条与「类型 · 进行中」标签；
+- 点击抽奖活动进入 `/lottery/:activityId`，其它类型与活动中心一致提示暂未开放；
+- 活动接口失败静默降级为只显示静态 banner，不阻塞首页商品浏览。
+
 **顾客端抽奖页（`Lottery.vue` + `LotteryWheel.vue`）**
 
 - 路由 `/lottery/:activityId`，顶栏「活动中心」入口；当前活动与奖池匿名可看，抽奖 / 我的记录需登录；
@@ -3435,6 +3445,6 @@ Vitest 13/13、`npm run build` 通过。
   MySQL 20 条记录、5 个不同奖券码；
 - `LotteryServiceImplTest`：加权区间边界 2 条；
 - 前端 `lotteryState.spec.ts`：状态机 6 条 + 倒计时格式 3 条 + 转盘角度 3 条；
-  `activity.spec.ts`：活动阶段 4 条 + 文案 1 条 + 日期格式 1 条。
+  `activity.spec.ts`：活动阶段 4 条 + 文案 1 条 + 日期格式 1 条 + 首页轮播筛选 2 条。
 
-**验证**：Java 全量 **373 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖 20 条。前端 Vitest **43 条通过**。
+**验证**：Java 全量 **373 通过 / 0 失败 / 0 跳过**；其中活动 / 抽奖 20 条。前端 Vitest **45 条通过**。

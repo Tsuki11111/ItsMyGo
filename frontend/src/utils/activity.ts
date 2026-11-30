@@ -29,6 +29,11 @@ export function activityPhaseLabel(phase: ActivityPhase): string {
   return '进行中'
 }
 
+/** 首页轮播只放进行中的活动；顺序沿用后端返回（开始时间倒序） */
+export function ongoingActivities<T extends ActivityTimeLike>(activities: T[], now: number): T[] {
+  return activities.filter((activity) => activityPhase(activity, now) === 'ONGOING')
+}
+
 /** 卡片上的日期只显示到天，避免长表格换行 */
 export function formatActivityDate(value: string): string {
   return value.replace('T', ' ').slice(0, 10)
