@@ -28,17 +28,29 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 
 <img src="docs/screenshots/home.webp" alt="商城首页" width="100%">
 
+**签到有礼 · 招财树与宝箱**
+
+<img src="docs/screenshots/checkin.webp" alt="签到与招财树宝箱" width="100%">
+
 **商品详情 · 商品评价与问大家**
 
 <img src="docs/screenshots/product-community.webp" alt="商品详情与问大家" width="100%">
+
+**活动中心**
+
+<img src="docs/screenshots/activities.webp" alt="活动中心" width="100%">
+
+**订单详情与物流轨迹**
+
+<img src="docs/screenshots/order-logistics.webp" alt="订单详情与物流轨迹" width="100%">
 
 **管理后台 · 数据概览**
 
 <img src="docs/screenshots/admin-dashboard.webp" alt="管理后台数据概览" width="100%">
 
-**订单详情与物流轨迹**
+**管理后台 · 数据报表（CSV / Excel 导出）**
 
-<img src="docs/screenshots/order-logistics.webp" alt="订单详情与物流轨迹" width="100%">
+<img src="docs/screenshots/reports.webp" alt="管理后台数据报表" width="100%">
 
 ---
 

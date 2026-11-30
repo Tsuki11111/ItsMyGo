@@ -1544,6 +1544,8 @@ mirror id 一改（如 `central-direct` / `huaweicloud`），Maven 认为缓存�
 - **2026-11-30** 数据报表导出（V47 / D52）—— 四类报表（销售 / 商品 / 商户 / 售后）、
   CSV（UTF-8 BOM）+ Excel（EasyExcel）同步导出（≤5000 行）；`ReportProvider` 策略；
   `admin:report:view/export`；后端 410 测试。
+- **2026-11-30** README 界面预览更新 —— 重拍首页 / 商品社区 / 订单物流 / 管理端概览，
+  新增签到、活动中心、数据报表三张；2000×1061 WebP，合计约 490KB。
 - **2026-11-28** 抽奖奖项编辑 / 删除（D46）—— `PUT/DELETE /admin/activities/{id}/prizes/{prizeId}`，
   库存差量同步 Redis 奖池；有中奖记录后奖品类型冻结（400）、奖项不可删（409）。
 - **2026-11-28** 抽奖奖品下发（V44 / D42–D45）—— 每人每天 1 次；券自动到账（`source=LOTTERY`）、
