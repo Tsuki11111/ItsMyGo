@@ -2,7 +2,6 @@
 
 | 文件 | 来源 | 处理 |
 |---|---|---|
-| `chest-sprite.png` | [AutoSprite 免费精灵库 · Treasure Chest](https://www.autosprite.io/free-sprites/treasure-chest)，许可 **CC0 1.0** | 4×4 精灵图，16 帧「闭合 → 打开 → 合上」，前端按帧播放 |
-| `tree.webp` | 用户提供（豆包 AI 生成） | 1932×1932 原图缩放为 1024×1024 webp，作为招财树底图 |
+| `tree.webp` | 用户提供（豆包 AI 生成） | 1932×1932 原图缩放为 1024×1024；按「蓝通道主导」从原图提取 alpha 蒙版抠掉天空与云，保留透明底树体 |
 
-`chest-sprite.png` 来自 AutoSprite，CC0 可免费商用、无需署名；此处仅作来源记录。
+宝箱为内联 SVG（`frontend/src/components/checkin/Chest.vue`），不依赖外部图片。
