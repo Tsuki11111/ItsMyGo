@@ -88,6 +88,9 @@ RBAC P2.1。
   签到：宝箱档位固定 5 档（管理端只能改门槛 / 启停 / 奖励，不能增删档位）；
   券类奖励数量固定 1 张（想要多张券请配置不同券模板）；签到 / 能量按服务器本地时区计算；
   签到页动画与开箱交互没有自动化测试，靠实际浏览器验证。
+  客服召回图片：生产/联合栈下 `/rag-images/` 写死反代到宿主机 9000，而 rag_helper 自己的
+  MinIO 映射在 9002（2026-12-01 实测该路径 502）；修法待定（改反代端口，或让前端直连
+  `rag-helper-minio:9000`，需接入 `rag-helper-net`）。开发环境用共用 MinIO 9000，不受影响。
   前端巨型组件待拆分（2026-11-30 审计）：AgentChatPanel 1564 行、admin/AgentEval 1252、
   ProductCommunity 844、ProductDetail 814、ProductList 794、OrderDetail 752、admin/Knowledge 742、
   Lottery 710 —— 改动这些文件时优先抽子组件，不要再往里加逻辑；商家后台 8 个页面没有测试账号，
