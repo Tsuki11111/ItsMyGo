@@ -17,11 +17,15 @@ const chatStore = useChatStore()
 const badgeStore = useBadgeStore()
 const permissionStore = usePermissionStore()
 
-/** 管理端 / 商家端有自己的外壳，不共用顾客顶栏和内容宽度 */
+/**
+ * 管理端 / 商家端有自己的外壳，不共用顾客顶栏和内容宽度；
+ * 登录页也走独立外壳 —— 整页是品牌画报 + 表单，顶栏和页脚会把它切碎。
+ */
 const isBareRoute = computed(() => {
   const path = route.path
   return path === '/admin' || path.startsWith('/admin/')
     || path === '/merchant' || path.startsWith('/merchant/')
+    || path === '/login'
 })
 
 /**

@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { login, register } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import printerImg from '@/assets/banners/printer.webp'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,164 +90,345 @@ async function submit() {
 </script>
 
 <template>
-  <div class="auth-page">
+  <div class="auth-shell">
     <div class="auth-card">
-      <h1 class="brand">一次买够</h1>
-      <p class="slogan">电子设备 · 一次买够</p>
+      <!-- 左：品牌画报。产品图贴底出血，文字压在图片同色的粉底上 -->
+      <aside class="brand-panel">
+        <RouterLink to="/" class="wordmark">一次买够</RouterLink>
 
-      <div class="tabs">
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: mode === 'login' }"
-          @click="switchMode('login')"
+        <div class="brand-copy">
+          <h1 class="brand-title">电子设备，<br />一次买够。</h1>
+          <p class="brand-text">
+            打印机、路由器、笔记本——跨店装进同一个购物车，按店铺拆单，一次结算。
+          </p>
+        </div>
+
+        <img
+          class="brand-img"
+          :src="printerImg"
+          width="2000"
+          height="750"
+          alt="粉色影棚中的打印机、A4 纸与硒鼓"
+        />
+      </aside>
+
+      <!-- 右：登录 / 注册表单 -->
+      <section class="form-panel">
+        <header class="form-head">
+          <h2>{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h2>
+          <p>
+            {{
+              mode === 'login'
+                ? '登录后继续你的购物车和订单。'
+                : '注册后即可下单、领券，并管理售后。'
+            }}
+          </p>
+        </header>
+
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          @submit.prevent
         >
-          登录
-        </button>
-        <button
-          type="button"
-          class="tab"
-          :class="{ active: mode === 'register' }"
-          @click="switchMode('register')"
-        >
-          注册
-        </button>
-      </div>
+          <el-form-item label="用户名" prop="username">
+            <el-input
+              v-model="form.username"
+              autocomplete="username"
+              placeholder="3-32 个字符"
+            />
+          </el-form-item>
 
-      <el-form
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        label-position="top"
-        @submit.prevent
-      >
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" placeholder="3-32 个字符" />
-        </el-form-item>
+          <el-form-item label="密码" prop="password">
+            <el-input
+              v-model="form.password"
+              type="password"
+              :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+              :placeholder="mode === 'register' ? '至少 8 位，含字母和数字' : '请输入密码'"
+              show-password
+              @keyup.enter="submit"
+            />
+          </el-form-item>
 
-        <el-form-item label="密码" prop="password">
-          <el-input
-            v-model="form.password"
-            type="password"
-            :placeholder="mode === 'register' ? '至少 8 位，含字母和数字' : '请输入密码'"
-            show-password
-            @keyup.enter="submit"
-          />
-        </el-form-item>
+          <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname">
+            <el-input
+              v-model="form.nickname"
+              autocomplete="nickname"
+              placeholder="不填就用用户名"
+              @keyup.enter="submit"
+            />
+          </el-form-item>
 
-        <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname">
-          <el-input
-            v-model="form.nickname"
-            placeholder="不填就用用户名"
-            @keyup.enter="submit"
-          />
-        </el-form-item>
+          <button type="button" class="submit-btn" :disabled="submitting" @click="submit">
+            {{ submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录' }}
+          </button>
+        </el-form>
 
-        <button type="button" class="submit-btn" :disabled="submitting" @click="submit">
-          {{ submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录' }}
-        </button>
-      </el-form>
+        <p class="switch">
+          <template v-if="mode === 'login'">
+            还没有账号？
+            <button type="button" class="link-btn" @click="switchMode('register')">注册一个</button>
+          </template>
+          <template v-else>
+            已有账号？
+            <button type="button" class="link-btn" @click="switchMode('login')">直接登录</button>
+          </template>
+        </p>
 
-      <!-- 注册即视为同意平台政策 -->
-      <p v-if="mode === 'register'" class="agree">
-        注册即表示你已阅读并同意
-        <RouterLink to="/terms" target="_blank" rel="noopener">《用户协议》</RouterLink>
-        与
-        <RouterLink to="/privacy" target="_blank" rel="noopener">《隐私政策》</RouterLink>
-      </p>
+        <!-- 注册即视为同意平台政策 -->
+        <p v-if="mode === 'register'" class="agree">
+          注册即表示你已阅读并同意
+          <RouterLink to="/terms" target="_blank" rel="noopener">《用户协议》</RouterLink>
+          与
+          <RouterLink to="/privacy" target="_blank" rel="noopener">《隐私政策》</RouterLink>
+        </p>
 
-      <!-- 仅开发/显式演示构建展示；正式交付构建不带演示入口 -->
-      <p v-if="demoHint" class="hint">{{ demoHint }}</p>
+        <!-- 仅开发/显式演示构建展示；正式交付构建不带演示入口 -->
+        <p v-if="demoHint" class="hint">{{ demoHint }}</p>
+      </section>
     </div>
+
+    <p class="page-note">
+      <RouterLink to="/terms">用户协议</RouterLink>
+      <span class="dot" aria-hidden="true">·</span>
+      <RouterLink to="/privacy">隐私政策</RouterLink>
+      <span class="dot" aria-hidden="true">·</span>
+      <span>学习 / 演示项目，支付与物流均为模拟，不构成真实交易</span>
+    </p>
   </div>
 </template>
 
 <style scoped>
-.auth-page {
+.auth-shell {
+  min-height: 100vh;
   display: flex;
-  justify-content: center;
-  padding: 48px 0;
+  flex-direction: column;
+  align-items: center;
+  /* safe：内容高于视口时退回顶部对齐，而不是把卡片顶部裁掉 */
+  justify-content: safe center;
+  gap: 20px;
+  padding: 32px 24px;
 }
 
 .auth-card {
-  width: 380px;
-  padding: 32px 32px 24px;
-  background: var(--c-card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  display: grid;
+  grid-template-columns: 1.06fr 0.94fr;
+  width: min(1120px, 100%);
+  min-height: 660px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 28px;
+  /* 阴影带粉但压得很低：大卡片用大偏移 + 大模糊，不要一圈发光 */
+  box-shadow:
+    0 30px 70px rgba(178, 59, 99, 0.13),
+    0 4px 14px rgba(178, 59, 99, 0.06);
+  animation: card-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.brand {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 左栏：画报 ── */
+
+.brand-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 48px 56px 0;
+  /* 贴着图片自身的明暗走：左端 #f9d5dd，右端偏亮的影棚背景。
+     图贴底后整栏像同一块影棚背景，而不是「粉块 + 图」两段 */
+  background: linear-gradient(100deg, #f9d5dd 0%, #fbe4e9 62%, #fdf0f1 100%);
+}
+
+.wordmark {
+  align-self: flex-start;
+  font-size: 20px;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--c-pink);
-  text-align: center;
+  text-decoration: none;
+  border-radius: 4px;
 }
 
-.slogan {
-  margin: 6px 0 24px;
-  font-size: 12px;
-  color: var(--c-text-3);
-  text-align: center;
+.wordmark:focus-visible {
+  outline: 2px solid var(--c-pink);
+  outline-offset: 3px;
 }
 
-/* 登录 / 注册切换 —— 选中态是粉色允许出现的位置之一 */
-.tabs {
-  display: flex;
-  gap: 24px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--c-border);
+.brand-copy {
+  /* 把标题推到下半部分，顶部留给 wordmark 和大片留白 */
+  margin-top: auto;
+  padding-bottom: 40px;
 }
 
-.tab {
-  padding: 0 0 10px;
+.brand-title {
+  margin: 0;
+  font-size: clamp(32px, 3.3vw, 44px);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  color: var(--c-text);
+  text-wrap: balance;
+}
+
+.brand-text {
+  max-width: 30em;
+  margin: 18px 0 0;
   font-size: 15px;
-  font-family: inherit;
-  color: var(--c-text-2);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  line-height: 1.8;
+  color: #5a4650;
 }
 
-.tab.active {
-  color: var(--c-pink);
-  border-bottom-color: var(--c-pink);
-  font-weight: 600;
+.brand-img {
+  display: block;
+  /* 抵消左栏左右内边距，图片出血到卡片边缘；底部由 overflow 裁齐 */
+  width: calc(100% + 112px);
+  height: auto;
+  margin: 0 -56px;
+  /* 图片顶部渐隐进左栏底色，避免「粉底 + 图」之间出现一条硬接缝 */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 48px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 48px);
+}
+
+/* ── 右栏：表单 ── */
+
+.form-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 56px 64px;
+  background: #fff;
+}
+
+.form-head h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--c-text);
+}
+
+.form-head p {
+  margin: 10px 0 30px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--c-text-3);
+}
+
+.form-panel :deep(.el-form-item) {
+  margin-bottom: 18px;
+}
+
+.form-panel :deep(.el-form-item__label) {
+  padding-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--c-text-2);
+}
+
+/* 输入框统一收成细边框；Element 用 box-shadow 画边框，这里接管三种状态 */
+.form-panel :deep(.el-input__wrapper) {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #ecdbe2 inset;
+  transition: box-shadow 0.18s ease;
+}
+
+.form-panel :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #dcc5cf inset;
+}
+
+.form-panel :deep(.el-input__wrapper.is-focus) {
+  box-shadow:
+    0 0 0 1.5px var(--c-pink) inset,
+    0 0 0 4px rgba(178, 59, 99, 0.09);
+}
+
+.form-panel :deep(.el-form-item.is-error .el-input__wrapper) {
+  box-shadow: 0 0 0 1.5px var(--el-color-danger) inset;
+}
+
+.form-panel :deep(.el-input__inner) {
+  font-size: 14px;
 }
 
 .submit-btn {
   width: 100%;
-  margin-top: 4px;
-  padding: 12px 0;
+  height: 48px;
+  margin-top: 6px;
+  font: inherit;
   font-size: 15px;
-  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: #fff;
   background: var(--c-pink);
-  border: none;
+  border: 0;
   border-radius: var(--radius-btn);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.16s, transform 0.1s;
 }
 
 .submit-btn:hover:not(:disabled) {
   background: var(--c-pink-hover);
 }
 
+.submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .submit-btn:disabled {
-  background: var(--c-text-3);
-  cursor: not-allowed;
+  background: var(--c-pink-soft);
+  color: var(--c-pink);
+  cursor: progress;
+}
+
+.submit-btn:focus-visible {
+  outline: 2px solid var(--c-pink);
+  outline-offset: 3px;
+}
+
+.switch {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+.link-btn {
+  padding: 0;
+  font: inherit;
+  color: var(--c-pink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.link-btn:focus-visible {
+  outline: 2px solid var(--c-pink);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .agree {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   font-size: 12px;
   line-height: 1.7;
   color: var(--c-text-3);
-  text-align: center;
 }
 
 .agree a {
@@ -259,9 +441,76 @@ async function submit() {
 }
 
 .hint {
-  margin: 20px 0 0;
+  margin: 22px 0 0;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+
+.page-note {
+  margin: 0;
   font-size: 12px;
   color: var(--c-text-3);
   text-align: center;
+}
+
+.page-note a {
+  color: var(--c-text-3);
+  text-decoration: none;
+}
+
+.page-note a:hover {
+  color: var(--c-pink);
+  text-decoration: underline;
+}
+
+.page-note .dot {
+  margin: 0 6px;
+}
+
+/* ── 窄屏：收起画报，保留一条品牌带，表单优先 ── */
+
+@media (max-width: 920px) {
+  .auth-shell {
+    justify-content: flex-start;
+    padding: 20px 16px;
+  }
+
+  .auth-card {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    border-radius: 22px;
+  }
+
+  .brand-panel {
+    padding: 24px 24px 22px;
+    background: linear-gradient(100deg, #f9d5dd 0%, #fbe4e9 62%, #fdf0f1 100%);
+  }
+
+  .brand-copy {
+    margin-top: 14px;
+    padding-bottom: 0;
+  }
+
+  .brand-title {
+    font-size: 26px;
+    line-height: 1.22;
+  }
+
+  .brand-text,
+  .brand-img {
+    display: none;
+  }
+
+  .form-panel {
+    padding: 28px 24px 32px;
+  }
+
+  .form-head h2 {
+    font-size: 24px;
+  }
+
+  .form-head p {
+    margin-bottom: 24px;
+  }
 }
 </style>

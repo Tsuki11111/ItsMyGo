@@ -2175,7 +2175,7 @@ frontend/
 │   ├── views/
 │   │   ├── ProductList.vue     # 首页：品类栏 + 轮播 + 品牌专区 + 商品网格（滚动加载）
 │   │   ├── ProductDetail.vue   # 商品详情（含规格选择栏 + ProductCommunity）
-│   │   ├── Login.vue           # 登录 / 注册（同一个页签切换）
+│   │   ├── Login.vue           # 登录 / 注册（独立无壳路由，左品牌画报 + 右表单）
 │   │   ├── Cart.vue            # 购物车：按店分组、勾选 / 改数量 / 移除 / 去结算
 │   │   ├── Checkout.vue        # 确认订单：按店分组、每店选券、两种商品来源
 │   │   ├── CheckoutResult.vue  # 下单结果：多个子订单分别支付
