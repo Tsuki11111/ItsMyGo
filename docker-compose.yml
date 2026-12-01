@@ -19,6 +19,7 @@ services:
   mysql:
     image: mysql:8.0
     container_name: its-my-go-mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-itsmygo_root_local}
       MYSQL_DATABASE: ${DB_NAME:-its_mygo}
@@ -44,6 +45,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: its-my-go-redis
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb",
               "--maxmemory-policy", "volatile-lru"]
     ports:
@@ -61,6 +63,7 @@ services:
   minio:
     image: minio/minio:latest
     container_name: its-my-go-minio
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY is required}
@@ -103,6 +106,7 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: its-my-go-backend
+    restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
@@ -164,6 +168,7 @@ services:
         # Vite 在构建时把地图 Key 写进静态文件；运行时改环境变量不生效
         VITE_TMAP_KEY: ${VITE_TMAP_KEY:-}
     container_name: its-my-go-frontend
+    restart: unless-stopped
     depends_on:
       - backend
     # 客服召回图片反代到 rag_helper 的 MinIO（宿主机 9000）

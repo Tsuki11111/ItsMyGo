@@ -173,6 +173,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vm-ip.ps1 -UpdateSsh
 
 - 全栈靠 `docker compose`；容器 / 卷一律 `its-my-go-*`，网络 `its-my-go-net`
   （与 rag_helper 联合部署共用）。
+- 所有服务都配了 `restart: unless-stopped`（2026-12-01 起）：VM 崩溃 / 重启后
+  mysql、redis、minio、backend、frontend 会自动拉起（此前只有 RabbitMQ 有）；
+  启动时 Docker 并行起容器，后端靠自身重连与重启策略兜底。
 - VM **拉不到 Docker Hub**，用的是**仓库外的离线部署包**：镜像在本地打成
   `its-my-go-*:local`，由 VM 上的 `docker-compose.offline.yml` 覆盖固定 tag。
   这个覆盖文件**不在仓库里**，所以「换机器 / 重新发版」不能指望
