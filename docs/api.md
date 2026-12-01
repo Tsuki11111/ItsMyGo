@@ -1,6 +1,6 @@
 # 一次买够 · 后端 API 接口文档
 
-> 适用版本：schema v38（2026-11-08，含 V35 站内通知、V36 RBAC、V37 商品归档、V38 通知旧链接回填）
+> 适用版本：schema v47（2026-11-30，含 V35 站内通知、V36 RBAC、V39 平台政策、V42 活动平台、V46 签到、V47 数据报表导出；完整列表见 `src/main/resources/db/migration`）
 > 服务地址：`http://localhost:8080`（开发环境，前端经 Vite 代理 `/api` 访问）
 > 本文覆盖 `src/main/java/com/tsuk1/itsmygo/controller/` 下全部接口。
 

@@ -1546,6 +1546,24 @@ undefined 字段丢掉，后端 `@NotNull` 就报错。
 `:value-on-clear="null"`；抽了纯函数 `buildCouponSelections` 并有回归用例。
 以后凡是用 clearable select 的值做请求参数，都按这个来。
 
+### 5.47 ★ Windows 上 `deploy.ps1 joint` 在导入演示数据时退出 1；切演示前先清掉停止状态的 RabbitMQ 容器（2026-12-01 踩到）
+
+- `deploy.ps1` 的 `Import-SeedIfEmpty` 用 `docker compose exec -T mysql sh -c "mysql ..."`
+  取商品数；mysql 会把 `[Warning] Using a password on the command line interface can be
+  insecure.` 写到 **stderr**。PowerShell 5.1 在 `$ErrorActionPreference = "Stop"` 下把原生
+  命令的 stderr 当成 `NativeCommandError`，脚本直接以 1 退出 —— 此时容器其实已经 healthy，
+  数据也可能已经导入成功。
+  - 规避：用 Git Bash 跑
+    `RAG_HELPER_DIR=/d/PycharmProjects/rag_helper ./deploy.sh joint`（bash 不把 stderr 当错误）。
+  - 以后改 `deploy.ps1` 时给这条命令加 `2>$null`，或在函数内临时
+    `$ErrorActionPreference='Continue'`；**改部署脚本前按 CLAUDE.md 先问用户**。
+- 从开发环境切到演示环境时，如果之前只 `docker stop` 过 dev-infra 的容器，
+  `its-my-go-rabbitmq` 容器还会在（停止状态）。演示 compose 用同名容器，会报
+  `Conflict. The container name "/its-my-go-rabbitmq" is already in use`。先
+  `docker rm its-my-go-rabbitmq`（数据在 `its-my-go-rabbitmq-data` 卷里，不受影响）再起演示栈。
+- 2026-12-01 用 bash 的 `deploy.sh joint` 时，联合栈全部 healthy、`/health` 返回 ok，但脚本
+  仍以 1 退出（未定位到具体子命令；以容器状态与健康检查为准）。
+
 
 ## 6. 历史记录
 
