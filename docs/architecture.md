@@ -63,7 +63,7 @@
 | 本机开发 | 改代码，复用本机共用 MySQL / Redis / MinIO | 后端 8080 + 前端 5173 |
 | Compose 全栈 | 新克隆 / 演示 / 内网部署 | `./deploy.sh` → 8088 |
 | 联合部署 | 与 agent 一起跑 | `rag_helper/deploy.sh joint` |
-| 生产（演示） | 内网 VM（静态 IP、离线镜像包、图片同源） | `http://10.184.171.106:8088` |
+| 生产（演示） | 内网 VM（DHCP、离线镜像包、图片同源） | `http://10.176.144.106:8088` |
 
 端口 / 环境变量 / 离线部署细节见 [docs/deployment.md](deployment.md)。
 

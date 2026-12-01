@@ -443,7 +443,7 @@ Conventional Commits，**描述用中文**（与 `rag_helper` 保持一致）：
 `docker compose up -d --build` → 等 `/api/health` → 商品表为空时导入 44 个演示商品。
 `up --no-seed` 跳过演示数据；密码都写在 `.env`，重复执行不会重新生成。
 
-**生产（演示）环境是一台内网 VM**（静态 IP、离线镜像包、图片同源）—— 机器与网络、
+**生产（演示）环境是一台内网 VM**（DHCP、离线镜像包、图片同源）—— 机器与网络、
 部署形态、已知缺口都记在 [docs/deployment.md](docs/deployment.md) 的
 「生产（演示）部署：内网 VM」一节，本文不重复。
 ✅ **VM 上的后端跑的是 `prod` profile**：compose 已透传 `SPRING_PROFILES_ACTIVE`，
@@ -1564,6 +1564,21 @@ undefined 字段丢掉，后端 `@NotNull` 就报错。
 - 2026-12-01 用 bash 的 `deploy.sh joint` 时，联合栈全部 healthy、`/health` 返回 ok，但脚本
   仍以 1 退出（未定位到具体子命令；以容器状态与健康检查为准）。
 
+### 5.48 ★ Git Bash 会把 vmrun 的客户机路径参数改写成 Windows 路径（2026-12-01 踩到）
+
+用 Git Bash 调 `vmrun ... runProgramInGuest <vmx> /bin/bash -c '...'` 时，MSYS2 会自动把
+`/bin/bash` 改写成 `C:\Program Files\Git\bin\bash.exe` 再传给 vmrun，客户机里当然找不到；
+`fileExistsInGuest /etc/hostname`、`listDirectoryInGuest /tmp`、`CopyFileFromGuestToHost /tmp/...`
+也会被同样改写，表现为「未找到文件 / 文件名无效 / 该对象不是一个目录」。
+`listProcessesInGuest` 不涉及路径，所以看起来像“部分 guest 操作能用”，很容易误判成
+VMware Tools 坏了。
+
+修法：命令前加 `MSYS_NO_PATHCONV=1`（或 `MSYS2_ARG_CONV_EXCL='*'`）。
+
+当天就是用这个办法，在 VM 网络换网段后通过 guest 命令把 netplan 从静态改成 DHCP
+（改前备份为 `/etc/netplan/50-cloud-init.yaml.bak-20261201`），具体网络信息见
+[docs/deployment.md](docs/deployment.md) 的「生产（演示）部署：内网 VM」。
+
 
 ## 6. 历史记录
 
@@ -1571,6 +1586,9 @@ undefined 字段丢掉，后端 `@NotNull` 就报错。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-01** 三环境同步 —— 演示 `deploy.sh joint`（8088 + 44 商品 + 客服全 healthy）；
+  生产 VM 旧网段失效，netplan 改 DHCP（`10.176.144.106`），离线镜像更新到最新构建、
+  Flyway 迁到 v47、`/api/health` 与首页 200。
 - **2026-11-30** 数据报表导出（V47 / D52）—— 四类报表（销售 / 商品 / 商户 / 售后）、
   CSV（UTF-8 BOM）+ Excel（EasyExcel）同步导出（≤5000 行）；`ReportProvider` 策略；
   `admin:report:view/export`；后端 410 测试。

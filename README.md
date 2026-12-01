@@ -215,7 +215,7 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 |---|---|---|
 | 开发 | 前端 5173 / 后端 8080 / agent 8001-8003 | 本机进程 + `dev-infra/` 共用中间件 |
 | 演示 | `http://localhost:8088` | `./deploy.sh joint` 全栈 Docker，独立 `its-my-go-*` 卷 |
-| 生产 | `http://10.184.171.106:8088` | 内网 VM 离线镜像包，`start.sh` / `status.sh` / `stop.sh` |
+| 生产 | `http://10.176.144.106:8088` | 内网 VM 离线镜像包（DHCP，IP 可能变化），`start.sh` / `status.sh` / `stop.sh` |
 
 三种环境**只能同时启动一个**（见 HANDOFF §4.0.0）；完整命令、端口和环境变量见 [docs/deployment.md](docs/deployment.md)。
 
