@@ -160,6 +160,15 @@ agent 通过 `its-my-go-backend:8080` 回调 Java。
 > 历史事故：2026-11-05 曾因 IP 漂移（数据库固化绝对 URL）导致图片全部失效；
 > 同源化改造后该问题已消除。旧静态 IP 时代的「不要改回 DHCP」告警自 2026-12-01 起作废。
 
+**换网络后找 IP**：VM 用 DHCP，宿主机换 Wi-Fi / 手机热点后地址会变。用
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\vm-ip.ps1 -UpdateSsh
+```
+
+通过 VMware Tools 读取 VM 当前 IP，并自动更新 `~/.ssh/config` 的 `itsmygo-vm`
+（不需要客户机密码，也不需要 VM 有网络）；`-Connect` 更新后直接登录，VM 未开机时加 `-Start`。
+
 **部署形态**：
 
 - 全栈靠 `docker compose`；容器 / 卷一律 `its-my-go-*`，网络 `its-my-go-net`
