@@ -800,9 +800,6 @@ public class ChatServiceImpl implements ChatService {
         if (ChatMessage.TYPE_ORDER.equals(type)) {
             return "[订单] " + content;
         }
-        if (ChatMessage.TYPE_PROMOTION.equals(type)) {
-            return "[推荐] " + content;
-        }
         // 普通文本：太长就截断，避免会话列表撑爆
         if (content.length() <= PREVIEW_LENGTH) {
             return content;

@@ -2784,29 +2784,29 @@ mutation 2/2 抓住（不调通知 / 通知不发消息）。通知用真实 SSE
 orderId）、顾客未读 +1；发货前改地址成功且商家收到 SYSTEM 同步；`SHIPPED` 后改地址被拒；
 用别人的地址被拒。mutation 3/3 抓住（不发确认卡 / 去掉状态守卫 / 改地址不通知商家）。
 
-### 3.41 客服设置（智能推广/联网/流式偏好）（2026-11-07）
+### 3.41 客服设置（联网/流式偏好）（2026-11-07；2026-12-05 移除智能推广开关）
 
-**需求**：客服面板里给顾客三个开关——智能推广 / 联网搜索 / 流式输出；设置按用户持久化，
-下一轮对话生效。推广与财报是后续任务，本次只做「持久化 + 设置 UI + 流式渲染」。
+**需求**：客服面板里给顾客两个开关——联网搜索 / 流式输出；设置按用户持久化，
+下一轮对话生效。
 
 **数据（V33）**：
 
 - 新表 `user_agent_preferences`，`user_id` 直接作主键（一人一行）：
-  `promotion_enabled` 默认 0、`web_search_enabled` 默认 1、`stream_enabled` 默认 0；
-  `last_promotion_date DATE NULL` 给后续「智能推广」用，本次只建列；
+  `web_search_enabled` 默认 1、`stream_enabled` 默认 0；
+  建表时还有 `promotion_enabled` / `last_promotion_date` 两列，2026-12-05 智能推广移除后
+  **代码不再读写，库中列保留**（不写迁移、不丢数据）；
   `updated_at` 由 MySQL `ON UPDATE CURRENT_TIMESTAMP` 维护。
 - 迁移版本是 **V33** 而不是需求里写的 V22：仓库里 V22 已被 `logistics` 占用，
   Flyway 版本号不能重复，按现有最大版本顺延。
-- 读取无行时返回默认值（0/1/0），**不落库**；只有顾客点「保存」才写这一行。
+- 读取无行时返回默认值（1/0），**不落库**；只有顾客点「保存」才写这一行。
 - 保存是单条 `INSERT ... ON DUPLICATE KEY UPDATE`（`AgentPreferenceMapper.upsert`）：
-  并发保存同一用户不会先查后插撞主键；也**不用 REPLACE**，避免把后续推广要用的
-  `last_promotion_date` 清掉。
+  并发保存同一用户不会先查后插撞主键；也**不用 REPLACE**，避免整行删了重插。
 
 **接口与透传**：
 
 - `AgentPreferenceService`（接口 + impl）：`get(userId)` / `save(userId, request)`；
   `AgentController` 新增 `GET /api/agent/preferences` 与 `PUT /api/agent/preferences`。
-  PUT body 三个 `@NotNull Boolean`，**全量必传**（缺字段 400），返回保存后的值。
+  PUT body 两个 `@NotNull Boolean`，**全量必传**（缺字段 400），返回保存后的值。
 - `AgentChatServiceImpl.converse` 在**请求线程**读取偏好（异步线程之前），
   随本轮调 `AgentGateway.converse(..., enableWebSearch, stream)`；`AgentGrpcClient` 用
   proto 生成的 builder 显式 `setEnableWebSearch(...)` / `setStream(...)`。
@@ -2828,19 +2828,27 @@ orderId）、顾客未读 +1；发货前改地址成功且商家收到 SYSTEM �
 **设置 UI**：
 
 - `AgentChatPanel` 标题栏新增齿轮按钮（`Setting` 图标），打开 `el-dialog`；
-  三个 `el-switch` 带说明文案：智能推广「每天为你推荐可能感兴趣的商品」、
-  联网搜索「允许联网查询最新信息」、流式输出「流式下发最终回复（中间工具轮次文本不回放）」。
+  两个 `el-switch` 带说明文案：联网搜索「允许联网查询最新信息」、
+  流式输出「流式下发最终回复（中间工具轮次文本不回放）」。
 - 打开弹窗 GET 偏好，点「保存」PUT 全量覆盖，成功 `ElMessage.success('设置已保存')`
   并关闭弹窗；失败 `ElMessage.error`。弹窗 `append-to-body`，避免被聊天面板的
   `overflow: hidden` 裁切。
 
-**测试**：`AgentControllerTest` 新增 6 条——默认值读取、保存后读取且重复保存是覆盖、
+**测试**：`AgentControllerTest` 6 条——默认值读取、保存后读取且重复保存是覆盖、
 未登录 401、缺字段 400、默认偏好透传（联网 true / 流式 false）、保存后偏好透传
-（联网 false / 流式 true）。全量 `./mvnw test` **303 条全绿**（基线 297 + 6）。
-前端 `npm run build` 通过。透传断言落在 `AgentGateway` 边界（mock 网关捕获两个 boolean），
+（联网 false / 流式 true）。透传断言落在 `AgentGateway` 边界（mock 网关捕获两个 boolean），
 没有另起 fake gRPC server 去断言 `ConverseRequest` 的 optional 字段。
 
-### 3.42 智能推广（价格历史 + 推荐打分 + 登录后随机延迟）（2026-11-07）
+### 3.42 智能推广（已移除，2026-12-05）
+
+> 2026-12-05 按用户要求整体删除：`PromotionService` / `PromotionServiceImpl`、
+> `PromotionLoginTrigger`、`PromotionAgentNotifier`、`promotionExecutor`、登录后的推广排期、
+> 客服设置里的「智能推广」开关与 `promotionEnabled` 字段，以及价格历史
+> （`ProductPriceHistory*`）的写入与读取。V33 的推广两列与 V34 的
+> `product_price_history` 表**保留在库中**（不跑迁移、不丢数据），代码不再读写。
+> 用户画像 `UserProfileService` 不受影响，继续服务导购子智能体。
+>
+> 以下为已删除实现的历史记录，仅供追溯，不代表当前代码。
 
 **需求**：顾客在客服设置里打开「智能推广」后，每天最多收 1 条「可能感兴趣的商品」。
 **投放位置是客服智能体会话**（AgentChatPanel 的历史），不是顾客—店铺聊天；
@@ -3041,7 +3049,7 @@ PROMOTION 类型与渲染已移除。
    购物车行、清商品详情缓存；
 2. 候选清理：`status=0 && archived_at <= now-archiveGraceDays(30)`；
    对每个商品检查引用（订单明细/售后明细/购物车/评价/问大家/收藏/足迹），有引用则跳过；
-   无引用才删除 商品 + SKU + 规格/规格值 + 价格历史（图片对象保留，避免误伤快照）；
+   无引用才删除 商品 + SKU + 规格/规格值（图片对象保留，避免误伤快照）；
 3. 有候选/执行时给管理员发站内通知 `PRODUCT_CLEANUP`（带数量），dry-run 每天去重。
 
 **定时任务**：`ProductCleanupJob`（`@ConditionalOnProperty itsmygo.product-cleanup.enabled`），
@@ -3076,14 +3084,14 @@ PROMOTION 类型与渲染已移除。
 **3. 商品硬删除引用保护**
 - 新增 `common/product/ProductReferenceChecker`（订单/售后明细、购物车、评价、问大家、收藏、足迹），
   自动清理任务与硬删除共用；
-- `ProductServiceImpl.delete`：有引用 → `CONFLICT(409)`；无引用才删商品 + SKU + 规格/规格值 +
-  价格历史，清商品缓存；图片不删；
+- `ProductServiceImpl.delete`：有引用 → `CONFLICT(409)`；无引用才删商品 + SKU + 规格/规格值，
+  清商品缓存；图片不删；
 - `ResultCode` 增加 `CONFLICT(409)`；
 - 测试：`AdminProductDeleteTest` 2 条（有订单引用 409、无引用 200 且 SKU 清空）。
 
 **验证**：全量 **337 条**通过；`type-check` / `build:web` 通过，dist 无演示提示。
 
-### 3.48 聊天消息类型兜底（PROMOTION，2026-11-08）
+### 3.48 聊天消息类型兜底（PROMOTION，2026-11-08；该类型已于 2026-12-05 随智能推广移除）
 
 **现象**：聊天页左上出现只有时间「11:28」的空气泡；对应 `messages` 行 `content_type=PROMOTION`
 （智能推广文案），前端 `ChatContentType` 没这个类型、`MessageBubble` 也没有分支，卡片类模板全都
@@ -3292,11 +3300,9 @@ Vitest 13/13、`npm run build` 通过。
   缓存读写异常回退实时聚合；无订单/足迹/收藏为 `coldStart=true`。
 - DTO：`UserProfileView` + `CategoryPref/BrandPref/PriceBand`，行 DTO 供 MyBatis 映射。
 
-**智能推广**：
-- `PromotionServiceImpl` 注入同一个 `UserProfileService`；非冷启动权重：降价 0.35 /
-  近期购买相似 0.20 / 画像 0.20 / 销量 0.15 / 评分 0.10；冷启动回落 0.45/0.25/0.20/0.10。
-- 画像分 `0.5×品类 + 0.3×品牌 + 0.2×价格带`；价格带落在客单价 0.6~1.5 倍得满分，
-  不硬过滤高价商品；同品类最多 2 件；最近已购同款继续排除；画像异常不阻断推送。
+**智能推广（2026-12-05 已移除）**：
+- 原 `PromotionServiceImpl` 注入同一个 `UserProfileService`；代码已删除，
+  画像服务继续服务导购子智能体。
 
 **测试**：`UserProfileTest` 3 条（聚合字段、冷启动、无票据/假票据 401）；
 `PromotionServiceTest` 5 条（新增画像同品牌优先排序）；Java 全量 **365 通过 / 0 失败**。

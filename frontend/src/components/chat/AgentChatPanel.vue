@@ -131,7 +131,6 @@ const settingsVisible = ref(false)
 const settingsLoading = ref(false)
 const settingsSaving = ref(false)
 const preferences = ref<AgentPreferences>({
-  promotionEnabled: false,
   webSearchEnabled: true,
   streamEnabled: false,
 })
@@ -932,13 +931,6 @@ onBeforeUnmount(() => {
 
     <el-dialog v-model="settingsVisible" title="客服设置" width="420px" append-to-body>
       <div v-loading="settingsLoading" class="settings-body">
-        <div class="settings-row">
-          <div class="settings-text">
-            <p class="settings-name">智能推广</p>
-            <p class="settings-desc">每天为你推荐可能感兴趣的商品</p>
-          </div>
-          <el-switch v-model="preferences.promotionEnabled" />
-        </div>
         <div class="settings-row">
           <div class="settings-text">
             <p class="settings-name">联网搜索</p>

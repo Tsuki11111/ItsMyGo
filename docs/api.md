@@ -422,8 +422,6 @@ Authorization: Bearer <token>
 - `PRODUCT`：`card` 为商品快照。
 - `ORDER`：`card` 为订单快照。
 - `ORDER_CONFIRM`：商家自动发的订单确认快照（同一份订单 `card`）；顾客侧渲染「信息无误 / 修改地址」，发货前可改收货地址。
-- `PROMOTION`：智能推广/推荐文案（`content` 为推荐理由）；聊天记录里按「智能推荐 + 文案」渲染，
-  历史数据也可能只有文案、无商品卡。agent 会话内的推广由 `AgentChatPanel` 渲染商品卡。
 
 **商品卡片**
 
@@ -913,7 +911,7 @@ Authorization: Bearer <token>
 - 批量上下架只改商品状态，更新后清商品详情缓存；单个商品仍可走 `PUT /{id}`。
 - 新建商品默认归属平台自营（merchantId=1），也可显式指定。
 - `DELETE /api/admin/products/{id}`：**有订单/售后/购物车/评价/问大家/收藏/足迹引用时返回
-  `code=409`**，只允许删除无任何业务引用的商品；删除会同步清理 SKU、规格/规格值与价格历史，
+  `code=409`**，只允许删除无任何业务引用的商品；删除会同步清理 SKU、规格/规格值，
   图片对象不删。
 - `rebuild-bloom` 用于修复手工 SQL/导入脚本写入、未进入布隆过滤器的商品。
 
@@ -1204,7 +1202,7 @@ data: {"userId":1,"customerUnread":0,"merchantUnread":0}
 | GET | `/api/agent/history` | 登录 | `sessionId, limit=20` | `AgentHistoryView` |
 | GET | `/api/agent/sessions` | 登录 | `limit=20` | `AgentSessionView[]` |
 | GET | `/api/agent/preferences` | 登录 | — | `AgentPreferenceView` |
-| PUT | `/api/agent/preferences` | 登录 | `{promotionEnabled, webSearchEnabled, streamEnabled}` | `AgentPreferenceView` |
+| PUT | `/api/agent/preferences` | 登录 | `{webSearchEnabled, streamEnabled}` | `AgentPreferenceView` |
 
 - `sessionId` 为空表示新会话；Java 生成 UUID 并记录归属，在 `start` 事件里返回。
 - `message` 去空白后非空、≤2000 字。
@@ -1386,8 +1384,8 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
 - 商品目录**不做 text2sql**：模型只选筛选参数，SQL 由 Java 固定生成。
 - **用户画像**：`GET /internal/agent/profile` 按票据用户实时聚合已支付订单（净额减退款）、
   Top 品类/品牌、价格带、近期足迹、收藏与平均评分；Redis 缓存 30 分钟，无订单/足迹/收藏
-  时 `coldStart=true`。只返回聚合结论，不返回订单号、地址、聊天原文；导购子智能体与
-  智能推广共用同一份 `UserProfileService`。
+  时 `coldStart=true`。只返回聚合结论，不返回订单号、地址、聊天原文；导购子智能体使用这份
+  `UserProfileService`。
 
 - 商品搜索返回商品与 SKU（skuId / specText / price / stock），供 agent 落到具体规格。
 - 地址只返回当前票据用户自己的；动作准备接口只落 `PENDING_CONFIRM` 草稿，**不执行**。
@@ -1560,17 +1558,16 @@ refundReason, refundAppliedAt, note}`。
 
 ### 19.5 客服设置（2026-11-07）
 
-顾客在客服面板标题栏的齿轮按钮里改三个开关，服务端按用户持久化；
+顾客在客服面板标题栏的齿轮按钮里改两个开关，服务端按用户持久化；
 **没保存过时返回默认值，不会给用户预插一行**。
 
 | 开关 | 字段 | 默认 | 说明 |
 |---|---|---|---|
-| 智能推广 | `promotionEnabled` | `false` | 每天为你推荐可能感兴趣的商品；**本次只持久化**，推广能力是后续任务 |
 | 联网搜索 | `webSearchEnabled` | `true` | 允许联网查询最新信息；默认开，与旧行为一致 |
 | 流式输出 | `streamEnabled` | `false` | 流式下发**最终回复**；默认关，关闭时 agent 只推 `final`。工具轮次的中间文本不回放（避免生成结束被 final 整段替换） |
 
-- `GET /api/agent/preferences` → `{promotionEnabled, webSearchEnabled, streamEnabled}`
-- `PUT /api/agent/preferences`：body 同上，**三个字段全量必传**（`@NotNull`，缺任何一个 → 400），
+- `GET /api/agent/preferences` → `{webSearchEnabled, streamEnabled}`
+- `PUT /api/agent/preferences`：body 同上，**两个字段全量必传**（`@NotNull`，缺任何一个 → 400），
   返回保存后的值；同一用户重复保存是覆盖（upsert），不会产生第二行。
 - 两个接口都要求顾客登录，未登录 401。
 - 保存在下一轮 `POST /api/agent/converse` 生效：Java 读取当前用户设置，写进 gRPC
@@ -1580,7 +1577,7 @@ refundReason, refundAppliedAt, note}`。
   `final` 到达时用 `final.answer` 覆盖占位文本，避免重复。
 
 ```json
-{ "promotionEnabled": false, "webSearchEnabled": true, "streamEnabled": false }
+{ "webSearchEnabled": true, "streamEnabled": false }
 ```
 
 ### 19.6 平台政策（2026-11-10）

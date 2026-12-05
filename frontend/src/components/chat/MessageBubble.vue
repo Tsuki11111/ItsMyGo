@@ -126,11 +126,6 @@ function formatTime(value: string): string {
         alt="聊天图片"
       />
 
-      <template v-else-if="message.contentType === 'PROMOTION'">
-        <p class="promotion-label">智能推荐</p>
-        <p class="text">{{ message.content }}</p>
-      </template>
-
       <template v-else-if="productCard">
         <RouterLink :to="`/product/${productCard.productId}`" class="card product-card">
           <div class="card-thumb">
@@ -318,13 +313,6 @@ function formatTime(value: string): string {
   line-height: 1.6;
   color: var(--c-text);
   white-space: pre-wrap;
-}
-
-.promotion-label {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--c-pink);
 }
 
 .chat-image {

@@ -40,7 +40,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **410 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **67 条**；
+后端自动化测试 **397 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **67 条**；
 数据库 schema **v47**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
@@ -1600,6 +1600,12 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-05** 移除智能推广 —— 删除 `PromotionService` / `PromotionLoginTrigger` /
+  `PromotionAgentNotifier` / `promotionExecutor`、登录后推广排期与客服设置里的「智能推广」开关
+  （`promotionEnabled`），价格历史（V34）的写入 / 读取一并删除；V33 的推广两列与
+  `product_price_history` 表**保留在库中**（不跑迁移、不丢数据，代码不再读写）；
+  用户画像 `UserProfileService` 不受影响，继续服务导购。
+  **验证**：后端 397 条、前端 67 条全绿；客服设置弹窗实测只剩「联网搜索 / 流式输出」。
 - **2026-12-01** 登录页改版 —— `/login` 改为独立无壳路由（`isBareRoute` 收入登录页），
   左侧品牌画报（printer.webp 贴底出血 + 横向渐变粉底 + 标题），右侧表单；
   去掉居中白卡片与下划线页签，改状态标题 + 链接切换；输入框 / 按钮 / 错误态 / 焦点环统一重做；

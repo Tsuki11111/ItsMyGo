@@ -7,13 +7,11 @@ import com.tsuk1.itsmygo.common.product.ProductReferenceChecker;
 import com.tsuk1.itsmygo.dto.ProductCleanupReport;
 import com.tsuk1.itsmygo.entity.CartItem;
 import com.tsuk1.itsmygo.entity.Product;
-import com.tsuk1.itsmygo.entity.ProductPriceHistory;
 import com.tsuk1.itsmygo.entity.ProductSku;
 import com.tsuk1.itsmygo.entity.ProductSpec;
 import com.tsuk1.itsmygo.entity.ProductSpecValue;
 import com.tsuk1.itsmygo.mapper.CartItemMapper;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.mapper.ProductPriceHistoryMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.ProductSpecMapper;
 import com.tsuk1.itsmygo.mapper.ProductSpecValueMapper;
@@ -45,7 +43,6 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
     private final ProductSpecMapper productSpecMapper;
     private final ProductSpecValueMapper productSpecValueMapper;
     private final CartItemMapper cartItemMapper;
-    private final ProductPriceHistoryMapper priceHistoryMapper;
     private final ProductReferenceChecker referenceChecker;
     private final RedisCacheHelper cacheHelper;
     private final NotificationService notificationService;
@@ -56,7 +53,6 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
                                      ProductSpecMapper productSpecMapper,
                                      ProductSpecValueMapper productSpecValueMapper,
                                      CartItemMapper cartItemMapper,
-                                     ProductPriceHistoryMapper priceHistoryMapper,
                                      ProductReferenceChecker referenceChecker,
                                      RedisCacheHelper cacheHelper,
                                      NotificationService notificationService,
@@ -66,7 +62,6 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
         this.productSpecMapper = productSpecMapper;
         this.productSpecValueMapper = productSpecValueMapper;
         this.cartItemMapper = cartItemMapper;
-        this.priceHistoryMapper = priceHistoryMapper;
         this.referenceChecker = referenceChecker;
         this.cacheHelper = cacheHelper;
         this.notificationService = notificationService;
@@ -150,8 +145,6 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
                 .eq(ProductSpec::getProductId, productId));
         productSkuMapper.delete(Wrappers.<ProductSku>lambdaQuery()
                 .eq(ProductSku::getProductId, productId));
-        priceHistoryMapper.delete(Wrappers.<ProductPriceHistory>lambdaQuery()
-                .eq(ProductPriceHistory::getProductId, productId));
         productMapper.deleteById(productId);
         cacheHelper.evict(RedisCacheHelper.key(CACHE_KEY_PREFIX + productId));
         log.info("已物理清理无引用归档商品: productId={}", productId);

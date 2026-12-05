@@ -507,11 +507,10 @@ class AgentControllerTest extends ApiTestBase {
     void preferencesDefaultWhenNeverSaved() throws Exception {
         String token = customerToken("ap" + System.nanoTime());
 
-        // 没有保存过：推广关、联网开、流式关；读取不能顺手建行
+        // 没有保存过：联网开、流式关；读取不能顺手建行
         mockMvc.perform(get("/api/agent/preferences")
                         .header("Authorization", bearer(token)))
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.promotionEnabled").value(false))
                 .andExpect(jsonPath("$.data.webSearchEnabled").value(true))
                 .andExpect(jsonPath("$.data.streamEnabled").value(false));
     }
@@ -524,16 +523,14 @@ class AgentControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"promotionEnabled":true,"webSearchEnabled":false,"streamEnabled":true}
+                                {"webSearchEnabled":false,"streamEnabled":true}
                                 """))
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.promotionEnabled").value(true))
                 .andExpect(jsonPath("$.data.webSearchEnabled").value(false))
                 .andExpect(jsonPath("$.data.streamEnabled").value(true));
 
         mockMvc.perform(get("/api/agent/preferences")
                         .header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.promotionEnabled").value(true))
                 .andExpect(jsonPath("$.data.webSearchEnabled").value(false))
                 .andExpect(jsonPath("$.data.streamEnabled").value(true));
 
@@ -542,9 +539,8 @@ class AgentControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"promotionEnabled":false,"webSearchEnabled":true,"streamEnabled":false}
+                                {"webSearchEnabled":true,"streamEnabled":false}
                                 """))
-                .andExpect(jsonPath("$.data.promotionEnabled").value(false))
                 .andExpect(jsonPath("$.data.webSearchEnabled").value(true))
                 .andExpect(jsonPath("$.data.streamEnabled").value(false));
     }
@@ -558,14 +554,14 @@ class AgentControllerTest extends ApiTestBase {
         mockMvc.perform(put("/api/agent/preferences")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"promotionEnabled":true,"webSearchEnabled":true,"streamEnabled":true}
+                                {"webSearchEnabled":true,"streamEnabled":true}
                                 """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
     }
 
     @Test
-    void preferencesRequireAllThreeSwitches() throws Exception {
+    void preferencesRequireAllSwitches() throws Exception {
         String token = customerToken("ap" + System.nanoTime());
 
         // PUT 是全量覆盖：缺任何一个开关都 400，不能拿 false 当默认
@@ -573,7 +569,7 @@ class AgentControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"promotionEnabled":true,"webSearchEnabled":true}
+                                {"webSearchEnabled":true}
                                 """))
                 .andExpect(jsonPath("$.code").value(400));
     }
@@ -633,7 +629,7 @@ class AgentControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"promotionEnabled":true,"webSearchEnabled":false,"streamEnabled":true}
+                                {"webSearchEnabled":false,"streamEnabled":true}
                                 """))
                 .andExpect(jsonPath("$.code").value(200));
 
@@ -647,7 +643,7 @@ class AgentControllerTest extends ApiTestBase {
                 .andReturn();
         mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
 
-        // 保存后的开关原样透传给 agent（promotion 本次不下发）
+        // 保存后的开关原样透传给 agent
         assertThat(webSearch.get()).isFalse();
         assertThat(stream.get()).isTrue();
     }

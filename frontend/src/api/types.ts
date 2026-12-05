@@ -954,7 +954,7 @@ export interface ShipAddressPayload {
 
 export type ChatScope = 'CUSTOMER' | 'MERCHANT'
 export type ChatSenderType = ChatScope | 'AGENT' | 'SYSTEM'
-export type ChatContentType = 'TEXT' | 'IMAGE' | 'PRODUCT' | 'ORDER' | 'ORDER_CONFIRM' | 'PROMOTION'
+export type ChatContentType = 'TEXT' | 'IMAGE' | 'PRODUCT' | 'ORDER' | 'ORDER_CONFIRM'
 
 export interface ChatProductCard {
   productId: number
@@ -1120,8 +1120,6 @@ export interface AgentConversePayload {
 
 /** 客服设置（顾客级，服务端持久化）；没保存过时返回默认值 */
 export interface AgentPreferences {
-  /** 智能推广：默认 false，用户主动开启 */
-  promotionEnabled: boolean
   /** 联网搜索：默认 true */
   webSearchEnabled: boolean
   /** 流式输出：默认 false；开启后 agent 才会推 delta 事件 */

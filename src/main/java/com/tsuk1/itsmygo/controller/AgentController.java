@@ -66,13 +66,13 @@ public class AgentController {
         return Result.ok(agentChatService.history(user, sessionId, limit));
     }
 
-    /** 客服设置：没保存过时返回默认值（推广关 / 联网开 / 流式关）。 */
+    /** 客服设置：没保存过时返回默认值（联网开 / 流式关）。 */
     @GetMapping("/preferences")
     public Result<AgentPreferenceView> preferences(@AuthenticationPrincipal CurrentUser user) {
         return Result.ok(preferenceService.get(user.id()));
     }
 
-    /** 客服设置：三个开关全量覆盖（PUT 语义，缺字段 400）。 */
+    /** 客服设置：两个开关全量覆盖（PUT 语义，缺字段 400）。 */
     @PutMapping("/preferences")
     public Result<AgentPreferenceView> savePreferences(@AuthenticationPrincipal CurrentUser user,
                                                        @Valid @RequestBody AgentPreferenceRequest request) {
