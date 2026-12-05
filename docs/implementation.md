@@ -2140,7 +2140,7 @@ formResult 透传（含老客户端 null）、history.forms 映射、final 选�
 
 ```
 frontend/
-├── vite.config.ts          # envDir 指向仓库根目录（前后端共用 .env，只暴露 VITE_ 前缀）；/api 代理到 8080（`API_TARGET` 可覆盖）；端口读 `PORT` 环境变量（预览工具靠它挑空闲端口）
+├── vite.config.ts          # envDir 指向仓库根目录（前后端共用 .env，只暴露 VITE_ 前缀）；/api 代理到本地 nginx 入口 9090（`API_TARGET` 可覆盖）；端口读 `PORT` 环境变量（预览工具靠它挑空闲端口）
 ├── src/
 │   ├── api/
 │   │   ├── http.ts         # axios 封装 + 拦截器 + **登录凭据的存取**（token 的唯一归属地）

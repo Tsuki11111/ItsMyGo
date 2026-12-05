@@ -12,7 +12,11 @@ export default defineConfig(({ mode }) => {
   // 代理目标优先级：进程环境变量 API_TARGET（临时验证用）→ .env 的 API_TARGET
   // → 后端端口（.env 的 SERVER_PORT，缺省 8080）。本机 8080 被 Tomcat 占着时，
   // 在 .env 里写 SERVER_PORT，前后端端口就一起跟着走，不依赖某台机器的环境变量。
-  const apiTarget = process.env.API_TARGET || env.API_TARGET || `http://localhost:${env.SERVER_PORT || 8080}`
+  // 本地统一走 nginx 固定入口（dev-infra 的 dev-nginx，缺省 9090）：
+  // 后端端口变了只改 dev-infra/.env 的 JAVA_PORT，前端不用跟着改。
+  // API_TARGET 仍可临时覆盖（调试时绕过 nginx 直连后端）。
+  const proxyTarget = process.env.API_TARGET || env.API_TARGET
+    || `http://localhost:${env.DEV_PROXY_PORT || 9090}`
 
   return {
     envDir,
@@ -31,19 +35,18 @@ export default defineConfig(({ mode }) => {
       // 后端一行 CORS 配置都不用加。生产环境用 Nginx 做同样的事。
       proxy: {
         '/api': {
-          target: apiTarget,
+          target: proxyTarget,
           changeOrigin: true,
         },
-        // 图片和 Nginx 生产环境一样走同源路径，开发时由 Vite 反代到 MinIO
+        // 图片和 Nginx 生产环境一样走同源路径，开发时由 nginx 反代到 MinIO
         '/its-my-go-product-images': {
-          target: process.env.MINIO_TARGET || 'http://localhost:9000',
+          target: process.env.MINIO_TARGET || proxyTarget,
           changeOrigin: true,
         },
-        // 客服召回图片：RAG 的 MinIO（rag_helper 当前映射 9000）
+        // 客服召回图片：RAG 的 MinIO；前缀由 nginx 的 /rag-images/ location 去掉
         '/rag-images': {
-          target: process.env.RAG_MINIO_TARGET || 'http://localhost:9000',
+          target: process.env.RAG_MINIO_TARGET || proxyTarget,
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/rag-images/, ''),
         },
       },
     },

@@ -245,7 +245,9 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 留空时按 `JAVA_HOME` / PATH 自动探测，版本不符会直接报错）；rag_helper 路径用
 `.rag-helper-dir` 文件或 `RAG_HELPER_DIR` 环境变量指定（默认 `../rag_helper`）。
 后端端口默认 8080；8080 被本机 Tomcat 等程序占用时，在 `.env` 写 `SERVER_PORT`
-（如 8083），Vite 的 `/api` 代理与 `dev-joint` 的健康检查都会跟随它。
+（如 8083）。**本地所有 HTTP 访问统一走 nginx 固定入口 `http://localhost:9090`**
+（`dev:joint` 自动启动 dev-infra 的 dev-nginx）：`/` 转前端、`/api` 与 `/internal` 转后端、
+图片转 MinIO；后端换端口只改 nginx upstream，浏览器、脚本、rag_helper 都不用动。
 
 本地基础设施（ItsMyGo + rag_helper 共用）统一收在仓库内的 **`dev-infra/`** 目录
 （一个 compose 项目，Docker Desktop 只显示一个 `dev-infra` 分组）：

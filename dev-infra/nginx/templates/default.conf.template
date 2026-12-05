@@ -37,6 +37,20 @@ server {
         proxy_send_timeout 300s;
     }
 
+    # rag_helper 的客服工具回调（票据由 Java 每轮签发）
+    location /internal/ {
+        proxy_pass http://host.docker.internal:${JAVA_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
     # 商品图与生产环境一样走同源相对路径
     location /its-my-go-product-images/ {
         proxy_pass http://host.docker.internal:${MINIO_PORT};

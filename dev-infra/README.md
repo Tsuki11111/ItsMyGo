@@ -22,7 +22,7 @@ Docker Desktop 的 Containers 页面只显示一个 `dev-infra` 分组。
 | `mongo-express` | 8081 | Mongo 管理界面 |
 | `milvus-etcd` + `milvus-standalone` | 19530/9091 | rag_helper 向量库 |
 | `attu` | 8000 | Milvus 管理界面 |
-| `its-my-go-dev-nginx` | 9090 | 本地固定入口（**可选，默认不启动**，`--profile proxy` 才起）：`/` → Vite、`/api` → Java、图片 → MinIO |
+| `its-my-go-dev-nginx` | 9090 | 本地固定入口（`dev:joint` 自动启动；手动用 `--profile proxy`）：`/` → Vite、`/api` 与 `/internal` → Java、图片 → MinIO |
 | `neo4j` | 7474/7687 | rag_helper 知识图谱（**可选，默认不启动**，`--profile kg` 才起） |
 | `elasticsearch` / `kibana` / `qdrant` | 9200/5601/6333 | legacy（默认不启动，`--profile legacy` 才起） |
 
@@ -35,11 +35,14 @@ Docker Desktop 的 Containers 页面只显示一个 `dev-infra` 分组。
 - `.env` 保存与现有数据卷匹配的密码（MySQL / MinIO / RabbitMQ / Neo4j），
   **不要提交到 git**（本目录在 ItsMyGo 仓库内，`.env` / `backup/` 已加入 `.gitignore`）。
 
-## 本地固定入口（可选 nginx）
+## 本地固定入口（nginx，dev:joint 自动启动）
 
-浏览器、脚本、rag_helper 只记一个地址 `http://localhost:9090`：
-`/` → Vite（5173）、`/api` → Java（8083）、`/its-my-go-product-images` 与 `/rag-images` → MinIO（9000），
-HMR WebSocket 与 SSE 都走这条入口。
+**本地所有 HTTP 访问统一走一个地址 `http://localhost:9090`**：
+`/` → Vite（5173）、`/api` 与 `/internal` → Java（8083）、
+`/its-my-go-product-images` 与 `/rag-images` → MinIO（9000），HMR WebSocket 与 SSE 都走这条入口。
+`npm run dev:joint` 会自动带 `--profile proxy` 启动它，不再需要单独命令。
+
+手动只起入口：
 
 ```bash
 docker compose --env-file .env --profile proxy up -d dev-nginx
@@ -51,7 +54,7 @@ docker compose --env-file .env --profile proxy up -d dev-nginx
 JAVA_PORT=8083      # 与 ItsMyGo 根 .env 的 SERVER_PORT 保持一致
 VITE_PORT=5173
 MINIO_PORT=9000
-DEV_PROXY_PORT=9090
+DEV_PROXY_PORT=9090 # 与 ItsMyGo 根 .env 的 DEV_PROXY_PORT 保持一致
 ```
 
 > 前提：Vite 固定在 5173。若 5173 被占用（Vite 自动换 5174），入口会打不开，
@@ -65,7 +68,7 @@ cd dev-infra      # 仓库根 / ItsMyGo 下
 # 启动全部基础设施（不含可选组件；neo4j 默认不启动）
 docker compose --env-file .env up -d
 
-# 可选：本地固定入口（http://localhost:9090）
+# 手动起本地固定入口（dev:joint 会自动起，一般不用单独跑）
 docker compose --env-file .env --profile proxy up -d dev-nginx
 
 # 可选：知识图谱（rag_helper 需要 NEO4J_ENABLED=true 时才用）

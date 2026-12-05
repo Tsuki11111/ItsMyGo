@@ -35,6 +35,9 @@ const IS_WIN = process.platform === 'win32'
 // 后端端口跟项目根 .env 的 SERVER_PORT（application.yml 缺省 8080）。
 // 8080 被本机 Tomcat 等程序占用时只改 .env，健康检查不会还傻等 8080。
 const BACKEND_PORT = Number(readEnvFile(join(ROOT, '.env'), 'SERVER_PORT')) || 8080
+// 本地所有 HTTP 访问统一走 dev-infra 的 nginx（缺省 9090）：浏览器、Vite 代理、
+// rag_helper 回调都只认这个入口，后端换端口只改 dev-infra/.env 的 JAVA_PORT。
+const PROXY_PORT = Number(readEnvFile(join(ROOT, '.env'), 'DEV_PROXY_PORT')) || 9090
 
 const SERVICES = {
   backend: { label: 'ItsMyGo 后端', port: BACKEND_PORT, health: `http://127.0.0.1:${BACKEND_PORT}/api/health` },
@@ -139,6 +142,8 @@ function startInfra() {
       join('dev-infra', 'docker-compose.yml'),
       '--env-file',
       join('dev-infra', '.env'),
+      '--profile',
+      'proxy',
       'up',
       '-d',
       '--wait',
@@ -203,9 +208,9 @@ function startApps(ragDir) {
   const started = {}
 
   console.log('==> 启动 rag_helper 三个进程（venv）')
-  // 客服工具回调 Java 用 ITS_MYGO_BASE_URL；后端端口是本脚本解析的 SERVER_PORT，
-  // 这里显式注入，rag_helper 不必再手工配一遍（同名进程环境变量优先于它的 .env）。
-  const ragEnv = { ...envWithKeys, ITS_MYGO_BASE_URL: `http://127.0.0.1:${BACKEND_PORT}` }
+  // 客服工具回调 Java 统一走 nginx 固定入口（PROXY_PORT），rag_helper 不感知后端真实端口；
+  // 同名进程环境变量优先于它自己的 .env。
+  const ragEnv = { ...envWithKeys, ITS_MYGO_BASE_URL: `http://127.0.0.1:${PROXY_PORT}` }
   for (const [name, module] of [
     ['rag-import', 'app.entrypoints.import_http'],
     ['rag-chat', 'app.entrypoints.agent_http'],
@@ -337,8 +342,9 @@ async function commandUp() {
   }
 
   console.log('\n开发环境（联合）已启动：')
-  console.log('  ItsMyGo 前端   http://localhost:5173')
-  console.log(`  ItsMyGo 后端   http://localhost:${BACKEND_PORT}/api/health`)
+  console.log(`  统一入口       http://localhost:${PROXY_PORT}（nginx：/ → 前端、/api 与 /internal → 后端、图片 → MinIO）`)
+  console.log('  ItsMyGo 前端   http://localhost:5173（直连仅调试用）')
+  console.log(`  ItsMyGo 后端   http://localhost:${BACKEND_PORT}/api/health（直连仅调试用）`)
   console.log('  rag_helper     8001 导入 / 8002 chat / 8003 gRPC')
   console.log('  日志          .dev-logs/*.log')
   console.log('停止应用进程：npm run dev:joint:stop（中间件保留）')
