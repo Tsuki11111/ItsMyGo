@@ -213,7 +213,7 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 
 | 环境 | 入口 | 说明 |
 |---|---|---|
-| 开发 | 前端 5173 / 后端 8080 / agent 8001-8003 | 本机进程 + `dev-infra/` 共用中间件 |
+| 开发 | 前端 5173 / 后端 8080（可用 `.env` 的 `SERVER_PORT` 改）/ agent 8001-8003 | 本机进程 + `dev-infra/` 共用中间件 |
 | 演示 | `http://localhost:8088` | `./deploy.sh joint` 全栈 Docker，独立 `its-my-go-*` 卷 |
 | 生产 | `http://10.176.144.106:8088` | 内网 VM 离线镜像包（DHCP，IP 可能变化），`start.sh` / `status.sh` / `stop.sh` |
 
@@ -235,7 +235,7 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 
 | 环境 | 一键启动 | 一键停止 | 入口 | 数据 |
 |---|---|---|---|---|
-| **开发**（本机进程 + 中间件） | `npm run dev:joint` | `npm run dev:joint:stop` | 前端 `5173` / 后端 `8080` / rag_helper `8001-8003` | 共享 MySQL `its_mygo`、`rag_helper-*` 卷 |
+| **开发**（本机进程 + 中间件） | `npm run dev:joint` | `npm run dev:joint:stop` | 前端 `5173` / 后端 `8080`（被占时改 `.env` 的 `SERVER_PORT`） / rag_helper `8001-8003` | 共享 MySQL `its_mygo`、`rag_helper-*` 卷 |
 | **演示**（本地 Docker 全栈） | `./deploy.sh joint`（= `npm run deploy:joint`；不含客服用 `./deploy.sh`） | `./deploy.sh joint-down`（或 `./deploy.sh down`） | `http://localhost:8088` | 独立的 `its-my-go-*` 卷 |
 | **生产**（内网 VM 离线包） | VM 上 `~/itsmygo-offline/start.sh` | VM 上 `~/itsmygo-offline/stop.sh` | `http://10.184.171.106:8088` | VM 上的 `its-my-go-*` 卷 |
 
@@ -244,6 +244,8 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 前置：Docker Desktop、rag_helper 的 `.venv`、项目根 `.env` 里配好 `JAVA_HOME`（JDK 17+；
 留空时按 `JAVA_HOME` / PATH 自动探测，版本不符会直接报错）；rag_helper 路径用
 `.rag-helper-dir` 文件或 `RAG_HELPER_DIR` 环境变量指定（默认 `../rag_helper`）。
+后端端口默认 8080；8080 被本机 Tomcat 等程序占用时，在 `.env` 写 `SERVER_PORT`
+（如 8083），Vite 的 `/api` 代理与 `dev-joint` 的健康检查都会跟随它。
 
 本地基础设施（ItsMyGo + rag_helper 共用）统一收在仓库内的 **`dev-infra/`** 目录
 （一个 compose 项目，Docker Desktop 只显示一个 `dev-infra` 分组）：

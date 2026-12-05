@@ -206,7 +206,7 @@ role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓
 
 ```
 frontend/
-├── vite.config.ts          # /api 代理到 8080；端口读 `PORT` 环境变量
+├── vite.config.ts          # /api 代理到后端（`.env` 的 SERVER_PORT，默认 8080）；端口读 `PORT` 环境变量
 ├── src/
 │   ├── api/http.ts         # axios 封装：拦截器按 body 的 code 判断 + 登录凭据存取
 │   ├── api/types.ts        # 与后端 DTO 对应的类型（手写）
@@ -318,9 +318,17 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 
 | 服务 | 端口 | 起来的方式 | 怎么确认 |
 |---|---|---|---|
-| 后端 | 8080 | `./mvnw spring-boot:run` | `curl http://localhost:8080/api/health` |
+| 后端 | 8080，或项目根 `.env` 的 `SERVER_PORT`（本机 8083） | `./mvnw spring-boot:run` | `curl http://localhost:<端口>/api/health` |
 | 前端 | 5173 | `cd frontend && npm run dev` | 浏览器开 http://localhost:5173 |
 | MySQL / Redis / MinIO | — | `docker start mysql redis minio` | `docker ps` |
+
+- **后端端口是项目级配置**（2026-12-05）：`application.yml` 的 `server.port` 读
+  `${SERVER_PORT:8080}`，Vite 的 `/api` 代理与 `dev-joint` 的健康检查也读同一个值。
+  本机 8080 被 Tomcat 11.0.7 占用，`.env` 里写 `SERVER_PORT=8083`。
+  踩过的坑：Vite 代理默认写死 8080，Tomcat 一起，页面就报「网络异常 / 分类下没有商品」。
+  Docker 部署不受影响（容器内固定 8080，由 `BACKEND_PORT` 映射宿主机）。
+- 临时指向另一套后端（如 Apifox 测试库实例 8082）时，起前端可加
+  `API_TARGET=http://localhost:8082`，优先级高于 `.env`。
 
 **端口被占但进程是僵尸时**（我踩过两次：停后台任务没杀干净 Java 进程）：
 

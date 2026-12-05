@@ -4,7 +4,7 @@
  *
  * 一键拉起开发环境需要的全部进程：
  *   1. dev-infra 中间件（MySQL/Redis/MinIO/RabbitMQ/Mongo/Milvus/Neo4j…，已在跑则复用）
- *   2. ItsMyGo 后端（mvnw spring-boot:run，8080）
+ *   2. ItsMyGo 后端（mvnw spring-boot:run，端口取项目根 .env 的 SERVER_PORT，默认 8080）
  *   3. ItsMyGo 前端（Vite，5173）
  *   4. rag_helper 三个本地进程（venv：8001 导入 / 8002 chat / 8003 gRPC）
  *
@@ -32,8 +32,12 @@ const LOG_DIR = join(ROOT, '.dev-logs')
 const PID_FILE = join(LOG_DIR, 'processes.json')
 const IS_WIN = process.platform === 'win32'
 
+// 后端端口跟项目根 .env 的 SERVER_PORT（application.yml 缺省 8080）。
+// 8080 被本机 Tomcat 等程序占用时只改 .env，健康检查不会还傻等 8080。
+const BACKEND_PORT = Number(readEnvFile(join(ROOT, '.env'), 'SERVER_PORT')) || 8080
+
 const SERVICES = {
-  backend: { label: 'ItsMyGo 后端', port: 8080, health: 'http://127.0.0.1:8080/api/health' },
+  backend: { label: 'ItsMyGo 后端', port: BACKEND_PORT, health: `http://127.0.0.1:${BACKEND_PORT}/api/health` },
   frontend: { label: 'ItsMyGo 前端', port: 5173, health: 'http://127.0.0.1:5173/' },
   'rag-import': { label: 'rag_helper 导入', port: 8001, health: null },
   'rag-chat': { label: 'rag_helper chat', port: 8002, health: 'http://127.0.0.1:8002/health' },
@@ -331,7 +335,7 @@ async function commandUp() {
 
   console.log('\n开发环境（联合）已启动：')
   console.log('  ItsMyGo 前端   http://localhost:5173')
-  console.log('  ItsMyGo 后端   http://localhost:8080/api/health')
+  console.log(`  ItsMyGo 后端   http://localhost:${BACKEND_PORT}/api/health`)
   console.log('  rag_helper     8001 导入 / 8002 chat / 8003 gRPC')
   console.log('  日志          .dev-logs/*.log')
   console.log('停止应用进程：npm run dev:joint:stop（中间件保留）')
