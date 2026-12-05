@@ -1603,6 +1603,11 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-05** 领奖收货信息接入地址簿 —— `/user/prizes` 填写/修改收货地址的弹窗
+  打开时拉取收货地址簿：首次填写自动带出默认地址（无默认取第一条），可下拉切换，
+  仍可手工编辑；提交仍按快照存文本（后端不变）。**验证**：type-check 通过；
+  预览实测 testuser 打开弹窗自动预填默认地址「E2E · PCDD」，切换到另一条地址后
+  三项全部覆盖。
 - **2026-12-05** 本地所有 HTTP 统一走 nginx —— **约定：本地浏览器、脚本、rag_helper 一律访问
   `http://localhost:9090`**，不再直连 5173/8083。`dev-infra` 的 `dev-nginx` 由 `dev:joint`
   自动启动（`--profile proxy`），路由：`/` → Vite（含 HMR WebSocket）、`/api` 与 `/internal` →

@@ -3,8 +3,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Present } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
+import { fetchAddresses } from '@/api/address'
 import { fetchMyLotteryPrizes, saveLotteryClaimAddress } from '@/api/lottery'
-import type { LotteryPrizeRecordView } from '@/api/types'
+import type { Address, LotteryPrizeRecordView } from '@/api/types'
 
 const router = useRouter()
 const items = ref<LotteryPrizeRecordView[]>([])
@@ -16,6 +17,8 @@ const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const editing = ref<LotteryPrizeRecordView | null>(null)
+const addresses = ref<Address[]>([])
+const selectedAddressId = ref<number | null>(null)
 const form = reactive({
   receiverName: '',
   receiverPhone: '',
@@ -38,13 +41,44 @@ function onPageChange(next: number) {
   load()
 }
 
+function addressText(address: Address): string {
+  return `${address.province}${address.city}${address.district}${address.detail}`
+}
+
+function applyAddress(id: number | null) {
+  if (id === null) return
+  const address = addresses.value.find((item) => item.id === id)
+  if (!address) return
+  form.receiverName = address.receiver
+  form.receiverPhone = address.phone
+  form.receiverAddress = addressText(address)
+}
+
+/** 首次填写时带出地址簿的默认地址；接口失败只是没得选，仍可手填 */
+async function loadAddresses() {
+  try {
+    addresses.value = await fetchAddresses()
+  } catch {
+    return
+  }
+  if (!form.receiverName.trim() && !form.receiverAddress.trim()) {
+    const preset = addresses.value.find((item) => item.isDefault === 1) ?? addresses.value[0]
+    if (preset) {
+      selectedAddressId.value = preset.id
+      applyAddress(preset.id)
+    }
+  }
+}
+
 function openAddress(item: LotteryPrizeRecordView) {
   if (!item.claim) return
   editing.value = item
   form.receiverName = item.claim.receiverName
   form.receiverPhone = item.claim.receiverPhone
   form.receiverAddress = item.claim.receiverAddress
+  selectedAddressId.value = null
   dialogVisible.value = true
+  loadAddresses()
 }
 
 async function submitAddress() {
@@ -153,6 +187,21 @@ onMounted(load)
 
     <el-dialog v-model="dialogVisible" title="收货信息" width="460px">
       <el-form label-width="80px">
+        <el-form-item v-if="addresses.length" label="地址簿">
+          <el-select
+            v-model="selectedAddressId"
+            placeholder="选择已有收货地址"
+            style="width: 100%"
+            @change="applyAddress"
+          >
+            <el-option
+              v-for="address in addresses"
+              :key="address.id"
+              :value="address.id"
+              :label="`${address.receiver} · ${addressText(address)}${address.isDefault === 1 ? '（默认）' : ''}`"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="收货人">
           <el-input v-model="form.receiverName" maxlength="32" />
         </el-form-item>
