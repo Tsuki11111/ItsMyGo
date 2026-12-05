@@ -177,6 +177,25 @@ services:
       milvus:
         condition: service_started
 
+  # ── 可选：本地固定入口（默认不启动）──
+  # 浏览器统一访问 http://localhost:9090：/ → Vite、/api → Java、图片 → MinIO。
+  # 需要时：docker compose --env-file .env --profile proxy up -d dev-nginx
+  dev-nginx:
+    image: nginx:1.27-alpine
+    container_name: its-my-go-dev-nginx
+    profiles: ["proxy"]
+    restart: unless-stopped
+    environment:
+      JAVA_PORT: ${JAVA_PORT:-8083}
+      VITE_PORT: ${VITE_PORT:-5173}
+      MINIO_PORT: ${MINIO_PORT:-9000}
+    ports:
+      - "${DEV_PROXY_PORT:-9090}:80"
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
   # ── 可选：知识图谱（默认不启动，避免无谓占用内存）──
   # 需要时：docker compose --env-file .env --profile kg up -d neo4j
   neo4j:

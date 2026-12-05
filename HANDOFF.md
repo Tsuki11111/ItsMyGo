@@ -1603,6 +1603,12 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-05** 本地固定入口 nginx（可选）—— `dev-infra` 新增 `dev-nginx`（nginx:1.27-alpine，
+  `--profile proxy` 默认不启动），监听 **9090**：`/` → Vite 5173（含 HMR WebSocket）、`/api` →
+  Java（SSE 不缓冲）、`/its-my-go-product-images` 与 `/rag-images` → MinIO；upstream 端口由
+  `dev-infra/.env` 的 `JAVA_PORT` / `VITE_PORT` / `MINIO_PORT` 控制，模板在
+  `dev-infra/nginx/templates/default.conf.template`。**验证**：9090 页面 / `/api/health` /
+  商品图 / Vite HMR 全部正常（HMR `connected`）。
 - **2026-12-05** 移除智能推广 —— 删除 `PromotionService` / `PromotionLoginTrigger` /
   `PromotionAgentNotifier` / `promotionExecutor`、登录后推广排期与客服设置里的「智能推广」开关
   （`promotionEnabled`），价格历史（V34）的写入 / 读取一并删除；V33 的推广两列与

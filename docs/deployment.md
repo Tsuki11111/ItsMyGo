@@ -127,7 +127,13 @@ npm run deploy:joint         # npm 入口
 npm run dev:joint            # dev-infra 中间件 + 两边应用一起拉起
 npm run dev:joint:status
 npm run dev:joint:stop       # 只停应用进程，中间件保留
+
+# 可选：本地固定入口（http://localhost:9090，/ → Vite、/api → Java、图片 → MinIO）
+cd dev-infra && docker compose --env-file .env --profile proxy up -d dev-nginx
 ```
+
+> nginx 入口的 upstream 端口由 `dev-infra/.env` 的 `JAVA_PORT` / `VITE_PORT` / `MINIO_PORT`
+> 控制（缺省 8083 / 5173 / 9000）；Java 端口变了只需改这里，调用方始终访问 9090。
 
 `joint` 会自动：检查/生成 rag_helper `.env` 与共享密钥 → 写两边的 `AGENT_GRPC_KEY` /
 `AGENT_IMPORT_KEY` → 起 ItsMyGo → 起 rag_helper 并接入 `its-my-go-net` →
