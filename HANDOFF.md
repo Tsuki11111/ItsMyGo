@@ -329,6 +329,9 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
   Docker 部署不受影响（容器内固定 8080，由 `BACKEND_PORT` 映射宿主机）。
 - 临时指向另一套后端（如 Apifox 测试库实例 8082）时，起前端可加
   `API_TARGET=http://localhost:8082`，优先级高于 `.env`。
+- **客服回调**：rag_helper 的工具回调靠它的 `ITS_MYGO_BASE_URL` 找 Java。
+  `dev:joint` 启动 rag_helper 时会按本项目的 `SERVER_PORT` 自动注入；手工单独起
+  rag_helper 时要在那边 `.env` 同步配（本机 8083），否则 Agent 回「商品数据取不到 / 接口暂时不可用」。
 
 **端口被占但进程是僵尸时**（我踩过两次：停后台任务没杀干净 Java 进程）：
 

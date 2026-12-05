@@ -203,12 +203,15 @@ function startApps(ragDir) {
   const started = {}
 
   console.log('==> 启动 rag_helper 三个进程（venv）')
+  // 客服工具回调 Java 用 ITS_MYGO_BASE_URL；后端端口是本脚本解析的 SERVER_PORT，
+  // 这里显式注入，rag_helper 不必再手工配一遍（同名进程环境变量优先于它的 .env）。
+  const ragEnv = { ...envWithKeys, ITS_MYGO_BASE_URL: `http://127.0.0.1:${BACKEND_PORT}` }
   for (const [name, module] of [
     ['rag-import', 'app.entrypoints.import_http'],
     ['rag-chat', 'app.entrypoints.agent_http'],
     ['rag-grpc', 'app.agent.api.grpc_service'],
   ]) {
-    const { pid, logFile } = spawnLogged(name, py, ['-m', module], { cwd: ragDir, env: envWithKeys })
+    const { pid, logFile } = spawnLogged(name, py, ['-m', module], { cwd: ragDir, env: ragEnv })
     started[name] = { pid, logFile }
   }
 
