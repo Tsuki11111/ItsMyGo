@@ -241,7 +241,8 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 
 ### 开发环境（本机进程，热更新）
 
-前置：Docker Desktop、`JAVA_HOME`、rag_helper 的 `.venv`；rag_helper 路径用
+前置：Docker Desktop、rag_helper 的 `.venv`、项目根 `.env` 里配好 `JAVA_HOME`（JDK 17+；
+留空时按 `JAVA_HOME` / PATH 自动探测，版本不符会直接报错）；rag_helper 路径用
 `.rag-helper-dir` 文件或 `RAG_HELPER_DIR` 环境变量指定（默认 `../rag_helper`）。
 
 本地基础设施（ItsMyGo + rag_helper 共用）统一收在仓库内的 **`dev-infra/`** 目录

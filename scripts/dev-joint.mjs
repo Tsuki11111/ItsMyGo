@@ -14,7 +14,8 @@
  *   npm run dev:joint:status    查看进程与健康状态
  *
  * rag_helper 目录：RAG_HELPER_DIR 环境变量 / 仓库根 .rag-helper-dir 文件 / 默认 ../rag_helper。
- * 依赖：Docker、JAVA_HOME（或 PATH 里有 java）、Node、rag_helper 的 .venv。
+ * 依赖：Docker、Node、rag_helper 的 .venv；JDK 17+（优先读项目根 .env 的 JAVA_HOME，
+ * 缺省时按 JAVA_HOME / PATH 自动探测，版本不符直接报错）。
  * 日志与 PID：仓库根 .dev-logs/（已 gitignore）。
  */
 import { spawn, spawnSync } from 'node:child_process'
@@ -23,6 +24,8 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import net from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { MIN_JAVA_MAJOR, resolveJavaHome } from './lib/java-home.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const LOG_DIR = join(ROOT, '.dev-logs')
@@ -177,28 +180,27 @@ function windowsShell(commandLine) {
   return ['cmd.exe', ['/d', '/s', '/c', commandLine]]
 }
 
-function resolveJavaHome() {
-  if (process.env.JAVA_HOME) return process.env.JAVA_HOME
-  if (!IS_WIN) return ''
-  const where = spawnSync('where', ['java'], { encoding: 'utf8' })
-  if (where.status !== 0) return ''
-  const first = where.stdout.split(/\r?\n/).find(Boolean)
-  if (!first) return ''
-  // ...\jdk\bin\java.exe -> ...\jdk
-  return dirname(dirname(first.trim()))
-}
-
 function startApps(ragDir) {
   const py = pythonPath(ragDir)
   const envWithKeys = { ...process.env }
-  const javaHome = resolveJavaHome()
-  if (javaHome) envWithKeys.JAVA_HOME = javaHome
+
+  // 项目级 JDK：先读项目根 .env 的 JAVA_HOME，再退回环境变量 / PATH，但必须 17+。
+  // 不直接信任机器上的 JAVA_HOME/PATH —— 本机 PATH 上是 Java 23、用户变量可能还是 8，
+  // 靠它们等于靠运气；也不把 JRE_HOME 传给子进程（Tomcat 曾因此被引到 Java 8）。
+  const java = resolveJavaHome({ envFileValue: readEnvFile(join(ROOT, '.env'), 'JAVA_HOME') })
+  if (!java) {
+    fail(`没有找到 JDK ${MIN_JAVA_MAJOR}+。请在项目根 .env 里设置 JAVA_HOME（例如本机的 JDK 17 路径），`
+      + '不要依赖用户环境变量；PATH 里的 java 也必须是 17+。')
+  }
+  console.log(`==> 使用 JDK：${java.home}（Java ${java.major}）`)
+  envWithKeys.JAVA_HOME = java.home
+  delete envWithKeys.JRE_HOME
 
   const started = {}
 
   console.log('==> 启动 rag_helper 三个进程（venv）')
   for (const [name, module] of [
-    ['rag-import', 'app.import_process.api.file_import_service'],
+    ['rag-import', 'app.entrypoints.import_http'],
     ['rag-chat', 'app.entrypoints.agent_http'],
     ['rag-grpc', 'app.agent.api.grpc_service'],
   ]) {

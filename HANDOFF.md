@@ -334,12 +334,15 @@ taskkill //PID <pid> //F                          # 杀
 
 ### 4.1 JDK 与 Maven
 
-- **`JAVA_HOME` 已从 JDK 8 改为 `C:\Users\28470\.jdks\jbr-17.0.14`**（用户级变量）。
-  改之前 `mvnw` 跑在 Java 1.8 上，而 Spring Boot 4.1.1 需要 17+
-- 环境变量对**已打开的终端和 IDEA 进程不生效**，需重启才读到新值
+- **dev-joint 的 JDK 改为项目级解析**（2026-12-05）：优先读项目根 `.env` 的 `JAVA_HOME`，
+  其次进程环境变量 `JAVA_HOME`，最后按 PATH 探测；三者都校验主版本 ≥ 17，不合格直接报错，
+  不会静默用 Java 8/11。子进程里还会清掉 `JRE_HOME`（它曾被 Tomcat 启动脚本优先采用，
+  把 JVM 引到 Java 8 —— 2026-12-05 踩过）。换机器改 `.env` 一行即可。
+- 本机 `.env` 已配 `JAVA_HOME=C:/Users/28470/.jdks/jbr-17.0.14`；用户级 `JAVA_HOME`
+  也指向它（2026-10 改），但启动脚本不再依赖用户环境变量。
 - 本机 JDK 清单：`~/.jdks/jbr-17.0.14`（17）、`~/.jdks/ms-11.0.27`（11）、
   `D:\Java`（23）、`C:\Program Files\Java\jdk1.8.0_201`（8）
-- 命令行跑 Maven 时若 `java -version` 显示 1.8，说明继承了旧环境，
+- 命令行直接跑 Maven 时若 `java -version` 显示 1.8，说明继承了旧环境，
   可显式指定 `JAVA_HOME="C:/Users/28470/.jdks/jbr-17.0.14"`
 
 ### 4.2 Maven 镜像
