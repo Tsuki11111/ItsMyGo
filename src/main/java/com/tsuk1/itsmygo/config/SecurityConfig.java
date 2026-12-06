@@ -44,6 +44,10 @@ public class SecurityConfig {
                         // SseEmitter 完成时会走一次 ASYNC dispatch；原始请求已经鉴权过，
                         // 这里放行异步分派，否则 /api/agent/converse 会在收尾时报 403
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                        // Tomcat 渲染错误页走的是 INCLUDE 分派，上面的 dispatcherTypeMatchers
+                        // 不覆盖它；不显式放行 /error 时，SSE 客户端断开会先报
+                        // AuthorizationDeniedException，再报「response is already committed」
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/health", "/api/auth/register", "/api/auth/login").permitAll()
                         // 顾客浏览商品、分类与店铺主页无需登录
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**",

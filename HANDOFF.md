@@ -40,7 +40,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **403 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **71 条**；
+后端自动化测试 **404 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **71 条**；
 数据库 schema **v47**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
@@ -1617,6 +1617,14 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 修复 SSE 断连刷错误页鉴权异常 —— 日志反复出现
+  `Unable to handle the Spring Security Exception because the response is already committed`。
+  根因：SSE 客户端断开后 Tomcat 走异步错误处理，渲染 `/error` 用的是 **INCLUDE 分派**；
+  `dispatcherTypeMatchers(ASYNC, ERROR)` 不覆盖 include，`/error` 落到
+  `anyRequest().authenticated()` 被拒，而响应已提交、无法回写 403，才堆出 ServletException。
+  `SecurityConfig` 显式放行 `/error`（框架错误页，不承载业务数据）；新增
+  `SecurityErrorDispatchTest` 断言 INCLUDE 分派不会被 401/403 拦下。
+  **验证**：后端全量 **404 条全绿**。运行中的 dev 后端需重启后生效。
 - **2026-12-06** 修复 AI 对话切页面即作废 —— 根因：`AgentChatPanel` 的 `onBeforeUnmount`
   主动 `abort()` 并调 `/api/agent/stop`；Java 侧一旦发现 SSE 断开，也会取消 gRPC 上下文并
   用 `runId` 调 agent 的 Stop。对话与流式请求整体迁到应用级 `stores/agentChat.ts`

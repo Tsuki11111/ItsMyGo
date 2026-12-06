@@ -1251,7 +1251,11 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 
 **异步分派**：SseEmitter 完成时会走 ASYNC dispatch，SecurityConfig 必须放行
 `DispatcherType.ASYNC/ERROR`，否则原始请求已鉴权、收尾时却被 403
-（报错 `response is already committed`）。
+（报错 `response is already committed`）。客户端断连时 Tomcat 渲染错误页用的是
+**INCLUDE 分派**，`dispatcherTypeMatchers` 不覆盖它，还要显式
+`.requestMatchers("/error").permitAll()`；否则错误页本身会被鉴权拦下，
+响应已提交又无法回写 403，日志刷「Unable to handle the Spring Security Exception
+because the response is already committed」。
 
 **错误映射**：`UNAVAILABLE → AGENT_UNAVAILABLE`、`DEADLINE_EXCEEDED → AGENT_TIMEOUT`、
 `UNAUTHENTICATED/PERMISSION_DENIED → AGENT_AUTH_FAILED`、
