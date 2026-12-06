@@ -1,4 +1,4 @@
-import { UNAUTHORIZED_EVENT, clearAuth, get, getToken, post, put } from './http'
+import { UNAUTHORIZED_EVENT, clearAuth, del, get, getToken, post, put } from './http'
 import type {
   AgentActionView,
   AgentConversePayload,
@@ -85,6 +85,11 @@ export function fetchAgentHistory(
 /** 当前用户的历史会话（跨设备）；agent 和 Java 都会按用户过滤 */
 export function fetchAgentSessions(limit = 20): Promise<AgentSessionView[]> {
   return get<AgentSessionView[]>('/agent/sessions', { limit })
+}
+
+/** 删除会话（不可恢复）；正在回复中的会话后端会返回 429 */
+export function deleteAgentSession(sessionId: string): Promise<boolean> {
+  return del<boolean>(`/agent/sessions/${encodeURIComponent(sessionId)}`)
 }
 
 /** 某个会话里的待确认 / 已执行动作（刷新页面后卡片也能恢复） */

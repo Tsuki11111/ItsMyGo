@@ -495,7 +495,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ---
 
-## 6. 决策记录（D1–D52）
+## 6. 决策记录（D1–D54）
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
@@ -552,6 +552,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | D51 | 签到宝箱做成**全局 5 档配置**（`checkin_chests` + `checkin_chest_rewards`），管理端可改门槛、启用与奖励组合；领取记录 `checkin_chest_claims(user_id, claim_month, chest_id)` 唯一键防重；迁移预置 4 张内部券模板与默认 5 档配置，券模板 `visible = 0` 不在领券中心展示 | 宝箱规则固定但门槛 / 奖励需要运营可调；全局模板比按月配置简单，符合当前需求；内部券避免用户从领券中心直接领走签到奖励；领取记录按月 + 宝箱唯一，重复领取返回 400 | 2026-11-30 落地（V46） |
 | D52 | 数据报表采用「**统一报表端点 + `ReportProvider` 策略 + 同步导出**」：`/api/admin/reports/{type}`、`/api/merchant/reports/{type}` 预览，`/export?format=csv\|xlsx` 下载；CSV 手写 UTF-8 BOM、Excel 用 EasyExcel；预览 200 行、导出 5000 行上限；报表只读不缓存，V47 补 `orders.paid_at` / `orders.created_at` / `after_sales.refunded_at` / `after_sales.created_at` 索引；新增 `admin:report:view` / `admin:report:export` 权限码 | 四类报表的筛选、权限、限额与文件写出完全相同，差异只在聚合 SQL 与列；用 Provider 收拢差异，避免 16 个重复控制器方法和两套 CSV / Excel 写出。同步导出匹配当前数据量级与单实例，异步任务表 + 文件存储 + 轮询对演示项目收益不足；报表不缓存是因为管理端读取频率低、统计必须反映最新交易。新权限码复用现有 RBAC 与商家本店隔离 | 已落地（2026-11-30）；代价：请求线程内生成文件，超过 5000 行只能截断，将来要支持大数据量需改异步任务 |
 | D53 | 顶栏角标统一治理：新增聚合读接口 `GET /api/badges`（购物车 / 消息未读 / 可领券一次返回）；购物车角标缓存失效改用 Spring 事务事件（`CartChangedEvent` + `@TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)`），不再在 5 个写路径手写 `evict`；不做「角标计算切面」或通用角标框架 | 角标是多个业务域在顶栏的投影，读侧聚合省掉每轮 3 个请求，写侧事件统一事务时序（有事务提交后删、无事务立即删）；各域计数语义不同（缓存计数 / 物化列汇总 / 列表派生），把计算切面化只会得到过度抽象的万能框架；AOP 注解式失效还有自调用不生效、SpEL key 失配两个坑，收益不如显式事件 | 2026-12-06 落地 |
+| D54 | 删除会话走**新增 gRPC `DeleteSession`（additive，两仓库 proto 同步）**：agent 侧清 `chat_message` + `chat_session` 归属 + 检查点线程，Java 侧取消该会话 `PENDING_CONFIRM` 动作并删 `agent_sessions`；`query_runs` 保留；会话正在回复中禁止删除（Java `activeStreams` → 429）；前端「新会话」用 localStorage 标记，跨路由重进不恢复旧会话 | 删除要跨 agent 与 Java 两侧一致执行，HTTP 管理通道只认访问密钥、拿不到顾客身份，放 gRPC 才能复用 `x-user-id` 归属校验；`query_runs` 是内部审计与知识缺口报表的数据源，删会话不应连带销毁运营数据；删除不可恢复，二次确认与流式保护先于便利性；新会话标记修复「离开页面再回来又被恢复成旧会话」的错误续聊 | 2026-12-06 落地 |
 
 **三条业务红线**（做任何功能都成立）：
 

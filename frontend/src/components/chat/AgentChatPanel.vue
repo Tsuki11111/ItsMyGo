@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Clock,
+  Delete,
   Loading,
   Plus,
   Promotion,
@@ -14,8 +15,9 @@ import {
   Setting,
   VideoPause,
 } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  deleteAgentSession,
   fetchAgentActions,
   fetchAgentHistory,
   fetchAgentPreferences,
@@ -78,6 +80,8 @@ const input = ref('')
 const streaming = ref(false)
 const loadingHistory = ref(false)
 const sessionId = ref<string | null>(null)
+/** 「历史」popover 的开关：选择会话 / 删除后主动收起 */
+const sessionPopoverVisible = ref(false)
 const runId = ref('')
 const scrollEl = ref<HTMLElement>()
 /** 执行流默认折叠；按消息 id 记录展开状态 */
@@ -185,6 +189,13 @@ function sameOriginImage(url: string): string {
 
 const sessionKey = computed(() =>
   userStore.user ? `its-my-go:agent-session:${userStore.user.userId}` : '',
+)
+
+// 「用户点了新会话、但还没发出第一条消息」也要记住：
+// 面板会随 /agent 路由卸载重挂，没有这个标记时 onMounted 会把最近一次旧会话
+// 自动恢复出来，用户的输入就落进了旧会话。
+const newSessionKey = computed(() =>
+  userStore.user ? `its-my-go:agent-session-new:${userStore.user.userId}` : '',
 )
 
 const intro = computed(() =>
@@ -398,6 +409,13 @@ function persistSession(id: string | null) {
   else localStorage.removeItem(sessionKey.value)
 }
 
+/** 记住 / 忘记「这是用户显式新建的会话」，让面板重挂载时不自动恢复旧会话 */
+function markNewSession(marked: boolean) {
+  if (!newSessionKey.value) return
+  if (marked) localStorage.setItem(newSessionKey.value, '1')
+  else localStorage.removeItem(newSessionKey.value)
+}
+
 async function refreshSessions() {
   try {
     sessions.value = await fetchAgentSessions(20)
@@ -406,15 +424,45 @@ async function refreshSessions() {
   }
 }
 
-async function selectSession(command: unknown) {
-  const id = String(command || '')
+async function selectSession(id: string) {
   if (streaming.value || !id) return
+  markNewSession(false)
+  sessionPopoverVisible.value = false
   sessionId.value = id
   persistSession(id)
   stopTyping()
   messages.value = []
   actions.value = []
   await loadHistory(id)
+}
+
+/** 删除会话：二次确认后调后端；删的是当前会话就回到空白新会话 */
+async function removeSession(item: AgentSessionView) {
+  if (streaming.value && item.sessionId === sessionId.value) {
+    ElMessage.warning('正在回复中，请先停止再删除')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      `删除「${item.title || item.sessionId}」后不可恢复，确定删除吗？`,
+      '删除会话',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    await deleteAgentSession(item.sessionId)
+    sessions.value = sessions.value.filter(
+      (session) => session.sessionId !== item.sessionId)
+    if (sessionId.value === item.sessionId) {
+      newSession()
+    }
+    ElMessage.success('会话已删除')
+    void refreshSessions()
+  } catch {
+    ElMessage.error('删除失败，请稍后再试')
+  }
 }
 
 async function sendMessage(preset?: string, formResult?: AgentFormResult,
@@ -478,6 +526,8 @@ async function sendMessage(preset?: string, formResult?: AgentFormResult,
         sessionId.value = event.sessionId
         runId.value = event.runId
         persistSession(event.sessionId)
+        // 新会话已经拿到真实 sessionId，之后重挂载按 saved 恢复即可
+        markNewSession(false)
         break
       case 'trace':
         assistant.traces.push({
@@ -614,6 +664,8 @@ function newSession() {
   sessionId.value = null
   runId.value = ''
   persistSession(null)
+  // 标记「显式新建」：面板重新挂载时不要再恢复最近一次旧会话
+  markNewSession(true)
   messages.value = []
   actions.value = []
   submittedForms.value = {}
@@ -662,13 +714,20 @@ onMounted(async () => {
   await refreshSessions()
   void refreshUnpaidOrders()
   const saved = sessionKey.value ? localStorage.getItem(sessionKey.value) : null
-  const target = saved || sessions.value[0]?.sessionId || null
+  // 用户显式点过「新会话」：即使本地还存着上一次的 sessionId，也保持空白
+  const explicitNew = newSessionKey.value
+    ? localStorage.getItem(newSessionKey.value) === '1'
+    : false
+  const target = explicitNew ? null : (saved || sessions.value[0]?.sessionId || null)
   if (target) {
+    markNewSession(false)
     sessionId.value = target
     persistSession(target)
     await loadHistory(target)
     // 老会话第一次加载时 agent 才认领归属，认领后再刷一次列表
     await refreshSessions()
+  } else {
+    sessionId.value = null
   }
 })
 
@@ -701,26 +760,47 @@ onBeforeUnmount(() => {
         <el-button link size="small" title="客服设置" @click="openSettings">
           <el-icon><Setting /></el-icon>
         </el-button>
-        <el-dropdown v-if="sessions.length" trigger="click" @command="selectSession">
-          <el-button link size="small">
-            <el-icon><Clock /></el-icon>
-            <span>历史</span>
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item
-                v-for="item in sessions"
-                :key="item.sessionId"
-                :command="item.sessionId"
-              >
-                <span class="session-item">
-                  <span class="session-title">{{ item.title || item.sessionId }}</span>
-                  <span class="session-count">{{ item.count }} 条</span>
-                </span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
+        <el-popover
+          v-if="sessions.length"
+          v-model:visible="sessionPopoverVisible"
+          trigger="click"
+          placement="bottom-end"
+          :width="320"
+        >
+          <template #reference>
+            <el-button link size="small">
+              <el-icon><Clock /></el-icon>
+              <span>历史</span>
+            </el-button>
           </template>
-        </el-dropdown>
+          <div class="session-list">
+            <div
+              v-for="item in sessions"
+              :key="item.sessionId"
+              class="session-row"
+              :class="{ active: item.sessionId === sessionId }"
+            >
+              <button
+                type="button"
+                class="session-main"
+                @click="selectSession(item.sessionId)"
+              >
+                <span class="session-title">{{ item.title || item.sessionId }}</span>
+                <span class="session-count">{{ item.count }} 条</span>
+              </button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                title="删除会话"
+                :disabled="streaming && item.sessionId === sessionId"
+                @click="removeSession(item)"
+              >
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </el-popover>
         <el-button v-if="streaming" link type="primary" size="small" @click="stop">
           <el-icon><VideoPause /></el-icon>
           <span>停止</span>
@@ -1031,11 +1111,43 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-.session-item {
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.session-row:hover {
+  background: var(--c-fill);
+}
+
+.session-row.active {
+  background: var(--c-pink-tint);
+}
+
+.session-main {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 320px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .session-title {

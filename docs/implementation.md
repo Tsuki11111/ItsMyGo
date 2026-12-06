@@ -2564,6 +2564,7 @@ frontend/
   `start/trace/delta/usage/final/error/done`；不走 axios（15s 超时）也不走 EventSource。
 - `AgentChatPanel.vue` 是真实对话：sessionId 按用户存 localStorage，打开时先拉
   `/api/agent/sessions`（跨设备历史会话），优先恢复最后使用的会话，否则取最近一条；
+  用户点过「新会话」后离开再回来保持空白（标记与删除入口见 §3.61）；
   发送后展示执行流、整段答案与图片、usage；支持「历史」切换、「停止」「新会话」。
 - **执行流默认折叠成一行**：进行中显示转圈图标 + 最新一步；结束后显示
   「执行过程 · N 步」；点击展开全部步骤（最新一步高亮）。展开区最高 200px、
@@ -3701,3 +3702,55 @@ ReportProvider.data(scope, query, limit) -> ReportData(title, headers, rows)
 - 商品销售 / 售后明细不含旧整单退款（旧接口没有订单项维度）；
 - 商品名 / 规格是订单快照，改名后取区间内快照最大值，可能与当前商品名不一致；
 - 报表只读，不写审计（与现有订单导出行为一致）。
+
+### 3.61 会话记忆边界与删除会话（2026-12-06，D54）
+
+**会话内上下文与会话隔离**
+
+- 主 agent 的检查点 `thread_id = session_id`（rag_helper implementation §7.4），
+  同一会话 n 轮共享上下文；长会话由 `SummarizationMiddleware` 压缩（40 条触发、
+  保留 20 条），仍属于同一会话。
+- 跨会话没有记忆：agent 侧 `chat_message.user_id` + `chat_session` 归属，
+  Converse / Stop / GetHistory / DeleteSession 先 `ensure_session_owner`；
+  ListSessions / GetHistory 按 `x-user-id` 过滤；Java 侧 `agent_sessions` 再过滤一次。
+- 回忆类问题（「我刚才让你推荐什么了」）在 rag_helper 的导购守卫里用 `_RECALL_RE`
+  排除，不触发商品检索；提示词要求只依据本会话历史回答。
+
+**删除会话链路**
+
+```
+DELETE /api/agent/sessions/{sessionId}
+  → AgentChatServiceImpl.deleteSession
+      1. requireOwned(sessionId, userId)           # 越权一律 404
+      2. activeStreams 含该会话 → 429              # 正在回复中
+      3. gateway.deleteSession(userId, sessionId)  # gRPC DeleteSession
+      4. AgentActionMapper.cancelPendingBySession  # PENDING_CONFIRM → CANCELLED
+      5. 删 agent_sessions 归属行（同一事务）
+```
+
+- gRPC `DeleteSession`（proto additive，两仓库同步）：agent 侧 `clear_history`
+  （删 `chat_message` + `chat_session` 归属行）+ `delete_session_checkpoints`
+  （session 线程 + `query_runs` 反查的旧 run 线程）；`query_runs` 保留
+  （内部审计 / 知识缺口报表），不回显给用户。
+- 先查归属再查 `activeStreams`：越权请求不能从返回码推断「这个会话存在且正在回复」。
+- agent 删除失败（gRPC 非 OK）返回 500，不动 Java 数据；agent 侧删除是幂等的，
+  用户重试即可。会话本来没有消息时 agent 返回 `deleted=false`，接口仍返回 200。
+
+**前端（`AgentChatPanel.vue`）**
+
+- 「历史」改为 popover 列表：每行选择会话 + 删除按钮；当前会话正在流式时删除按钮禁用；
+  删除前 `ElMessageBox.confirm` 二次确认，删除后从列表移除并 `refreshSessions()`，
+  删的是当前会话则 `newSession()`。
+- 「新会话」状态：localStorage `its-my-go:agent-session-new:<userId>` 标记用户显式新建；
+  `onMounted` 见到标记不恢复任何旧会话；`start` 事件（拿到真实 sessionId）或从历史
+  选择会话时清除标记。修复「点新会话 → 离开 `/agent` → 再回来又恢复旧会话」。
+- 当前会话 id 仍存 `its-my-go:agent-session:<userId>`。
+
+**测试**
+
+- `AgentControllerTest`：成功删除（gateway 调用 + 归属行删除 + 待确认动作 CANCELLED）、
+  他人会话 404、流式中 429、agent 失败 500；rag_helper `test_session_delete.py`
+  覆盖只删目标会话 / 清理调用 / 越权拒绝。
+- 联合栈浏览器实测：新会话跨页面重挂载保持空白；历史列表删除当前会话 → 确认弹窗 →
+  DELETE 200 → 列表刷新、面板回到新会话；删除后 `GET /api/agent/history` 返回 404
+  「会话不存在」；取消删除时会话保留。

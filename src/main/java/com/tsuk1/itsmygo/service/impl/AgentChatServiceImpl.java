@@ -27,6 +27,7 @@ import com.tsuk1.itsmygo.dto.agent.AgentPreferenceView;
 import com.tsuk1.itsmygo.dto.agent.AgentSessionView;
 import com.tsuk1.itsmygo.dto.agent.AgentStopRequest;
 import com.tsuk1.itsmygo.entity.AgentSession;
+import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import com.tsuk1.itsmygo.mapper.AgentSessionMapper;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AfterSaleService;
@@ -37,6 +38,7 @@ import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.ObjectMapper;
@@ -68,6 +70,7 @@ public class AgentChatServiceImpl implements AgentChatService {
     private final AgentGateway gateway;
     private final AgentProperties properties;
     private final AgentSessionMapper sessionMapper;
+    private final AgentActionMapper actionMapper;
     private final AgentToolTicketService toolTicketService;
     private final AgentFormGuard formGuard;
     private final AfterSaleService afterSaleService;
@@ -80,6 +83,7 @@ public class AgentChatServiceImpl implements AgentChatService {
 
     public AgentChatServiceImpl(AgentGateway gateway, AgentProperties properties,
                                 AgentSessionMapper sessionMapper,
+                                AgentActionMapper actionMapper,
                                 AgentToolTicketService toolTicketService,
                                 AgentFormGuard formGuard,
                                 AfterSaleService afterSaleService,
@@ -90,6 +94,7 @@ public class AgentChatServiceImpl implements AgentChatService {
         this.gateway = gateway;
         this.properties = properties;
         this.sessionMapper = sessionMapper;
+        this.actionMapper = actionMapper;
         this.toolTicketService = toolTicketService;
         this.formGuard = formGuard;
         this.afterSaleService = afterSaleService;
@@ -504,6 +509,29 @@ public class AgentChatServiceImpl implements AgentChatService {
                     e.getStatus().getDescription());
             throw new BizException(ResultCode.INTERNAL_ERROR, "客服会话列表加载失败，请稍后再试");
         }
+    }
+
+    @Override
+    @Transactional
+    public void deleteSession(CurrentUser user, String sessionId) {
+        requireConfigured();
+        // 先查归属再查是否在回复：越权一律 404，不泄露「这个会话存在且正在回复」
+        requireOwned(sessionId, user.id());
+        if (activeStreams.containsKey(sessionId)) {
+            throw new BizException(ResultCode.TOO_MANY_REQUESTS, "该会话正在回复中，请先停止");
+        }
+        try {
+            gateway.deleteSession(user.id(), sessionId);
+        } catch (StatusRuntimeException e) {
+            log.warn("删除买小购会话失败: {} {}", e.getStatus().getCode(),
+                    e.getStatus().getDescription());
+            throw new BizException(ResultCode.INTERNAL_ERROR, "会话删除失败，请稍后再试");
+        }
+        // agent 侧已删；Java 侧收尾：未确认草稿全部取消，归属行删除
+        actionMapper.cancelPendingBySession(user.id(), sessionId);
+        sessionMapper.delete(Wrappers.<AgentSession>lambdaQuery()
+                .eq(AgentSession::getSessionId, sessionId)
+                .eq(AgentSession::getUserId, user.id()));
     }
 
     private AgentSessionView toSessionView(SessionInfo info) {

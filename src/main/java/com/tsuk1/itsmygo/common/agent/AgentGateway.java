@@ -43,4 +43,12 @@ public interface AgentGateway {
     List<HistoryMessage> history(long userId, String sessionId, int limit);
 
     List<SessionInfo> sessions(long userId, int limit);
+
+    /**
+     * 删除会话在 agent 侧的全部数据（消息 / 归属 / 检查点）。
+     * Java 侧先校验 {@code agent_sessions} 归属，agent 再按 x-user-id 校验一次。
+     *
+     * @return 是否删除了消息（幂等删除返回 false）
+     */
+    boolean deleteSession(long userId, String sessionId);
 }

@@ -15,7 +15,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -84,5 +86,16 @@ public class AgentController {
     public Result<List<AgentSessionView>> sessions(@AuthenticationPrincipal CurrentUser user,
                                                    @RequestParam(defaultValue = "20") int limit) {
         return Result.ok(agentChatService.sessions(user, limit));
+    }
+
+    /**
+     * 删除一个会话（不可恢复）：agent 侧清消息 / 归属 / 检查点，Java 侧清归属并取消未确认动作。
+     * 正在回复中的会话返回 429；不是当前用户的会话返回 404。
+     */
+    @DeleteMapping("/sessions/{sessionId}")
+    public Result<Boolean> deleteSession(@AuthenticationPrincipal CurrentUser user,
+                                         @PathVariable String sessionId) {
+        agentChatService.deleteSession(user, sessionId);
+        return Result.ok(true);
     }
 }

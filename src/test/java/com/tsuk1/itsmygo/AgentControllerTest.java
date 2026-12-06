@@ -13,16 +13,25 @@ import agent.v1.Trace;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.AgentGateway;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
+import com.tsuk1.itsmygo.entity.AgentAction;
 import com.tsuk1.itsmygo.entity.AgentSession;
 import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import com.tsuk1.itsmygo.mapper.AgentSessionMapper;
+import com.tsuk1.itsmygo.service.AgentChatService;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -37,6 +46,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -52,6 +62,12 @@ class AgentControllerTest extends ApiTestBase {
 
     @Autowired
     private AgentSessionMapper agentSessionMapper;
+
+    @Autowired
+    private AgentActionMapper agentActionMapper;
+
+    @Autowired
+    private AgentChatService agentChatService;
 
     @Autowired
     private AgentToolTicketService toolTicketService;
@@ -416,6 +432,96 @@ class AgentControllerTest extends ApiTestBase {
                         .header("Authorization", bearer(bToken)))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void deleteSessionRemovesOwnershipAndCancelsPendingActions() throws Exception {
+        when(agentGateway.configured()).thenReturn(true);
+        String name = "ad" + System.nanoTime();
+        String token = customerToken(name);
+        long uid = userId(name);
+        String sessionId = "del" + System.nanoTime();
+        agentSessionMapper.insertSession(uid, sessionId);
+
+        AgentAction action = new AgentAction();
+        action.setActionNo("act" + System.nanoTime());
+        action.setUserId(uid);
+        action.setSessionId(sessionId);
+        action.setType("CREATE_ORDER");
+        action.setStatus("PENDING_CONFIRM");
+        action.setPayloadJson("{}");
+        action.setSummaryJson("{}");
+        action.setExpiresAt(LocalDateTime.now().plusMinutes(5));
+        agentActionMapper.insert(action);
+        when(agentGateway.deleteSession(uid, sessionId)).thenReturn(true);
+
+        mockMvc.perform(delete("/api/agent/sessions/{sessionId}", sessionId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data").value(true));
+
+        verify(agentGateway).deleteSession(uid, sessionId);
+        assertThat(agentSessionMapper.selectOwned(sessionId, uid)).isNull();
+        assertThat(agentActionMapper.selectById(action.getId()).getStatus())
+                .isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void deleteSessionRejectsForeignSession() throws Exception {
+        when(agentGateway.configured()).thenReturn(true);
+        String ownerName = "ado" + System.nanoTime();
+        customerToken(ownerName);
+        long ownerId = userId(ownerName);
+        String otherToken = customerToken("adx" + System.nanoTime());
+        String sessionId = "delf" + System.nanoTime();
+        agentSessionMapper.insertSession(ownerId, sessionId);
+
+        mockMvc.perform(delete("/api/agent/sessions/{sessionId}", sessionId)
+                        .header("Authorization", bearer(otherToken)))
+                .andExpect(jsonPath("$.code").value(404));
+
+        verify(agentGateway, never()).deleteSession(anyLong(), anyString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deleteSessionRejectsActiveStream() throws Exception {
+        when(agentGateway.configured()).thenReturn(true);
+        String name = "ada" + System.nanoTime();
+        String token = customerToken(name);
+        long uid = userId(name);
+        String sessionId = "dela" + System.nanoTime();
+        agentSessionMapper.insertSession(uid, sessionId);
+
+        Object target = AopTestUtils.getUltimateTargetObject(agentChatService);
+        Map<String, Boolean> activeStreams =
+                (Map<String, Boolean>) ReflectionTestUtils.getField(target, "activeStreams");
+        assertThat(activeStreams).isNotNull();
+        activeStreams.put(sessionId, Boolean.TRUE);
+        try {
+            mockMvc.perform(delete("/api/agent/sessions/{sessionId}", sessionId)
+                            .header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.code").value(429));
+        } finally {
+            activeStreams.remove(sessionId);
+        }
+        verify(agentGateway, never()).deleteSession(uid, sessionId);
+    }
+
+    @Test
+    void deleteSessionAgentFailureReturnsError() throws Exception {
+        when(agentGateway.configured()).thenReturn(true);
+        String name = "adf" + System.nanoTime();
+        String token = customerToken(name);
+        long uid = userId(name);
+        String sessionId = "delfail" + System.nanoTime();
+        agentSessionMapper.insertSession(uid, sessionId);
+        when(agentGateway.deleteSession(uid, sessionId))
+                .thenThrow(new StatusRuntimeException(Status.UNAVAILABLE));
+
+        mockMvc.perform(delete("/api/agent/sessions/{sessionId}", sessionId)
+                        .header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.code").value(500));
     }
 
     @Test

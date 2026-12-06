@@ -2,6 +2,7 @@ package com.tsuk1.itsmygo.common.agent;
 
 import agent.v1.AgentServiceGrpc;
 import agent.v1.ConverseRequest;
+import agent.v1.DeleteSessionRequest;
 import agent.v1.Event;
 import agent.v1.FormResult;
 import agent.v1.HistoryMessage;
@@ -125,6 +126,15 @@ public class AgentGrpcClient implements AgentGateway {
         return stub.listSessions(ListSessionsRequest.newBuilder()
                 .setLimit(limit)
                 .build()).getSessionsList();
+    }
+
+    @Override
+    public boolean deleteSession(long userId, String sessionId) {
+        AgentServiceGrpc.AgentServiceBlockingStub stub = stub(userId)
+                .withDeadlineAfter(SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+        return stub.deleteSession(DeleteSessionRequest.newBuilder()
+                .setSessionId(sessionId)
+                .build()).getDeleted();
     }
 
     private AgentServiceGrpc.AgentServiceBlockingStub stub(long userId) {

@@ -18,4 +18,10 @@ public interface AgentChatService {
     AgentHistoryView history(CurrentUser user, String sessionId, int limit);
 
     List<AgentSessionView> sessions(CurrentUser user, int limit);
+
+    /**
+     * 删除会话：agent 侧清消息 / 归属 / 检查点，Java 侧清归属表并取消未确认动作。
+     * 删除不可恢复；正在回复中的会话不允许删除。
+     */
+    void deleteSession(CurrentUser user, String sessionId);
 }

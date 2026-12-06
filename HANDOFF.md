@@ -57,7 +57,8 @@
 - **权限**：RBAC P1/P2 基础（V36 四表 + 权限码）；`itsmygo.rbac.enabled` 默认 **false**，
   P2.1（邀请选子角色）已确认不做。
 - **AI 客服「买小购」**：Java → gRPC → agent，SSE 回传答案 / 执行流 / 商品卡；
-  查订单物流、导购、下单退款草稿（可改规格）、催发货 / 退款、知识库导入、智能体评测。
+  查订单物流、导购、下单退款草稿（可改规格）、催发货 / 退款、知识库导入、智能体评测；
+  会话删除（D54：消息 / 归属 / 检查点一起清，`query_runs` 保留）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -82,7 +83,11 @@ RBAC P2.1。
   以及把旧整单退款接口统一下线（两者并存的技术债，见 architecture §7）。
 - **M14 导购增强**（商品对比 / 加购）。
 - **技术债**：CI 里 MinIO 镜像拉不到（`SKIP_MINIO_TESTS` 跳过 4 条）、订单号冲突重试、
-  连接池默认值；V44 之前的历史中奖记录奖品类型迁移时统一默认 `PHYSICAL` 的问题
+  连接池默认值；**测试库自污染**（2026-12-06 发现）：`BadgeControllerTest` /
+  `CartControllerTest` 的 `NOT_SUPPORTED` 用例会真实提交商品 / 分类 / 用户，
+  重复跑全量后 `ProductControllerTest` / `CategoryControllerTest` 期望空库的断言会失败
+  （403 条里 6 条）；需要给这两条用例加数据清理，或让断言不依赖空库；
+  V44 之前的历史中奖记录奖品类型迁移时统一默认 `PHYSICAL` 的问题
   已由 V48 修复（按「已绑券模板 / 与平台券模板同名」回填 `COUPON`、补发历史中奖券、
   清理未发货领取单；已发货的实物奖项保持原样）。
   签到：宝箱档位固定 5 档（管理端只能改门槛 / 启停 / 奖励，不能增删档位）；
@@ -1609,6 +1614,20 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 客服会话隔离确认 + 删除会话（D54，双仓库）—— 核查确认后端**没有**跨会话记忆：
+  检查点 `thread_id = session_id`（会话内多轮共享），消息 / 归属按 `user_id` 过滤，Java 再过滤一次。
+  真正问题在前端：`onMounted` 自动恢复旧会话 + 「新会话」状态不跨路由保持 → 新增
+  localStorage `its-my-go:agent-session-new:<userId>` 标记，点「新会话」后离开再回来保持空白。
+  rag_helper 新增 gRPC `DeleteSession`（additive）：清 `chat_message` / `chat_session` / 检查点，
+  `query_runs` 保留；回忆类问题（「我刚才让你推荐什么了」）不再被导购守卫强制检索。
+  Java 新增 `DELETE /api/agent/sessions/{sessionId}`（越权 404、流式中 429、agent 失败 500），
+  取消该会话 `PENDING_CONFIRM` 动作、删 `agent_sessions`。前端「历史」改为 popover 列表，
+  每行删除按钮 + 二次确认，删当前会话后回到新会话。
+  **验证**：rag_helper 全量 **286 passed**；`AgentControllerTest` 22 条通过；前端 type-check +
+  67 条测试通过；联合栈浏览器实测新会话跨页面重挂载保持空白、删除链路与 404 语义、
+  取消删除保留会话；Mongo 删除后消息 / 归属 / 检查点无残留、`query_runs` 保留。
+  后端全量 403 条中有 6 条失败，均为既有测试库残留（Badge / Cart 的非事务用例，
+  与本改动无关，见 §2 技术债）。
 - **2026-12-05** 领奖收货信息接入地址簿 —— `/user/prizes` 填写/修改收货地址的弹窗
   打开时拉取收货地址簿：首次填写自动带出默认地址（无默认取第一条），可下拉切换，
   仍可手工编辑；提交仍按快照存文本（后端不变）。**验证**：type-check 通过；

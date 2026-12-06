@@ -1205,6 +1205,7 @@ data: {"userId":1,"customerUnread":0,"merchantUnread":0}
 | POST | `/api/agent/stop` | 登录 | `{sessionId, runId}` | `boolean` |
 | GET | `/api/agent/history` | 登录 | `sessionId, limit=20` | `AgentHistoryView` |
 | GET | `/api/agent/sessions` | 登录 | `limit=20` | `AgentSessionView[]` |
+| DELETE | `/api/agent/sessions/{sessionId}` | 登录 | — | `boolean` |
 | GET | `/api/agent/preferences` | 登录 | — | `AgentPreferenceView` |
 | PUT | `/api/agent/preferences` | 登录 | `{webSearchEnabled, streamEnabled}` | `AgentPreferenceView` |
 
@@ -1226,6 +1227,11 @@ data: {"userId":1,"customerUnread":0,"merchantUnread":0}
   只要 `session_id + user_id` 不匹配就返回 404。
 - `/api/agent/sessions` 返回当前用户的历史会话（跨设备可用），按最近活跃倒序；
   agent 与 Java 两层都按用户过滤，**不会返回别人的会话**。只有产生过消息的会话才会出现。
+- 删除会话：先校验归属（越权一律 404，不泄露会话是否存在），会话正在回复中返回 429；
+  然后删 agent 侧消息 / 归属 / 检查点，取消该会话 `PENDING_CONFIRM` 的 `agent_actions`，
+  最后删 Java `agent_sessions` 归属行。`query_runs`（内部审计 / 知识缺口报表）保留，
+  不回显给用户；删除后 `GET /api/agent/history` 返回 404。会话本来没有消息时幂等成功。
+  **删除不可恢复，前端必须二次确认。**
 - 同一会话正在回复时再次发起对话，返回 429。
 - 限流：Conversation 10 次/分钟/用户。
 - Agent 服务不可用时，应用照常运行，对话流里返回 `AGENT_UNAVAILABLE`。

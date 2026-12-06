@@ -7,6 +7,13 @@ import org.apache.ibatis.annotations.Update;
 
 public interface AgentActionMapper extends BaseMapper<AgentAction> {
 
+    /** 删除会话时把该会话还没确认的草稿全部取消，避免会话删了还能被确认执行 */
+    @Update("UPDATE agent_actions SET status = 'CANCELLED', updated_at = NOW() "
+            + "WHERE user_id = #{userId} AND session_id = #{sessionId} "
+            + "AND status = 'PENDING_CONFIRM'")
+    int cancelPendingBySession(@Param("userId") Long userId,
+                               @Param("sessionId") String sessionId);
+
     /** 条件更新：只有 PENDING_CONFIRM 才能被确认/取消，天然防双击 */
     @Update("UPDATE agent_actions SET status = #{to}, updated_at = NOW() "
             + "WHERE action_no = #{actionNo} AND user_id = #{userId} AND status = #{from}")
