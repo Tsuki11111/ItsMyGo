@@ -13,7 +13,7 @@ import java.util.List;
  * 个人消费报告：全部是只读聚合，**不查模型、不加表**。
  *
  * <p>口径统一：`orders.paid_at` 落在期间内、状态属于
- * `PAID/SHIPPED/COMPLETED/REFUNDING/REFUNDED` 的订单算「已支付订单」。
+ * `PAID/SHIPPED/COMPLETED/REFUNDING/AFTER_SALE/REFUNDED` 的订单算「已支付订单」。
  * 所有查询都强制带 `user_id`，报告天然按用户隔离。</p>
  */
 public interface ReportMapper {
@@ -27,7 +27,7 @@ public interface ReportMapper {
             FROM orders
             WHERE user_id = #{userId}
               AND paid_at >= #{start} AND paid_at < #{end}
-              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             """)
     ConsumptionSummaryRow summarize(@Param("userId") Long userId,
                                     @Param("start") LocalDateTime start,
@@ -44,7 +44,7 @@ public interface ReportMapper {
             LEFT JOIN categories c ON c.id = p.category_id
             WHERE o.user_id = #{userId}
               AND o.paid_at >= #{start} AND o.paid_at < #{end}
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             GROUP BY c.id, c.name
             ORDER BY amount DESC, name
             LIMIT #{limit}
@@ -62,7 +62,7 @@ public interface ReportMapper {
             LEFT JOIN merchants m ON m.id = o.merchant_id
             WHERE o.user_id = #{userId}
               AND o.paid_at >= #{start} AND o.paid_at < #{end}
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             GROUP BY o.merchant_id, m.name
             ORDER BY amount DESC, name
             LIMIT #{limit}
@@ -81,7 +81,7 @@ public interface ReportMapper {
             JOIN orders o ON o.id = oi.order_id
             WHERE o.user_id = #{userId}
               AND o.paid_at >= #{start} AND o.paid_at < #{end}
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             GROUP BY oi.product_id, oi.product_name
             ORDER BY amount DESC, name
             LIMIT #{limit}
@@ -98,7 +98,7 @@ public interface ReportMapper {
             FROM orders
             WHERE user_id = #{userId}
               AND paid_at >= #{start} AND paid_at < #{end}
-              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             GROUP BY DATE_FORMAT(paid_at, '%Y-%m')
             ORDER BY month
             """)

@@ -587,9 +587,10 @@ public class OrderServiceImpl implements OrderService {
                 .in(!statuses.isEmpty(), Order::getStatus, statuses)
                 .orderByDesc(Order::getId);
         if (afterSaleScope) {
-            // 「退款/售后」= 旧整单退款状态，或存在有效售后单（进行中 / 已退款；驳回 / 撤销不算）。
+            // 「退款/售后」= 售后中 / 旧整单退款状态，或存在有效售后单（兼容上线前未切换状态的存量数据）。
             // 订单状态本身仍是单值，售后状态只作为列表附加信息展示。
             query.and(w -> w.in(Order::getStatus,
+                            OrderStatus.AFTER_SALE.name(),
                             OrderStatus.REFUNDING.name(), OrderStatus.REFUNDED.name())
                     .or()
                     .exists("SELECT 1 FROM after_sales a WHERE a.order_id = orders.id"

@@ -10,10 +10,13 @@ package com.tsuk1.itsmygo.entity;
  * 待支付 ──取消──> 已取消（终态）
  * 待发货 / 待收货 / 已完成 ──申请退款──> 退款中 ──同意──> 已退款（终态）
  *                                      └──驳回──> 回到申请前的状态
+ * 待发货 / 待收货 / 已完成 ──申请售后──> 售后中 ──售后单结束──> 回到申请前的状态 / 已退款
  * </pre>
  *
- * 待收货之后不能再取消（货已经出去了），只能走退款。
+ * 待收货之后不能再取消（货已经出去了），只能走退款或售后。
  * 已退款 / 已取消 / 已完成 是终态（已完成仍可申请退款 —— 相当于七天无理由）。
+ * 售后中（AFTER_SALE）是「有进行中售后单」时订单的唯一状态：订单状态始终单值，
+ * 售后单全部结束（退款 / 驳回 / 撤销）后恢复申请前状态，整单退完则到「已退款」。
  * 创建中/创建失败是 M31 下单异步补账引入的状态：创建中不可支付、不可取消。
  */
 public enum OrderStatus {
@@ -30,7 +33,9 @@ public enum OrderStatus {
     COMPLETED("已完成"),
     CANCELLED("已取消"),
     REFUNDING("退款中"),
-    REFUNDED("已退款");
+    REFUNDED("已退款"),
+    /** 有进行中的售后单：订单的唯一状态，售后结束后恢复申请前状态或进入已退款 */
+    AFTER_SALE("售后中");
 
     private final String label;
 
@@ -46,12 +51,16 @@ public enum OrderStatus {
         return switch (this) {
             case CREATING -> target == PENDING_PAYMENT || target == CREATE_FAILED;
             case PENDING_PAYMENT -> target == PAID || target == CANCELLED;
-            case PAID -> target == SHIPPED || target == CANCELLED || target == REFUNDING;
-            case SHIPPED -> target == COMPLETED || target == REFUNDING;
-            case COMPLETED -> target == REFUNDING;
+            case PAID -> target == SHIPPED || target == CANCELLED || target == REFUNDING
+                    || target == AFTER_SALE;
+            case SHIPPED -> target == COMPLETED || target == REFUNDING || target == AFTER_SALE;
+            case COMPLETED -> target == REFUNDING || target == AFTER_SALE;
             // 退款被驳回不是「流转到某个固定状态」，而是回到申请前那个状态，
             // 所以这里放行到 PAID / SHIPPED / COMPLETED，具体由 Service 校验一致性
             case REFUNDING -> target == REFUNDED || target == PAID
+                    || target == SHIPPED || target == COMPLETED;
+            // 售后中同理：售后单全部结束后回到申请前状态，或整单退完到已退款
+            case AFTER_SALE -> target == REFUNDED || target == PAID
                     || target == SHIPPED || target == COMPLETED;
             case REFUNDED, CANCELLED, CREATE_FAILED -> false;
         };

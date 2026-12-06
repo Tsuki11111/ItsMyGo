@@ -69,7 +69,7 @@ public class Order {
 
     private String trackingNo;
 
-    /** 申请退款前的状态，仅 REFUNDING 期间有值；驳回时回退到它 */
+    /** 申请退款/售后前的状态，仅 REFUNDING / AFTER_SALE 期间有值；驳回、撤销或部分退款结束时回退到它 */
     private String statusBeforeRefund;
 
     /** 退款原因（用户填写；空串表示未填写） */

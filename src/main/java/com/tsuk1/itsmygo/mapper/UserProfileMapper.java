@@ -24,7 +24,7 @@ public interface UserProfileMapper {
             FROM orders
             WHERE user_id = #{userId}
               AND paid_at IS NOT NULL
-              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             """)
     ProfileSummaryRow summarize(@Param("userId") Long userId);
 
@@ -39,7 +39,7 @@ public interface UserProfileMapper {
             LEFT JOIN categories c ON c.id = p.category_id
             WHERE o.user_id = #{userId}
               AND o.paid_at IS NOT NULL
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             GROUP BY p.category_id, c.name
             ORDER BY amount DESC, count DESC, name
             LIMIT #{limit}
@@ -54,7 +54,7 @@ public interface UserProfileMapper {
             LEFT JOIN products p ON p.id = oi.product_id
             WHERE o.user_id = #{userId}
               AND o.paid_at IS NOT NULL
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
               AND p.brand IS NOT NULL AND p.brand <> ''
             GROUP BY p.brand
             ORDER BY count DESC, name
@@ -71,7 +71,7 @@ public interface UserProfileMapper {
             JOIN orders o ON o.id = oi.order_id
             WHERE o.user_id = #{userId}
               AND o.paid_at IS NOT NULL
-              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','REFUNDED')
+              AND o.status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE','REFUNDED')
             """)
     ProfilePriceRow priceBand(@Param("userId") Long userId);
 

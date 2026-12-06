@@ -76,8 +76,9 @@ Authorization: Bearer <token>
 | `SHIPPED` | 待收货 |
 | `COMPLETED` | 已完成 |
 | `CANCELLED` | 已取消（终态） |
-| `REFUNDING` | 退款中 |
+| `REFUNDING` | 退款中（旧整单退款） |
 | `REFUNDED` | 已退款（终态） |
+| `AFTER_SALE` | 售后中（有进行中售后单；售后结束后恢复申请前状态或进入已退款） |
 
 **店铺状态 `Merchant.status`**
 
@@ -261,7 +262,7 @@ Authorization: Bearer <token>
 | `createError` | string | 下单异步补账失败原因（仅 `CREATE_FAILED` 有值，M31） |
 | `receiver` / `phone` / `address` | string | 收货信息快照 |
 | `trackingNo` | string | 物流单号 |
-| `statusBeforeRefund` | string/null | 退款前状态 |
+| `statusBeforeRefund` | string/null | 申请退款 / 售后前的状态（`REFUNDING` / `AFTER_SALE` 期间有值） |
 | `refundReason` | string | 退款原因（≤200 字，未申请过为空串） |
 | `refundAppliedAt` | datetime/null | 退款申请时间 |
 | `refundHandledAt` | datetime/null | 退款处理（同意 / 驳回）时间 |
@@ -634,10 +635,10 @@ Authorization: Bearer <token>
 - 下单限流 10 次/分钟/用户。
 - **跨店拆单**：一次下单按店铺生成多个子订单，各自支付、取消、确认收货、退款。
 - `status` 支持逗号分隔的多个枚举，如 `PAID,SHIPPED`。
-- `scope=after-sale`：顾客端「退款/售后」范围 —— 订单状态 `REFUNDING` / `REFUNDED`，
-  或存在有效售后单（`PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` / `REFUNDED`；
-  `REJECTED` / `CANCELLED` 不算），此时忽略 `status`。列表项的 `afterSale` 带出售后单摘要，
-  订单状态本身不变（仍是单值）。
+- `scope=after-sale`：顾客端「退款/售后」范围 —— 订单状态 `AFTER_SALE` / `REFUNDING` /
+  `REFUNDED`，或存在有效售后单（`PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` /
+  `REFUNDED`；`REJECTED` / `CANCELLED` 不算；后者兼容上线前未切换状态的存量数据），
+  此时忽略 `status`。列表项的 `afterSale` 带出售后单摘要，订单状态本身仍是单值。
 - `previewLimit=0` 返回全部明细。
 - 支付是模拟支付：直接改状态为 `PAID` 并写支付流水。
 - **已支付订单不能取消**：`POST /cancel` 只允许 `PENDING_PAYMENT`；`PAID` 调取消返回

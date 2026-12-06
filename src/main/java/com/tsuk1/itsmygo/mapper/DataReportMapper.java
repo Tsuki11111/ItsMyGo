@@ -35,7 +35,7 @@ public interface DataReportMapper {
                    COUNT(*) AS count
             FROM orders o
             WHERE o.paid_at &gt;= #{start} AND o.paid_at &lt; #{end}
-              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'REFUNDED')
+              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'AFTER_SALE', 'REFUNDED')
               <if test="merchantId != null">AND o.merchant_id = #{merchantId}</if>
             GROUP BY DATE(o.paid_at)
             ORDER BY day
@@ -128,7 +128,7 @@ public interface DataReportMapper {
                 AND r.product_id = oi.product_id
                 AND r.sku_id = oi.sku_id
             WHERE o.paid_at &gt;= #{start} AND o.paid_at &lt; #{end}
-              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'REFUNDED')
+              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'AFTER_SALE', 'REFUNDED')
               <if test="merchantId != null">AND o.merchant_id = #{merchantId}</if>
             GROUP BY o.merchant_id, m.name, oi.product_id, oi.sku_id
             ORDER BY salesAmount DESC, oi.product_id, oi.sku_id
@@ -161,7 +161,7 @@ public interface DataReportMapper {
                    COUNT(*) AS count
             FROM orders o
             WHERE o.paid_at &gt;= #{start} AND o.paid_at &lt; #{end}
-              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'REFUNDED')
+              AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'AFTER_SALE', 'REFUNDED')
             GROUP BY o.merchant_id
             </script>
             """)

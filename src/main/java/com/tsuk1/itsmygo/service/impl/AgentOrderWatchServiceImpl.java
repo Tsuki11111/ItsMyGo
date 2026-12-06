@@ -463,9 +463,9 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         if (status == OrderStatus.REFUNDED) {
             throw new BizException(ResultCode.BAD_REQUEST, "订单已经退款完成，无需关注");
         }
-        if (status != OrderStatus.REFUNDING) {
+        if (status != OrderStatus.REFUNDING && status != OrderStatus.AFTER_SALE) {
             throw new BizException(ResultCode.BAD_REQUEST,
-                    "订单当前状态（" + status.label() + "）没有进行中的退款");
+                    "订单当前状态（" + status.label() + "）没有进行中的退款或售后");
         }
     }
 

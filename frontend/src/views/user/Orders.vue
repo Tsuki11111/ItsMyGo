@@ -20,7 +20,7 @@ const TABS: { key: string; label: string; status?: string; scope?: string }[] = 
   { key: 'pending', label: '待付款', status: 'PENDING_PAYMENT' },
   { key: 'to_ship', label: '待发货', status: 'PAID' },
   { key: 'to_receive', label: '待收货', status: 'SHIPPED' },
-  { key: 'bought', label: '买过', status: 'PAID,SHIPPED,COMPLETED,REFUNDING,REFUNDED' },
+  { key: 'bought', label: '买过', status: 'PAID,SHIPPED,COMPLETED,REFUNDING,REFUNDED,AFTER_SALE' },
   { key: 'aftersale', label: '退款/售后', scope: 'after-sale' },
   { key: 'review', label: '待评价', status: 'COMPLETED' },
 ]
@@ -83,6 +83,8 @@ function openReview(item: OrderItem) {
 function afterSaleBadge(view: OrderView): string {
   if (!view.afterSale) return ''
   if (view.order.status === 'REFUNDED') return ''
+  // 订单本身已是「售后中」时，只补售后单处在哪个阶段，避免重复「售后中」
+  if (view.order.status === 'AFTER_SALE') return view.afterSale.statusLabel
   if (view.afterSale.status === 'REFUNDED') return '售后已退款'
   return `售后中 · ${view.afterSale.statusLabel}`
 }

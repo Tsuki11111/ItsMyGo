@@ -477,8 +477,8 @@ class AfterSaleControllerTest extends ApiTestBase {
     /* ==================== 订单列表「退款/售后」范围（2026-12-06） ==================== */
 
     /**
-     * 「退款/售后」标签要包含**有有效售后单**的订单：售后申请后订单状态仍是待收货，
-     * 但按 scope=after-sale 能查到，并附带售后单状态；售后撤销后不再出现。
+     * 售后申请后订单进入「售后中」（订单状态单值切换），出现在「退款/售后」；
+     * 撤销后订单恢复「待收货」并从列表消失。
      */
     @Test
     void orderListAfterSaleScopeCoversOpenAfterSaleOrders() throws Exception {
@@ -492,11 +492,12 @@ class AfterSaleControllerTest extends ApiTestBase {
         ship(admin, orderId);
 
         long afterSaleId = apply(token, orderId, "REFUND_ONLY", firstOrderItemId(token, orderId), 1);
-        // 售后申请不改变订单状态（订单状态只有单值）
-        assertThat(order(orderId).getStatus()).isEqualTo("SHIPPED");
+        // 售后申请让订单从「待收货」切到「售后中」，而不是保持原状态
+        assertThat(order(orderId).getStatus()).isEqualTo("AFTER_SALE");
 
         mockMvc.perform(get("/api/orders").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.records[0].order.status").value("SHIPPED"))
+                .andExpect(jsonPath("$.data.records[0].order.status").value("AFTER_SALE"))
+                .andExpect(jsonPath("$.data.records[0].statusLabel").value("售后中"))
                 .andExpect(jsonPath("$.data.records[0].afterSale.status").value("PENDING_REVIEW"))
                 .andExpect(jsonPath("$.data.records[0].afterSale.statusLabel").value("待审核"));
 
@@ -505,12 +506,60 @@ class AfterSaleControllerTest extends ApiTestBase {
                 .andExpect(jsonPath("$.data.records[0].order.id").value(orderId))
                 .andExpect(jsonPath("$.data.records[0].afterSale.status").value("PENDING_REVIEW"));
 
-        // 撤销后售后未成立，不再出现在「退款/售后」
+        // 撤销后售后未成立：订单恢复待收货，不再出现在「退款/售后」
         mockMvc.perform(post("/api/after-sales/" + afterSaleId + "/cancel")
                         .header("Authorization", bearer(token)))
                 .andExpect(status().isOk());
+        assertThat(order(orderId).getStatus()).isEqualTo("SHIPPED");
         mockMvc.perform(get("/api/orders?scope=after-sale").header("Authorization", bearer(token)))
                 .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    /** 商家驳回售后后订单恢复「待收货」；另一条进行中的售后单还在时保持「售后中」 */
+    @Test
+    void orderStatusRestoresOnlyAfterAllAfterSalesEnd() throws Exception {
+        String admin = adminToken("as_scope3_admin" + System.nanoTime());
+        String token = customerToken("as_scope3" + System.nanoTime());
+        long productA = createProductForTest(admin, "AS-M1" + System.nanoTime(), "40.00", 5);
+        long productB = createProductForTest(admin, "AS-M2" + System.nanoTime(), "60.00", 5);
+        addToCart(token, productA, 1);
+        addToCart(token, productB, 1);
+        long address = addressId(token);
+        long orderId = placeCartOrder(token, address);
+        pay(token, orderId);
+        ship(admin, orderId);
+
+        String body = mockMvc.perform(get("/api/orders/" + orderId).header("Authorization", bearer(token)))
+                .andReturn().getResponse().getContentAsString();
+        var items = objectMapper.readTree(body).path("data").path("items");
+        long itemA = -1;
+        long itemB = -1;
+        for (var item : items) {
+            if (item.path("productId").asLong() == productA) {
+                itemA = item.path("id").asLong();
+            } else {
+                itemB = item.path("id").asLong();
+            }
+        }
+
+        long first = apply(token, orderId, "REFUND_ONLY", itemA, 1);
+        long second = apply(token, orderId, "REFUND_ONLY", itemB, 1);
+        assertThat(order(orderId).getStatus()).isEqualTo("AFTER_SALE");
+
+        // 驳回第一条：第二条仍在进行中，订单保持售后中
+        mockMvc.perform(post("/api/admin/after-sales/" + first + "/reject")
+                        .header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AfterSaleRejectRequest("不符合售后条件"))))
+                .andExpect(status().isOk());
+        assertThat(order(orderId).getStatus()).isEqualTo("AFTER_SALE");
+
+        // 撤销第二条：所有售后结束，订单恢复「待收货」
+        mockMvc.perform(post("/api/after-sales/" + second + "/cancel")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk());
+        assertThat(order(orderId).getStatus()).isEqualTo("SHIPPED");
     }
 
     /** 旧整单退款（REFUNDING）仍属于「退款/售后」范围，且没有售后单信息 */

@@ -48,8 +48,11 @@
   `async=false` 可退回旧同步链路）。
 - **售后（M30，V31）**：独立售后单 —— 仅退款 / 退货退款、按订单项部分退款、原因字典、
   凭证图、商家 48h 超时自动同意 / 退货 7 天自动确认、平台介入；旧整单退款接口保留并存。
-  顾客端订单列表「退款/售后」标签已覆盖**有有效售后单**的订单（2026-12-06，D58）：
-  订单状态仍是单值，卡片以「售后中 · 状态」/「售后已退款」小标签附带展示售后信息。
+  **售后申请即切换订单状态（2026-12-06，D59）**：`PAID` / `SHIPPED` / `COMPLETED` →
+  `AFTER_SALE`（售后中），售后全部结束整单退完进 `REFUNDED`、否则恢复申请前状态
+  （`status_before_refund`），订单状态始终单值；售后中仍可对其他订单项继续申请。
+  顾客端订单列表「退款/售后」标签覆盖 `AFTER_SALE` / 旧整单退款 / 有有效售后单的订单
+  （D58 的 `scope=after-sale` 继续兼容未切换状态的存量数据），卡片附带售后单细分状态。
 - **营销与运营**：活动中心 + 抽奖（V40–V45：奖品下发、奖项编辑、无限期、首页轮播）、
   签到与招财树宝箱（V46：Redis Bitmap，MySQL `checkin_records` 为事实源）、
   数据报表导出（V47：四类报表，CSV + Excel）、商品社区（评价 + 问大家）、
@@ -1631,6 +1634,16 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 售后申请切换订单状态（D59）—— 用户否定了「售后只挂单、订单状态不变」的
+  初版（D58），要求订单状态本身切到「售后中」。`OrderStatus` 新增 `AFTER_SALE`；
+  `AfterSaleServiceImpl.apply` 用 `compareAndSetStatus` CAS 切状态并把原状态写入
+  `status_before_refund`（复用旧整单退款同一列，互斥不冲突）；撤销 / 驳回 / 退款结束后
+  `restoreOrderStatusAfterSale`：还有进行中售后单就保持，否则整单退完走 `REFUNDED`、
+  未退完恢复原状态；统计口径「已支付订单」SQL 全部加入 `AFTER_SALE`。存量单不回填，
+  由 D58 的 scope `EXISTS` 条件兼容。**验证**：售后测试 15 条、订单 / 关注 / 客服 61 条、
+  前端 type-check + Vitest 77 条全绿；API E2E 订单 841 `SHIPPED → AFTER_SALE → 撤销恢复
+  SHIPPED`；浏览器实测「退款/售后」标签订单 841「售后中」、存量 838「待收货 + 售后中 ·
+  待审核」。
 - **2026-12-06** 顾客端订单列表「退款/售后」覆盖售后单（D58）—— 售后单独立建模后申请
   售后不改订单状态，原标签只按 `REFUNDING,REFUNDED` 筛，有售后单的订单「看不见」。
   `GET /api/orders` 新增 `scope=after-sale`（订单状态或有效售后单），`OrderView` 附带

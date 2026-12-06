@@ -12,11 +12,11 @@ import java.util.List;
 /** 管理后台概览的聚合查询。只读，不参与业务状态流转。 */
 public interface AdminDashboardMapper {
 
-    /** 已支付口径：PAID / SHIPPED / COMPLETED / REFUNDING，排除已退款与已取消 */
+    /** 已支付口径：PAID / SHIPPED / COMPLETED / REFUNDING / AFTER_SALE，排除已退款与已取消 */
     @Select("""
             SELECT COALESCE(SUM(total_amount), 0) FROM orders
             WHERE paid_at >= #{start} AND paid_at < #{end}
-              AND status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING')
+              AND status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'AFTER_SALE')
             """)
     BigDecimal sumPaidAmount(@Param("start") LocalDateTime start,
                              @Param("end") LocalDateTime end);
@@ -27,7 +27,7 @@ public interface AdminDashboardMapper {
                    COUNT(*) AS order_count
             FROM orders
             WHERE paid_at >= #{start} AND paid_at < #{end}
-              AND status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING')
+              AND status IN ('PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'AFTER_SALE')
             GROUP BY DATE(paid_at)
             ORDER BY day
             """)

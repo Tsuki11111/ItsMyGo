@@ -11,6 +11,7 @@ describe('orderStatusTag', () => {
   it('maps in-flight states to warning/primary', () => {
     expect(orderStatusTag('PENDING_PAYMENT')).toBe('warning')
     expect(orderStatusTag('REFUNDING')).toBe('warning')
+    expect(orderStatusTag('AFTER_SALE')).toBe('warning')
     expect(orderStatusTag('PAID')).toBe('primary')
     expect(orderStatusTag('SHIPPED')).toBe('primary')
   })
@@ -30,6 +31,7 @@ describe('orderStatusTag', () => {
       'CANCELLED',
       'REFUNDING',
       'REFUNDED',
+      'AFTER_SALE',
     ])
   })
 })

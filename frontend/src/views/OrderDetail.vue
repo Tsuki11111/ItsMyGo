@@ -37,9 +37,9 @@ const payable = computed(() => order.value?.status === 'PENDING_PAYMENT')
 /** 只有待支付可取消；已支付统一走退款/售后，避免“取消但不退款” */
 const cancelable = computed(() => order.value?.status === 'PENDING_PAYMENT')
 const confirmable = computed(() => order.value?.status === 'SHIPPED')
-/** 付过钱且还没退过：待发货 / 待收货 / 已完成 */
+/** 付过钱且还没退过：待发货 / 待收货 / 已完成；售后中允许对其他订单项继续申请售后 */
 const refundable = computed(() =>
-  ['PAID', 'SHIPPED', 'COMPLETED'].includes(order.value?.status ?? ''),
+  ['PAID', 'SHIPPED', 'COMPLETED', 'AFTER_SALE'].includes(order.value?.status ?? ''),
 )
 
 const reviewVisible = ref(false)

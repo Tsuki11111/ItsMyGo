@@ -178,12 +178,10 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         if (order == null || !userId.equals(order.getUserId())) {
             throw new BizException(ResultCode.NOT_FOUND, "订单不存在");
         }
-        if (!isRefundableStatus(order.getStatus())) {
+        if (!canApplyAfterSale(order.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "当前订单状态不能申请售后");
         }
-        if (TYPE_RETURN_REFUND.equals(type)
-                && !(OrderStatusValue.SHIPPED.equals(order.getStatus())
-                || OrderStatusValue.COMPLETED.equals(order.getStatus()))) {
+        if (TYPE_RETURN_REFUND.equals(type) && !isShippedOrAfterSale(order.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "未发货订单只能申请仅退款");
         }
 
@@ -219,6 +217,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         afterSale.setApplyAmount(plan.total());
         afterSale.setRefundAmount(ZERO);
         afterSale.setReviewDeadline(LocalDateTime.now().plusHours(properties.reviewHours()));
+        // 订单状态始终单值：售后申请成功后订单进入「售后中」，不再是「待收货 + 一张售后单」
+        markOrderAfterSale(order);
         afterSaleMapper.insert(afterSale);
 
         for (AfterSaleItem item : plan.items()) {
@@ -269,6 +269,9 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         afterSale.setStatus(ST_CANCELLED);
         afterSale.setCancelledAt(LocalDateTime.now());
         afterSaleMapper.updateById(afterSale);
+        // 撤销后售后未成立：没有其他进行中售后单时，订单从「售后中」恢复
+        Order order = orderMapper.selectByIdForUpdate(afterSale.getOrderId());
+        restoreOrderStatusAfterSale(order);
         return view(afterSale, itemsOf(id), null);
     }
 
@@ -589,13 +592,15 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         return view(afterSale, items, null);
     }
 
-    /** 驳回：必须写理由；订单状态不变。 */
+    /** 驳回：必须写理由；没有其他进行中售后单时订单从「售后中」恢复。 */
     private AfterSaleView reject(AfterSale afterSale, String reason) {
         cas(afterSale, ST_PENDING_REVIEW, ST_REJECTED);
         afterSale.setStatus(ST_REJECTED);
         afterSale.setRejectReason(reason.trim());
         afterSale.setReviewedAt(LocalDateTime.now());
         afterSaleMapper.updateById(afterSale);
+        Order order = orderMapper.selectByIdForUpdate(afterSale.getOrderId());
+        restoreOrderStatusAfterSale(order);
         return view(afterSale, itemsOf(afterSale.getId()), null);
     }
 
@@ -662,6 +667,9 @@ public class AfterSaleServiceImpl implements AfterSaleService {
             // M32：售后整单退款完成同样要触发订单关注回访，事务提交后投递
             eventPublisher.publishEvent(new OrderStatusChangedEvent(
                     order.getId(), order.getUserId(), fromStatus, "REFUNDED"));
+        } else {
+            // 部分退款：没有其他进行中售后单时，订单从「售后中」恢复申请前状态
+            restoreOrderStatusAfterSale(order);
         }
     }
 
@@ -1003,6 +1011,70 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         return "PAID".equals(status) || "SHIPPED".equals(status) || "COMPLETED".equals(status);
     }
 
+    /** 申请售后允许的订单状态；AFTER_SALE 表示同一订单继续申请其他订单项 */
+    private boolean canApplyAfterSale(String status) {
+        return isRefundableStatus(status) || OrderStatusValue.AFTER_SALE.equals(status);
+    }
+
+    /** 退货退款要求订单实际已发货或已完成；AFTER_SALE 是售后期间的订单状态，底层仍是已发货 */
+    private boolean isShippedOrAfterSale(String status) {
+        return OrderStatusValue.SHIPPED.equals(status)
+                || OrderStatusValue.COMPLETED.equals(status)
+                || OrderStatusValue.AFTER_SALE.equals(status);
+    }
+
+    /**
+     * 售后申请后订单进入「售后中」：记录申请前状态，并把订单状态从单值切换过去。
+     * 同一订单已有进行中售后单时保持 AFTER_SALE，不覆盖最初的申请前状态。
+     */
+    private void markOrderAfterSale(Order order) {
+        String current = order.getStatus();
+        if (OrderStatusValue.AFTER_SALE.equals(current)) {
+            return;
+        }
+        if (orderMapper.compareAndSetStatus(order.getId(), current, OrderStatusValue.AFTER_SALE) == 0) {
+            throw new BizException(ResultCode.BAD_REQUEST, "订单状态已变化，请刷新后重试");
+        }
+        orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                .eq(Order::getId, order.getId())
+                .set(Order::getStatusBeforeRefund, current));
+        order.setStatus(OrderStatusValue.AFTER_SALE);
+        order.setStatusBeforeRefund(current);
+        eventPublisher.publishEvent(new OrderStatusChangedEvent(
+                order.getId(), order.getUserId(), current, OrderStatusValue.AFTER_SALE));
+    }
+
+    /**
+     * 售后单结束后恢复订单状态：还有进行中的售后单就保持「售后中」，
+     * 否则回到申请前状态；整单退完由 executeRefund 直接走「已退款」。
+     */
+    private void restoreOrderStatusAfterSale(Order order) {
+        if (order == null || !OrderStatusValue.AFTER_SALE.equals(order.getStatus())) {
+            return;
+        }
+        Long open = afterSaleMapper.selectCount(Wrappers.<AfterSale>lambdaQuery()
+                .eq(AfterSale::getOrderId, order.getId())
+                .in(AfterSale::getStatus, ST_PENDING_REVIEW, ST_WAITING_RETURN, ST_RETURN_SHIPPED));
+        if (open != null && open > 0) {
+            return;
+        }
+        String target = order.getStatusBeforeRefund();
+        if (!isRefundableStatus(target)) {
+            log.warn("订单 {} 缺少售后前状态，保持售后中", order.getId());
+            return;
+        }
+        if (orderMapper.compareAndSetStatus(order.getId(), OrderStatusValue.AFTER_SALE, target) == 0) {
+            return;
+        }
+        orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                .eq(Order::getId, order.getId())
+                .set(Order::getStatusBeforeRefund, null));
+        order.setStatus(target);
+        order.setStatusBeforeRefund(null);
+        eventPublisher.publishEvent(new OrderStatusChangedEvent(
+                order.getId(), order.getUserId(), OrderStatusValue.AFTER_SALE, target));
+    }
+
     private String generateNo() {
         return "AS" + java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
                 .format(LocalDateTime.now())
@@ -1029,5 +1101,6 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     private static final class OrderStatusValue {
         private static final String SHIPPED = "SHIPPED";
         private static final String COMPLETED = "COMPLETED";
+        private static final String AFTER_SALE = "AFTER_SALE";
     }
 }

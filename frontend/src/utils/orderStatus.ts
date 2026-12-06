@@ -17,6 +17,7 @@ const STATUS_TAGS: Record<string, OrderStatusTag> = {
   CANCELLED: 'info',
   REFUNDING: 'warning',
   REFUNDED: 'danger',
+  AFTER_SALE: 'warning',
 }
 
 export function orderStatusTag(status: string): OrderStatusTag {
@@ -34,4 +35,5 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'CANCELLED', label: '已取消' },
   { value: 'REFUNDING', label: '退款中' },
   { value: 'REFUNDED', label: '已退款' },
+  { value: 'AFTER_SALE', label: '售后中' },
 ]

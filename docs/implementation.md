@@ -3872,14 +3872,16 @@ DELETE /api/agent/sessions/{sessionId}
 
 - 接口：`GET /api/orders` 新增 `scope=after-sale`（`OrderController` →
   `OrderService.pageForCustomer(..., scope)`）。SQL 条件：
-  `status IN ('REFUNDING','REFUNDED')` **或**
+  `status IN ('REFUNDING','REFUNDED','AFTER_SALE')` **或**
   `EXISTS (SELECT 1 FROM after_sales a WHERE a.order_id = orders.id AND a.status IN (...))`。
   传 `scope` 时忽略 `status`；其他标签行为不变。
 - **有效售后单** = `PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` / `REFUNDED`；
   `REJECTED` / `CANCELLED` 不算（售后未成立，只在「我的售后」留档）。
-- **订单状态保持单值**：不改 `orders.status`、不新增订单状态。`OrderView` 新增
-  `afterSale {status, statusLabel} | null`（仅列表接口带值，详情为 null，详情页已有
-  「售后记录」区块）。
+- **订单状态保持单值**：列表以 `OrderView.afterSale {status, statusLabel} | null` 附带
+  售后单摘要（仅列表接口带值，详情为 null，详情页已有「售后记录」区块）。初版不改
+  `orders.status`，D59（§3.63）起售后申请会把订单切到新增的 `AFTER_SALE`；本节的
+  scope 条件与 `afterSale` 摘要继续保留：前者兼容上线前未切换状态的存量单，
+  后者让列表标出售后单细分状态。
 - 批量：`AfterSaleService.effectiveStatusesByOrder(orderIds)` 每页一次查 `after_sales`，
   按「进行中优先、同优先级取最新」挑选；订单模块经服务契约取值，不直接访问售后表，
   避免 N+1 与跨模块耦合。
@@ -3891,3 +3893,63 @@ DELETE /api/agent/sessions/{sessionId}
 `scope=after-sale` 且带 `afterSale`；撤销后消失；`REFUNDING` 订单仍出现且
 `afterSale=null`），`OrderControllerTest` 33 条、前端 Vitest 77 条全绿；浏览器实测
 `/user/orders?tab=aftersale` 显示订单 838（待收货）+「售后中 · 待审核」。
+
+### 3.63 售后申请切换订单状态（2026-12-06，D59）
+
+**问题**：§3.62 / D58 只让列表「能看见」售后单，订单状态仍停在 `SHIPPED` 等原状态，
+用户看到的是「待收货」而不是「售后中」。用户明确要求：售后申请后**订单状态本身**
+要切换，订单任何时刻只有一个状态。
+
+**状态机**（`OrderStatus`，`canTransitionTo` 单点维护）：
+
+- 新增 `AFTER_SALE("售后中")`。
+- 进入：`PAID` / `SHIPPED` / `COMPLETED` → `AFTER_SALE`（申请仅退款或退货退款时）。
+- 离开：`AFTER_SALE` → `REFUNDED`（整单退完）或 → `PAID` / `SHIPPED` / `COMPLETED`
+  （售后全部结束但未整单退款，恢复申请前状态）。
+- 旧整单退款 `REFUNDING` 不动：它与新售后互斥（新入口一律走售后单）。
+
+**实现**（`AfterSaleServiceImpl`，未新增表 / 字段）：
+
+- `apply`：校验从 `isRefundableStatus(status)` 放宽为 `canApplyAfterSale`（原状态或
+  `AFTER_SALE`，售后中可对其他订单项继续申请）；退货退款的「已发货」校验同样接受
+  `AFTER_SALE`。插入售后单前调用 `markOrderAfterSale(order)`：
+  - `compareAndSetStatus(id, 当前状态, AFTER_SALE)` 乐观锁 CAS，失败说明状态已被改，
+    抛 `BizException(BAD_REQUEST, "订单状态已变化，请刷新后重试")`；
+  - CAS 成功后把 `status_before_refund` 写成**申请前状态**（复用旧整单退款同一列，
+    两者互斥不会冲突）；再次申请（已是 `AFTER_SALE`）不改写，保留最原始状态；
+  - 发 `OrderStatusChangedEvent`，通知 / 关注回访等监听方照旧生效。
+- `restoreOrderStatusAfterSale(order)`（撤销 / 驳回 / 退款执行结束后调用）：
+  1. 查该订单是否还有进行中的售后单（`PENDING_REVIEW` / `WAITING_RETURN` /
+     `RETURN_SHIPPED`），有则保持 `AFTER_SALE` 不动；
+  2. 没有则读 `status_before_refund` 作为恢复目标，非「已支付」类状态（异常数据）
+     只记 warn、不恢复；
+  3. `compareAndSetStatus(id, AFTER_SALE, 目标)` 成功才清空 `status_before_refund`
+     并发 `OrderStatusChangedEvent`；CAS 失败说明并发方已处理，直接返回。
+- 整单退完（`executeRefund` 判定全部订单项已退）走原有 `REFUNDED` 分支；部分退完
+  （售后全部结束但未整单退款）走 `restoreOrderStatusAfterSale` 恢复。
+- `cancel` / `reject` 在处理完售后单后，用 `selectByIdForUpdate` 加载订单再恢复，
+  与退款执行的库存 / 券补偿保持同一事务。
+- 跨模块：`AgentOrderWatchServiceImpl.validateWatchTarget` 的退款关注允许
+  `REFUNDING` 或 `AFTER_SALE`（错误文案「没有进行中的退款或售后」）。
+- 统计口径：所有「已支付订单」SQL 的状态集合加入 `AFTER_SALE`
+  （`AdminDashboardMapper` / `AdminOperationsMapper` / `DataReportMapper` /
+  `MerchantStatsMapper` / `ReportMapper` / `UserProfileMapper`）。
+
+**前端**：
+
+- `orderStatus.ts`：`AFTER_SALE` 标签 `warning`，筛选项「售后中」。
+- 顾客端「买到的」标签状态集合加 `AFTER_SALE`；「退款/售后」仍走 `scope=after-sale`。
+- `Orders.vue` 卡片小标签：订单已是 `REFUNDED` 不重复标；订单 `AFTER_SALE` 直接显示
+  售后单状态（如「待审核」）；其余情况显示「售后中 · {状态}」（存量数据）。
+- `OrderDetail.vue`：`AFTER_SALE` 仍可「申请售后」（对其他订单项）。
+
+**存量数据**：不回填。上线前已申请售后的订单状态保持原样，由 `scope=after-sale` 的
+`EXISTS` 条件与「售后中 · 状态」小标签兼容；这些订单后续被驳回 / 撤销 / 退款完成时
+`restoreOrderStatusAfterSale` 因状态不是 `AFTER_SALE` 直接返回，不会误改。
+
+**验证**：`AfterSaleControllerTest` 15 条、`OrderControllerTest` +
+`AgentOrderWatchTest` + `AgentControllerTest` 61 条、前端 type-check 与 Vitest 77 条
+全绿；API E2E 订单 841 `SHIPPED → AFTER_SALE`（售后中）→ 出现在
+`scope=after-sale` → 撤销恢复 `SHIPPED`；浏览器实测 `/user/orders?tab=aftersale`
+订单 841「售后中 + 待审核」、存量订单 838「待收货 + 售后中 · 待审核」，详情页顶部
+状态「售后中」。

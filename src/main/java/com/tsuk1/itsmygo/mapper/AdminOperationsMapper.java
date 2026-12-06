@@ -17,7 +17,7 @@ public interface AdminOperationsMapper {
             <script>
             SELECT merchant_id AS merchantId,
                    COALESCE(SUM(CASE WHEN paid_at &gt;= #{start} AND paid_at &lt; #{end}
-                                      AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING')
+                                      AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE')
                                      THEN total_amount ELSE 0 END), 0) AS gmv30,
                    COALESCE(SUM(CASE WHEN created_at &gt;= #{start} AND created_at &lt; #{end}
                                      THEN 1 ELSE 0 END), 0) AS orders30,
@@ -58,7 +58,7 @@ public interface AdminOperationsMapper {
             FROM orders
             WHERE merchant_id = #{merchantId}
               AND paid_at >= #{start} AND paid_at < #{end}
-              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING')
+              AND status IN ('PAID','SHIPPED','COMPLETED','REFUNDING','AFTER_SALE')
             GROUP BY DATE(paid_at)
             ORDER BY day
             """)
