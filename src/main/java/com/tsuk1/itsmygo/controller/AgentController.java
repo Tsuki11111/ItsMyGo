@@ -11,6 +11,7 @@ import com.tsuk1.itsmygo.dto.agent.AgentStopRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AgentChatService;
 import com.tsuk1.itsmygo.service.AgentPreferenceService;
+import com.tsuk1.itsmygo.service.AgentSessionEventService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -38,11 +39,27 @@ public class AgentController {
 
     private final AgentChatService agentChatService;
     private final AgentPreferenceService preferenceService;
+    private final AgentSessionEventService sessionEventService;
 
     public AgentController(AgentChatService agentChatService,
-                           AgentPreferenceService preferenceService) {
+                           AgentPreferenceService preferenceService,
+                           AgentSessionEventService sessionEventService) {
         this.agentChatService = agentChatService;
         this.preferenceService = preferenceService;
+        this.sessionEventService = sessionEventService;
+    }
+
+    /**
+     * 会话事件订阅（D61）：回访等后台写入会话后，推一个「会话有更新」信号，
+     * 前端收到即刷新当前会话。用 fetch 建立长连接（可带 Authorization），
+     * 与对话流一样只属于当前用户；只推信号，不推消息内容。
+     */
+    @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(@AuthenticationPrincipal CurrentUser user,
+                             HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("X-Accel-Buffering", "no");
+        return sessionEventService.subscribe(user.id());
     }
 
     @RateLimit(scene = "agent-converse", limit = 10, windowSeconds = 60, byUser = true)

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -31,8 +32,10 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
 /**
  * 订单关注（M32）：agent 显式建立关注、催办自动关注、状态事件投递与扫描兜底。
@@ -201,6 +204,34 @@ class AgentOrderWatchTest extends ApiTestBase {
         assertThat(notifications.get(0).getTitle()).contains("退款已完成");
         assertThat(notifications.get(0).getLink())
                 .isEqualTo("/user/messages/agent?sessionId=" + sessionId);
+    }
+
+    @Test
+    void watchDeliveryPushesSessionUpdatedEventToSubscriber() throws Exception {
+        agentGatewayMockConfigured();
+        String username = "owp" + System.nanoTime();
+        String token = customerToken(username);
+        long uid = userId(username);
+        String sessionId = "sess-push-" + System.nanoTime();
+        insertSession(uid, sessionId);
+        Order order = insertOrder(uid, "OWP" + System.nanoTime(), "REFUNDING");
+        watch(uid, sessionId, order.getOrderNo(), "REFUNDED");
+
+        // 先订阅 SSE（D61）：投递成功后应收到 session-updated，前端据此免刷新拉历史
+        MvcResult sse = mockMvc.perform(get("/api/agent/events")
+                        .header("Authorization", bearer(token)))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        order.setStatus("REFUNDED");
+        order.setRefundedAmount(order.getTotalAmount());
+        orderMapper.updateById(order);
+        watchService.onOrderStatusChanged(new OrderStatusChangedEvent(
+                order.getId(), uid, "REFUNDING", "REFUNDED"));
+
+        String body = sse.getResponse().getContentAsString();
+        assertThat(body).contains("session-updated");
+        assertThat(body).contains(sessionId);
     }
 
     @Test

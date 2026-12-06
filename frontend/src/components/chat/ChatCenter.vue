@@ -31,13 +31,16 @@ import type {
   PageResponse,
 } from '@/api/types'
 import { useChatStore, type ChatSocketEvent } from '@/stores/chat'
+import { useAgentChatStore } from '@/stores/agentChat'
 import { useUserStore } from '@/stores/user'
+import { subscribeAgentEvents } from '@/api/agent'
 
 const props = defineProps<{ mode: ChatScope; admin?: boolean }>()
 
 const route = useRoute()
 const router = useRouter()
 const chatStore = useChatStore()
+const agentStore = useAgentChatStore()
 const userStore = useUserStore()
 
 const PAGE_SIZE = 30
@@ -333,6 +336,41 @@ function handleEvent(event: ChatSocketEvent) {
   }
 }
 
+/* ── 会话实时更新（D61）：回访等后台写入后刷新当前会话，不必等 10 秒轮询 ── */
+let sessionEventsController: AbortController | null = null
+let sessionEventsTimer: number | undefined
+let sessionEventsClosed = false
+
+async function connectSessionEvents() {
+  if (sessionEventsClosed || props.mode !== 'CUSTOMER') return
+  const controller = new AbortController()
+  sessionEventsController = controller
+  try {
+    await subscribeAgentEvents((sessionId) => {
+      void agentStore.refreshSessions()
+      // 只刷新当前打开的会话；其它会话的更新由列表体现，点进去时再加载
+      if (agentActive.value && agentStore.sessionId === sessionId) {
+        void agentStore.refreshHistory(sessionId)
+      }
+    }, controller.signal)
+  } catch {
+    // 订阅失败 / 断线：3 秒后重连；10 秒轮询仍在兜底
+  } finally {
+    if (!sessionEventsClosed && !controller.signal.aborted) {
+      sessionEventsTimer = window.setTimeout(() => void connectSessionEvents(), 3_000)
+    }
+  }
+}
+
+function stopSessionEvents() {
+  sessionEventsClosed = true
+  sessionEventsController?.abort()
+  if (sessionEventsTimer) {
+    window.clearTimeout(sessionEventsTimer)
+    sessionEventsTimer = undefined
+  }
+}
+
 watch([routeId, routeAgent], ([id, isAgent]) => {
   if (isAgent) {
     agentActive.value = true
@@ -353,10 +391,12 @@ onMounted(() => {
   void chatStore.connect()
   void chatStore.refreshUnread()
   unsubscribe = chatStore.onEvent(handleEvent)
+  void connectSessionEvents()
 })
 
 onBeforeUnmount(() => {
   unsubscribe?.()
+  stopSessionEvents()
   // 离开聊天页即释放连接（保留未读计数，轮询继续维护角标）
   chatStore.release()
 })

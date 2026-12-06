@@ -3990,3 +3990,31 @@ DELETE /api/agent/sessions/{sessionId}
 
 **验证**：`AgentToolControllerTest` 9 条（新增按商品名只查本人、按售后单号查本人 /
 别人查不到 / 响应不含 PII），rag_helper 新增 3 条单测；全量测试见 HANDOFF。
+
+### 3.65 AI 会话实时更新（2026-12-06，D61）
+
+**问题**：回访消息由 agent 后台写入 Mongo，浏览器没有推送通道；聊天页只在每 10 秒轮询
+（`AgentChatPanel` 的 `historyTimer`）与打开会话时加载，用户感觉「点通知 / 刷新才看到」。
+
+**实现**：
+
+- Java `AgentSessionEventService`：按 userId 维护 `SseEmitter` 列表
+  （`ConcurrentHashMap<Long, CopyOnWriteArrayList<SseEmitter>>`）。`subscribe(userId)`
+  注册并立即发 `connected`；`notifySessionUpdated(userId, sessionId)` 只推
+  `session-updated` 信号（data 只含 sessionId，不含消息内容）；30 秒 `@Scheduled` 心跳、
+  30 分钟连接超时；完成 / 超时 / 出错时移除。
+- `AgentController` 新增 `GET /api/agent/events`（`text/event-stream`，当前登录用户），
+  设置 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no`。
+- `AgentOrderWatchServiceImpl.deliver`：`deliverInternalEvent` 成功（gRPC 流结束 =
+  agent 已把回访写入 Mongo）后调用 `notifySessionUpdated(watch.userId, watch.sessionId)`，
+  再 `finishExecution`；通知失败不影响关注状态。
+- 前端 `api/agent.ts` 新增 `subscribeAgentEvents(onSessionUpdated, signal)`：fetch +
+  ReadableStream 解析 SSE（可带 Authorization，不用 EventSource），只认
+  `session-updated`；`ChatCenter` 在客服页挂载时订阅，收到后
+  `agentStore.refreshSessions()`，若 `sessionId` 等于当前会话再 `refreshHistory`；
+  断线 3 秒重连，离开聊天页 abort；10 秒轮询保留兜底。
+
+**限制**：单实例内存注册表，多实例部署时跨实例事件不广播（与 D55 同口径）；已记录在 HANDOFF。
+
+**验证**：`AgentSessionEventServiceTest` 3 条（订阅收到事件 / 按用户隔离 / 未登录 401）；
+联合栈实测见 HANDOFF。

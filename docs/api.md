@@ -1213,6 +1213,7 @@ data: {"userId":1,"customerUnread":0,"merchantUnread":0}
 | POST | `/api/agent/converse` | 登录 | `{sessionId?, message, formResult?}` | `text/event-stream` |
 | POST | `/api/agent/stop` | 登录 | `{sessionId, runId}` | `boolean` |
 | GET | `/api/agent/history` | 登录 | `sessionId, limit=20` | `AgentHistoryView` |
+| GET | `/api/agent/events` | 登录 | — | `text/event-stream`（`connected` / `session-updated`） |
 | GET | `/api/agent/sessions` | 登录 | `limit=20` | `AgentSessionView[]` |
 | DELETE | `/api/agent/sessions/{sessionId}` | 登录 | — | `boolean` |
 | GET | `/api/agent/preferences` | 登录 | — | `AgentPreferenceView` |
@@ -1242,6 +1243,10 @@ data: {"userId":1,"customerUnread":0,"merchantUnread":0}
   不回显给用户；删除后 `GET /api/agent/history` 返回 404。会话本来没有消息时幂等成功。
   **删除不可恢复，前端必须二次确认。**
 - 同一会话正在回复时再次发起对话，返回 429。
+- `GET /api/agent/events`（D61）：AI 会话实时更新订阅。SSE 事件 `connected` 表示连接建立，
+  `session-updated`（data `{sessionId}`）表示该会话有新的后台消息（目前是订单回访）。
+  只推信号、不推消息内容，前端收到后自行调 `/api/agent/history` 刷新；30 秒心跳
+  （注释帧 `: ping`），30 分钟连接超时后由前端重连；单实例内存推送，多实例部署不跨实例广播。
 - 限流：Conversation 10 次/分钟/用户。
 - Agent 服务不可用时，应用照常运行，对话流里返回 `AGENT_UNAVAILABLE`。
 

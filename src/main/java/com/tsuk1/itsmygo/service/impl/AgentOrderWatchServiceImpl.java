@@ -20,6 +20,7 @@ import com.tsuk1.itsmygo.mapper.AgentSessionMapper;
 import com.tsuk1.itsmygo.mapper.OrderItemMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.service.AgentOrderWatchService;
+import com.tsuk1.itsmygo.service.AgentSessionEventService;
 import com.tsuk1.itsmygo.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -69,6 +70,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     private final NotificationService notificationService;
     private final StringRedisTemplate redis;
     private final AgentActionSupport support;
+    private final AgentSessionEventService agentSessionEventService;
 
     public AgentOrderWatchServiceImpl(AgentActionMapper actionMapper,
                                   OrderMapper orderMapper,
@@ -78,7 +80,8 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
                                   AgentToolTicketService ticketService,
                                   NotificationService notificationService,
                                   StringRedisTemplate redis,
-                                  AgentActionSupport support) {
+                                  AgentActionSupport support,
+                                  AgentSessionEventService agentSessionEventService) {
         this.actionMapper = actionMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
@@ -88,6 +91,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         this.notificationService = notificationService;
         this.redis = redis;
         this.support = support;
+        this.agentSessionEventService = agentSessionEventService;
     }
 
     /**
@@ -259,6 +263,9 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
                 return;
             }
             deliverInternalEvent(watch, order, event);
+            // 回访消息已写入会话（gRPC 流结束 = agent 已落 Mongo）：
+            // 通知该用户「会话有更新」，前端收到后立即刷新，不必等 10 秒轮询。
+            agentSessionEventService.notifySessionUpdated(watch.getUserId(), watch.getSessionId());
             int finished = actionMapper.finishExecution(watch.getActionNo(), watch.getUserId(),
                     support.json(Map.of("delivered", true)));
             // 只有真正把关注标成成功的这一路才发通知，避免并发取消后还推消息

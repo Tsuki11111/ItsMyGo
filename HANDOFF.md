@@ -78,6 +78,10 @@
   **AI 客服查售后（2026-12-06，D60）**：`query_after_sales` 工具按 `AS` 售后单号 / 订单号
   查本人售后单（状态、金额、商品、进度时间）；`query_orders` 支持 `keyword` 按商品名找单。
   内部接口 `POST /internal/agent/after-sales/query`，票据鉴权、只查本人、不返回 PII。
+  **AI 会话实时更新（2026-12-06，D61）**：`GET /api/agent/events`（SSE，按用户订阅）在
+  回访写入后推 `session-updated`，当前会话秒级刷新；断线 3 秒重连，10 秒轮询保留兜底。
+  浏览器建连已验证；真实回访帧的端到端触发需要商家把订单置为已发货 / 退款完成，
+  当前开发栈没有可用的商家 / 管理员账号（见 §6 同日条目与遗留验证条件）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -1639,6 +1643,20 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** AI 会话实时更新（D61）—— 回访由 agent 后台写入 Mongo，浏览器只能靠
+  10 秒轮询，用户感觉「要点通知 / 刷新才看到」。新增 `GET /api/agent/events`（SSE，
+  按用户订阅）与 `AgentSessionEventService`；`AgentOrderWatchServiceImpl.deliver` 在回访
+  写入成功（gRPC 流结束）后推 `session-updated`，前端 `subscribeAgentEvents` 收到即刷新
+  当前会话，断线 3 秒重连，10 秒轮询保留兜底。**验证**：`AgentSessionEventServiceTest`
+  3 条（订阅收到事件 / 按用户隔离 / 未登录 401）；`AgentOrderWatchTest` 7 条，新增
+  `watchDeliveryPushesSessionUpdatedEventToSubscriber` 覆盖「订单状态事件 → 关注投递 →
+  SSE 帧（含 sessionId）」整条 Java 链；前端 `parseSessionUpdated` 3 条；联合栈实测浏览器
+  `GET /api/agent/events` 建连 200、心跳保活、断线重连。**遗留验证（需商家账号）**：真实
+  「回访写入 → SSE 推送」需要商家把订单置为已发货 / 退款完成；开发栈没有可用的商家 /
+  管理员密码，且按约定不直接改开发库，故未在浏览器看到真实回访帧。已在开发库留下触发条件：
+  testuser 订单 20261025120313481238（id 785，现「售后中」）已有 REFUNDED 关注（PENDING），
+  售后单 AS20261206193758983830 待审核；用商家账号同意该售后（整单仅退款）后会自动退款，
+  关注投递即会向当前会话推送真实 `session-updated`，可据此完成最后一步目视验收。
 - **2026-12-06** AI 客服查售后 + 订单商品关键词（D60）—— 顾客给 `AS` 售后单号时客服只有
   订单查询工具，查不到只能反复要订单号。新增 `POST /internal/agent/after-sales/query`
   （票据鉴权、只查本人；售后单号 / 订单号 / 状态 / limit，响应不含 PII）与
