@@ -67,7 +67,7 @@ function onLogout() {
   ElMessage.success('已退出登录')
 }
 
-// 登录后只刷新一次角标（消息未读含在 badgeStore.refreshAll 的轮询里）；
+// 登录后只刷新一次角标（后续由 badgeStore 轮询维护：购物车 / 券 30s，消息未读 10s）；
 // SSE 不在这里常驻 —— 只在聊天页可见时由 ChatCenter 打开，避免多标签占满连接池。
 // 登出时断开所有连接并重置角标。
 watch(

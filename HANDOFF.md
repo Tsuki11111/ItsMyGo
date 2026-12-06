@@ -291,6 +291,8 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
   点击不会误切换勾选）；页脚演示账号上线前要拿掉
 - 用户中心 `/user` 是嵌套路由 + `meta.requiresAuth` 守卫；订单页六个 Tab 是一个列表按状态筛
 - 顶栏角标：登录后前端 30 秒轮询 `GET /api/badges` 一次拿齐购物车 / 消息未读 / 可领券；
+  消息未读另每 10 秒调 `/api/chat/unread-count` 补一轮，`visibilitychange` / 窗口 `focus`
+  时立即刷新（聊天页外没有 SSE，不能等定时器）。**角标只计数，不做任何过期 / 自动清零**。
   购物车角标缓存失效走 Spring 事务事件（`CartChangedEvent` → `CartBadgeEvictListener`，
   `AFTER_COMMIT` + `fallbackExecution`：有事务的写路径提交后删，无事务的写路径立即删）
 
@@ -1614,6 +1616,15 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 修复顶栏「我的消息」角标不同步 —— 用户反馈收到消息后主页角标不显示。
+  根因：非聊天页没有 SSE，角标只靠 30s 轮询，且切后台 / 回到前台时没有立即刷新；
+  消息页（新标签打开）一挂载就 `refreshUnread()`，于是「个人页有未读、主页角标不动」。
+  `badge` store 增加：消息未读每 10s 走轻量 `/api/chat/unread-count` 单独轮询，
+  购物车 / 可领券仍 30s 聚合轮询；`visibilitychange` 变可见与窗口 `focus` 时立即刷新一轮。
+  新增 `badge.spec.ts` 两条用例（10s 轮询、回前台立即刷新）。**验证**：前端 type-check 通过，
+  69 条测试全绿；预览实测一次 `visibilitychange` 同时发出 `/api/badges` 与
+  `/api/chat/unread-count`，10s 定时器各轮询；store 置非 0 后顶栏角标正常显示。
+  **约定：所有角标只用于计数，不设计任何过期 / 自动清零。**
 - **2026-12-06** 客服会话隔离确认 + 删除会话（D54，双仓库）—— 核查确认后端**没有**跨会话记忆：
   检查点 `thread_id = session_id`（会话内多轮共享），消息 / 归属按 `user_id` 过滤，Java 再过滤一次。
   真正问题在前端：`onMounted` 自动恢复旧会话 + 「新会话」状态不跨路由保持 → 新增

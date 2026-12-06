@@ -384,9 +384,13 @@ its-my-go:cart:count:{userId}   Hash, TTL 5 分钟 ±20%
 
 **顶栏角标聚合**（`GET /api/badges`，`BadgeServiceImpl`）：
 
-登录后前端 30 秒轮询只发这一个请求，一次返回购物车数量（上面的缓存）、
+登录后前端 30 秒轮询这个聚合请求，一次返回购物车数量（上面的缓存）、
 消息未读（`ChatService.unread`，会话物化列汇总）与可领券数量（领券中心列表派生）。
+消息未读另由 `badge` store 每 10 秒调轻量接口 `/api/chat/unread-count` 补一轮——
+聊天页之外没有 SSE，10 秒轮询让新消息在顶栏的延迟可接受；页面
+`visibilitychange` 变可见或窗口重新获得焦点时立即刷新一次，不等定时器。
 只聚合「读」，不统一「计算」：三个计数语义不同，接口只做拼装，不跨模块查表。
+**角标只用于计数，不设计任何过期 / 自动清零**：未读数只随新消息与已读动作变化。
 未登录时前端只刷新可领券数量（领券中心匿名可看）；各域自己的接口保留给明细页。
 
 ### 3.7 订单与状态机（`OrderServiceImpl` / `OrderStatus`）
@@ -1175,8 +1179,10 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
   客户端重连后用 `afterId` 补齐。
 - **前端连接策略（2026-11-07 根治多标签“网络异常”）**：SSE **只在聊天页可见时**由
   `ChatCenter` 挂载打开，离开聊天页或标签隐藏即断开（`chatStore.connect()/release()` +
-  `visibilitychange`，断线指数退避重连））；未读角标改由 `badge` 的 30s **可见时轮询**
-  （`refreshAll` 内调 `/api/chat/unread`）维护，**不再全局常驻 SSE**。
+  `visibilitychange`，断线指数退避重连））；未读角标改由 `badge` store 维护：
+  每 30s 聚合轮询 `/api/badges`，另每 10s 轻量轮询 `/api/chat/unread-count`；
+  `visibilitychange` 变可见 / 窗口 `focus` 时立即补刷新，避免「消息页有未读、主页角标不动」。
+  **不再全局常驻 SSE**。
   原因：浏览器对同源 HTTP/1.1 只有 6 个并发连接，每个标签一条常驻 SSE 会在多开时把连接池
   占满，普通接口排队超时后提示「网络异常」。现在即使开 6+ 标签，也只有聊天页可见的那一个
   会占 SSE 连接。
