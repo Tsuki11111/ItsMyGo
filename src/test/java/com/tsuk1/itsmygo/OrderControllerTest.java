@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -305,38 +307,52 @@ class OrderControllerTest extends ApiTestBase {
                 new BigDecimal(price), stock, "", true);
     }
 
+    /**
+     * 下单会真实提交事务，购物车角标缓存的失效监听器挂在「事务提交后」；
+     * 测试事务一直回滚就等不到 afterCommit，测不到「下单清车后角标归零」。
+     * 所以这条用例绕过测试事务，结束后用 {@code cleanCommittedFixtures}
+     * 清掉真实提交的订单 / 商品 / 用户。
+     */
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void placeOrderDeductsStockAndClearsCart() throws Exception {
-        String admin = adminToken("adm" + System.nanoTime());
-        String token = customerToken("c" + System.nanoTime());
-        long productId = createProduct(admin, "HAK180", "1999.00", 10);
-        long addressId = createAddress(token);
-        addToCart(token, productId, 2);
+        String adminName = "adm" + System.nanoTime();
+        String customerName = "c" + System.nanoTime();
+        String admin = adminToken(adminName);
+        String token = customerToken(customerName);
+        long productId = 0;
+        try {
+            productId = createProduct(admin, "HAK180", "1999.00", 10);
+            long addressId = createAddress(token);
+            addToCart(token, productId, 2);
 
-        // 先把角标缓存建出来，证明确实是「下单清车」把它失效了，而不是缓存本来就不存在
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(2));
+            // 先把角标缓存建出来，证明确实是「下单清车」把它失效了，而不是缓存本来就不存在
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(2));
 
-        String body = mockMvc.perform(post("/api/orders")
-                        .header("Authorization", bearer(token))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new CreateOrderRequest(addressId, fetchOrderToken(token), null))))
-                .andExpect(jsonPath("$.data.statusLabel").value("待支付"))
-                .andExpect(jsonPath("$.data.order.totalAmount").value(3998.00))
-                // 收货信息是快照
-                .andExpect(jsonPath("$.data.order.receiver").value("Receiver"))
-                .andExpect(jsonPath("$.data.items[0].productName").value("HAK180"))
-                .andReturn().getResponse().getContentAsString();
-        org.assertj.core.api.Assertions.assertThat(
-                objectMapper.readTree(body).path("data").path("order").path("orderNo").asText()).isNotBlank();
+            String body = mockMvc.perform(post("/api/orders")
+                            .header("Authorization", bearer(token))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    new CreateOrderRequest(addressId, fetchOrderToken(token), null))))
+                    .andExpect(jsonPath("$.data.statusLabel").value("待支付"))
+                    .andExpect(jsonPath("$.data.order.totalAmount").value(3998.00))
+                    // 收货信息是快照
+                    .andExpect(jsonPath("$.data.order.receiver").value("Receiver"))
+                    .andExpect(jsonPath("$.data.items[0].productName").value("HAK180"))
+                    .andReturn().getResponse().getContentAsString();
+            org.assertj.core.api.Assertions.assertThat(
+                    objectMapper.readTree(body).path("data").path("order").path("orderNo").asText()).isNotBlank();
 
-        assertProductStock(token, productId, 8);
-        mockMvc.perform(get("/api/cart").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.items.length()").value(0));
-        // 角标也必须立刻归零（下单补账删除购物车行后 evict）
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(0));
+            assertProductStock(token, productId, 8);
+            mockMvc.perform(get("/api/cart").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.items.length()").value(0));
+            // 角标也必须立刻归零（下单补账删除购物车行后 evict）
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(0));
+        } finally {
+            cleanCommittedFixtures(List.of(adminName, customerName), List.of(productId));
+        }
     }
 
     /** 订单快照的核心验证：下单后商品改价改名，历史订单必须保持原样 */

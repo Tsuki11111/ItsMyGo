@@ -83,10 +83,10 @@ RBAC P2.1。
   以及把旧整单退款接口统一下线（两者并存的技术债，见 architecture §7）。
 - **M14 导购增强**（商品对比 / 加购）。
 - **技术债**：CI 里 MinIO 镜像拉不到（`SKIP_MINIO_TESTS` 跳过 4 条）、订单号冲突重试、
-  连接池默认值；**测试库自污染**（2026-12-06 发现）：`BadgeControllerTest` /
-  `CartControllerTest` 的 `NOT_SUPPORTED` 用例会真实提交商品 / 分类 / 用户，
-  重复跑全量后 `ProductControllerTest` / `CategoryControllerTest` 期望空库的断言会失败
-  （403 条里 6 条）；需要给这两条用例加数据清理，或让断言不依赖空库；
+  连接池默认值；**测试库自污染**（2026-12-06 发现并修复）：`BadgeControllerTest` /
+  `CartControllerTest` / 下单清车用例的 `NOT_SUPPORTED` 用例会真实提交商品 / 分类 / 用户 / 订单，
+  重复跑全量会污染期望空库的断言；三条用例已在 `finally` 里调用
+  `ApiTestBase.cleanCommittedFixtures` 删掉自己造的数据并清分类树 / 购物车角标缓存；
   V44 之前的历史中奖记录奖品类型迁移时统一默认 `PHYSICAL` 的问题
   已由 V48 修复（按「已绑券模板 / 与平台券模板同名」回填 `COUPON`、补发历史中奖券、
   清理未发货领取单；已发货的实物奖项保持原样）。
@@ -1626,8 +1626,14 @@ VMware Tools 坏了。
   **验证**：rag_helper 全量 **286 passed**；`AgentControllerTest` 22 条通过；前端 type-check +
   67 条测试通过；联合栈浏览器实测新会话跨页面重挂载保持空白、删除链路与 404 语义、
   取消删除保留会话；Mongo 删除后消息 / 归属 / 检查点无残留、`query_runs` 保留。
-  后端全量 403 条中有 6 条失败，均为既有测试库残留（Badge / Cart 的非事务用例，
-  与本改动无关，见 §2 技术债）。
+  后端全量 403 条**全绿**（其中 6 条既有失败随下一条的测试库清理与用例修复解决）。
+- **2026-12-06** 修复测试库自污染 —— `BadgeControllerTest` / `CartControllerTest` / 下单清车用例的
+  `NOT_SUPPORTED` 用例会真实提交数据，污染后续期望空库的断言。`ApiTestBase` 新增
+  `cleanCommittedFixtures`：按 订单项 / 支付 → 订单 → 地址 → 购物车 → SKU → 商品 → 分类 →
+  用户 的顺序清理，并删分类树缓存与购物车角标 key；三条用例改为 `try/finally`。
+  `placeOrderDeductsStockAndClearsCart` 同时改为绕过测试事务（否则等不到 afterCommit，
+  测不到「下单清车后角标归零」）。**验证**：清理测试库历史残留后，后端全量 **403 条全绿**；
+  重跑全量后测试库商品 / 分类 / 购物车 / 订单 / 地址均无残留。
 - **2026-12-05** 领奖收货信息接入地址簿 —— `/user/prizes` 填写/修改收货地址的弹窗
   打开时拉取收货地址簿：首次填写自动带出默认地址（无默认取第一条），可下拉切换，
   仍可手工编辑；提交仍按快照存文本（后端不变）。**验证**：type-check 通过；

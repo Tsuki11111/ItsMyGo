@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -162,53 +163,59 @@ class CartControllerTest extends ApiTestBase {
      * 第一次读建缓存，之后的写操作必须把它删掉，否则角标会停在旧值。
      *
      * <p>不走测试事务（{@code NOT_SUPPORTED}）：缓存失效监听器挂在「事务提交后」，
-     * 测试事务一直回滚就等不到 afterCommit，测不到失效。代价是这条用例的数据
-     * 会留在测试库（用户名带纳秒戳，不会和其他用例冲突）。</p>
+     * 测试事务一直回滚就等不到 afterCommit，测不到失效。数据会真实提交，
+     * 用例结束在 {@code finally} 里用 {@code cleanCommittedFixtures} 清理。</p>
      */
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void cartCountIsCachedAndInvalidatedOnWrites() throws Exception {
-        String admin = adminToken("adm" + System.nanoTime());
+        String adminName = "adm" + System.nanoTime();
         String username = "c" + System.nanoTime();
+        String admin = adminToken(adminName);
         String token = customerToken(username);
         String key = "its-my-go:cart:count:" + userIdOf(username);
-        long productId = createProduct(admin, "Counted", "10.00", 100);
+        long productId = 0;
+        try {
+            productId = createProduct(admin, "Counted", "10.00", 100);
 
-        // 空购物车也缓存（count=0），否则每个新用户每轮轮询都会回源
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(0));
-        assertThat(redisTemplate.opsForHash().get(key, "count")).isEqualTo("0");
-        assertThat(redisTemplate.getExpire(key, TimeUnit.SECONDS)).isGreaterThan(0);
+            // 空购物车也缓存（count=0），否则每个新用户每轮轮询都会回源
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(0));
+            assertThat(redisTemplate.opsForHash().get(key, "count")).isEqualTo("0");
+            assertThat(redisTemplate.getExpire(key, TimeUnit.SECONDS)).isGreaterThan(0);
 
-        // 读命中不续期：轮询 30 秒一次，若每次读都续期，活跃用户的角标会永远停在旧值
-        redisTemplate.expire(key, 100, TimeUnit.SECONDS);
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(0));
-        assertThat(redisTemplate.getExpire(key, TimeUnit.SECONDS)).isLessThanOrEqualTo(100);
+            // 读命中不续期：轮询 30 秒一次，若每次读都续期，活跃用户的角标会永远停在旧值
+            redisTemplate.expire(key, 100, TimeUnit.SECONDS);
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(0));
+            assertThat(redisTemplate.getExpire(key, TimeUnit.SECONDS)).isLessThanOrEqualTo(100);
 
-        long itemId = addToCart(token, productId, 2);
-        // 写库后立刻删缓存
-        assertThat(redisTemplate.hasKey(key)).isFalse();
+            long itemId = addToCart(token, productId, 2);
+            // 写库后立刻删缓存
+            assertThat(redisTemplate.hasKey(key)).isFalse();
 
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(2));
-        assertThat(redisTemplate.opsForHash().get(key, "count")).isEqualTo("2");
-        assertThat(redisTemplate.opsForHash().get(key, "sku:" + defaultSkuId(productId)))
-                .isEqualTo("2");
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(2));
+            assertThat(redisTemplate.opsForHash().get(key, "count")).isEqualTo("2");
+            assertThat(redisTemplate.opsForHash().get(key, "sku:" + defaultSkuId(productId)))
+                    .isEqualTo("2");
 
-        // 改数量同样失效，下一次读重建
-        mockMvc.perform(put("/api/cart/items/" + itemId)
-                        .header("Authorization", bearer(token))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CartUpdateRequest(3, true))))
-                .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(3));
+            // 改数量同样失效，下一次读重建
+            mockMvc.perform(put("/api/cart/items/" + itemId)
+                            .header("Authorization", bearer(token))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new CartUpdateRequest(3, true))))
+                    .andExpect(jsonPath("$.code").value(200));
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(3));
 
-        mockMvc.perform(delete("/api/cart/items/" + itemId).header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
-                .andExpect(jsonPath("$.data.count").value(0));
+            mockMvc.perform(delete("/api/cart/items/" + itemId).header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.code").value(200));
+            mockMvc.perform(get("/api/cart/count").header("Authorization", bearer(token)))
+                    .andExpect(jsonPath("$.data.count").value(0));
+        } finally {
+            cleanCommittedFixtures(List.of(adminName, username), List.of(productId));
+        }
     }
 
     @Test

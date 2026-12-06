@@ -1,14 +1,29 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.dto.CategoryRequest;
 import com.tsuk1.itsmygo.dto.LoginRequest;
 import com.tsuk1.itsmygo.dto.MerchantRequest;
 import com.tsuk1.itsmygo.dto.ProductRequest;
 import com.tsuk1.itsmygo.dto.RegisterRequest;
+import com.tsuk1.itsmygo.entity.Address;
+import com.tsuk1.itsmygo.entity.CartItem;
+import com.tsuk1.itsmygo.entity.Category;
+import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.entity.OrderItem;
+import com.tsuk1.itsmygo.entity.Payment;
+import com.tsuk1.itsmygo.entity.Product;
 import com.tsuk1.itsmygo.entity.ProductSku;
 import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.mapper.AddressMapper;
+import com.tsuk1.itsmygo.mapper.CartItemMapper;
+import com.tsuk1.itsmygo.mapper.CategoryMapper;
+import com.tsuk1.itsmygo.mapper.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
+import com.tsuk1.itsmygo.mapper.PaymentMapper;
+import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +59,27 @@ abstract class ApiTestBase {
 
     @Autowired
     protected ProductSkuMapper productSkuMapper;
+
+    @Autowired
+    protected ProductMapper productMapper;
+
+    @Autowired
+    protected CategoryMapper categoryMapper;
+
+    @Autowired
+    protected CartItemMapper cartItemMapper;
+
+    @Autowired
+    protected OrderMapper orderMapper;
+
+    @Autowired
+    protected OrderItemMapper orderItemMapper;
+
+    @Autowired
+    protected PaymentMapper paymentMapper;
+
+    @Autowired
+    protected AddressMapper addressMapper;
 
     @Autowired
     protected PasswordEncoder passwordEncoder;
@@ -161,6 +199,70 @@ abstract class ApiTestBase {
     }
 
     protected record MerchantSession(String token, long merchantId) {
+    }
+
+    /**
+     * 清理「非事务用例」真实提交的数据。
+     *
+     * <p>{@code @Transactional(propagation = NOT_SUPPORTED)} 的用例要验证「事务提交后」的
+     * 缓存失效，数据不会被测试事务回滚。不清理的话，后面期望空库的用例
+     * （商品 / 分类列表断言 total）会被这些残留数据污染，重复跑全量必失败。</p>
+     *
+     * <p>删除顺序必须从子到父：订单项 / 支付 → 订单 → 地址 → 购物车 → SKU → 商品 →
+     * 分类 → 用户；最后清掉不跟数据库事务回滚的 Redis 分类树缓存和购物车角标缓存。</p>
+     */
+    protected void cleanCommittedFixtures(Collection<String> usernames,
+                                          Collection<Long> productIds) {
+        List<User> users = usernames.isEmpty() ? List.of()
+                : userMapper.selectList(Wrappers.<User>lambdaQuery()
+                        .in(User::getUsername, usernames));
+        List<Long> userIds = users.stream().map(User::getId).toList();
+        List<Long> validProductIds = productIds.stream()
+                .filter(id -> id != null && id > 0)
+                .toList();
+
+        if (!userIds.isEmpty()) {
+            // 下单用例会真实提交订单：先删订单项 / 支付，再删订单本身
+            List<Long> orderIds = orderMapper.selectList(Wrappers.<Order>lambdaQuery()
+                            .in(Order::getUserId, userIds))
+                    .stream().map(Order::getId).toList();
+            if (!orderIds.isEmpty()) {
+                orderItemMapper.delete(Wrappers.<OrderItem>lambdaQuery()
+                        .in(OrderItem::getOrderId, orderIds));
+                paymentMapper.delete(Wrappers.<Payment>lambdaQuery()
+                        .in(Payment::getOrderId, orderIds));
+                orderMapper.deleteBatchIds(orderIds);
+            }
+            addressMapper.delete(Wrappers.<Address>lambdaQuery()
+                    .in(Address::getUserId, userIds));
+            cartItemMapper.delete(Wrappers.<CartItem>lambdaQuery()
+                    .in(CartItem::getUserId, userIds));
+        }
+        List<Long> categoryIds = List.of();
+        if (!validProductIds.isEmpty()) {
+            cartItemMapper.delete(Wrappers.<CartItem>lambdaQuery()
+                    .in(CartItem::getProductId, validProductIds));
+            categoryIds = productMapper.selectBatchIds(validProductIds).stream()
+                    .map(Product::getCategoryId)
+                    .filter(id -> id != null && id > 0)
+                    .distinct()
+                    .toList();
+            productSkuMapper.delete(Wrappers.<ProductSku>lambdaQuery()
+                    .in(ProductSku::getProductId, validProductIds));
+            productMapper.deleteBatchIds(validProductIds);
+        }
+        if (!categoryIds.isEmpty()) {
+            categoryMapper.deleteBatchIds(categoryIds);
+        }
+        if (!userIds.isEmpty()) {
+            userMapper.deleteBatchIds(userIds);
+        }
+
+        redisTemplate.delete(RedisCacheHelper.key("category:tree"));
+        for (Long userId : userIds) {
+            // 与 CartCountCache 的 key 前缀一致；用户删了缓存也要一起清
+            redisTemplate.delete("its-my-go:cart:count:" + userId);
+        }
     }
 
     private String tokenFrom(String responseBody) {
