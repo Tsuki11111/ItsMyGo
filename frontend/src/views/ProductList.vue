@@ -292,10 +292,13 @@ onBeforeUnmount(() => observer?.disconnect())
       <aside class="brand-panel">
         <div class="brand-head">品牌专区</div>
         <div class="brand-grid">
+          <!-- 已是当前品牌时再点一次就是取消：回全部商品 -->
           <RouterLink
             v-for="(item, index) in brands"
             :key="item.name"
-            :to="{ path: '/', query: { brand: item.name } }"
+            :to="brandFilter === item.name
+              ? { path: '/' }
+              : { path: '/', query: { brand: item.name } }"
             class="brand-item"
             :class="{ active: brandFilter === item.name }"
             :title="`${item.name} · ${item.count} 件商品`"

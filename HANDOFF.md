@@ -274,7 +274,8 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 
 - 首页首屏「品类栏 + 轮播 + 品牌专区」三栏（190px + 1fr + 240px，高 428px —— 由品类内容
   `scrollHeight` 375 + 头部量出来的，少了会出滚动条）；`el-carousel` 的 `height` 只认像素，
-  需用 `:deep(.el-carousel__container){height:100%}` 撑满；≤820px 品类栏收横向滚动条
+  需用 `:deep(.el-carousel__container){height:100%}` 撑满；≤820px 品类栏收横向滚动条；
+  品牌专区再点已选中的品牌即取消筛选（回全部商品）
 - 商品详情「左图右信息」：规格按钮组按**数值升序的 `specValueIds`** 匹配 SKU（必须与后端
   生成顺序一致）；库存取详情 `skus[]` 的实时值，`GET /api/products/{id}/stock` 只给加购失败后刷新；
   同类商品取同分类 8 条后内存排掉自己、留 4 条
