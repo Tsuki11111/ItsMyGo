@@ -1545,6 +1545,8 @@ courierName / progress），Python order-service 工具在订单文本里输出
   回访时说明已做的事、站在用户角度共情安抚、交代后续（不承诺时效 / 补偿 / 做不到的跟进），
   用户明显生气 / 委屈时先取话术参考；批量催办合并成一段，不逐单重复安抚；
   催办失败（冷却中 / 状态不允许）只说明原因并安抚，不猜测商家处理动作。
+  订单 / 发货类问题每轮重新查单（`OrderIntentGuardMiddleware` 兜底：模型没查单就作答会
+  被作废重问一次），不得用历史消息里的订单状态回答。
 
 **验证**：`AgentUrgeShipmentControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
 非法状态 / 越权）；全量测试见 HANDOFF。
