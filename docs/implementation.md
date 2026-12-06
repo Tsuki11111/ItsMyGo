@@ -3941,7 +3941,11 @@ DELETE /api/agent/sessions/{sessionId}
 - 顾客端「买到的」标签状态集合加 `AFTER_SALE`；「退款/售后」仍走 `scope=after-sale`。
 - `Orders.vue` 卡片小标签：订单已是 `REFUNDED` 不重复标；订单 `AFTER_SALE` 直接显示
   售后单状态（如「待审核」）；其余情况显示「售后中 · {状态}」（存量数据）。
-- `OrderDetail.vue`：`AFTER_SALE` 仍可「申请售后」（对其他订单项）。
+- `OrderDetail.vue`：`AFTER_SALE` **不显示**「申请售后」按钮（2026-12-06 用户要求）；
+  售后记录区块照常展示进行中的售后单。
+- 催退款（`AgentUrgeActionService`）：`prepareRefund` 与执行时二次校验都允许
+  `REFUNDING` / `AFTER_SALE`，`REFUNDED` 拒绝；`AFTER_SALE` 的商家通知文案把
+  「当前状态：退款中」改为「当前状态：售后处理中」。催发货仍只允许 `PAID`。
 
 **存量数据**：不回填。上线前已申请售后的订单状态保持原样，由 `scope=after-sale` 的
 `EXISTS` 条件与「售后中 · 状态」小标签兼容；这些订单后续被驳回 / 撤销 / 退款完成时

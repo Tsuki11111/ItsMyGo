@@ -53,6 +53,8 @@
   （`status_before_refund`），订单状态始终单值；售后中仍可对其他订单项继续申请。
   顾客端订单列表「退款/售后」标签覆盖 `AFTER_SALE` / 旧整单退款 / 有有效售后单的订单
   （D58 的 `scope=after-sale` 继续兼容未切换状态的存量数据），卡片附带售后单细分状态。
+  **AI 客服催退款对 `REFUNDING` 与 `AFTER_SALE` 都开放**（2026-12-06 修正）；订单详情页
+  售后中不显示「申请售后」按钮。
 - **营销与运营**：活动中心 + 抽奖（V40–V45：奖品下发、奖项编辑、无限期、首页轮播）、
   签到与招财树宝箱（V46：Redis Bitmap，MySQL `checkin_records` 为事实源）、
   数据报表导出（V47：四类报表，CSV + Excel）、商品社区（评价 + 问大家）、
@@ -1634,6 +1636,13 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 修复售后中订单不能催退款 + 详情页按钮 —— D59 把售后订单切到
+  `AFTER_SALE` 后，`AgentUrgeActionService` 的催退款校验仍只允许 `REFUNDING`，AI 客服
+  出现「售后中反而不能催退款」；prepare 与执行时二次校验改为 `REFUNDING` / `AFTER_SALE`
+  都允许，`AFTER_SALE` 通知文案标「售后处理中」；催发货仍只允许 `PAID`。`OrderDetail.vue`
+  售后中不再显示「申请售后」按钮（用户要求）。**验证**：催退款测试 3 条（含新增 AFTER_SALE
+  可催用例）、前端 type-check + Vitest 77 条全绿；浏览器实测订单 842（售后中）详情页只有
+  「联系卖家」，订单 840（已完成）仍有「申请售后」。
 - **2026-12-06** 售后申请切换订单状态（D59）—— 用户否定了「售后只挂单、订单状态不变」的
   初版（D58），要求订单状态本身切到「售后中」。`OrderStatus` 新增 `AFTER_SALE`；
   `AfterSaleServiceImpl.apply` 用 `compareAndSetStatus` CAS 切状态并把原状态写入

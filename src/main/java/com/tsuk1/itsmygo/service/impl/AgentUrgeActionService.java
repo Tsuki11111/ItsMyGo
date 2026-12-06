@@ -154,7 +154,9 @@ public class AgentUrgeActionService {
         if (status == OrderStatus.REFUNDED) {
             throw new BizException(ResultCode.BAD_REQUEST, "商家已处理退款，无需再催");
         }
-        if (status != OrderStatus.REFUNDING) {
+        // 催退款的前提是退款/售后正在进行：旧整单退款是 REFUNDING，新售后流程（D59）
+        // 是 AFTER_SALE。两者都要能催，否则「售后中」的订单反而催不了退款。
+        if (status != OrderStatus.REFUNDING && status != OrderStatus.AFTER_SALE) {
             throw new BizException(ResultCode.BAD_REQUEST,
                     "当前订单状态（" + status.label() + "）不可催退款");
         }
@@ -348,15 +350,16 @@ public class AgentUrgeActionService {
             if (status == OrderStatus.REFUNDED) {
                 throw new BizException(ResultCode.BAD_REQUEST, "商家已处理退款，无需再催");
             }
-            if (status != OrderStatus.REFUNDING) {
+            if (status != OrderStatus.REFUNDING && status != OrderStatus.AFTER_SALE) {
                 throw new BizException(ResultCode.BAD_REQUEST,
                         "当前订单状态（" + status.label() + "）不可催退款");
             }
+            String stage = status == OrderStatus.AFTER_SALE ? "售后处理中" : "退款中";
             String reason = StringUtils.hasText(order.getRefundReason())
                     ? order.getRefundReason() : "";
             String reasonPart = reason.isEmpty() ? "" : "（原因：" + reason + "）";
             content = "【催退款】订单 " + orderNo + " 的退款申请" + reasonPart
-                    + "仍在处理中，当前状态：退款中。买家希望尽快审核处理，"
+                    + "仍在处理中，当前状态：" + stage + "。买家希望尽快审核处理，"
                     + "麻烦您尽快跟进；给您带来不便，敬请谅解。—— 买小购";
             LocalDateTime appliedAt = order.getRefundAppliedAt() == null
                     ? order.getUpdatedAt() : order.getRefundAppliedAt();

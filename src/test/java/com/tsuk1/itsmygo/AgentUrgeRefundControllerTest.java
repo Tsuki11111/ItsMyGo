@@ -26,7 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-/** 催退款：仅 REFUNDING 订单可催，prepare 校验通过后立即写平台通知，不再写聊天消息。 */
+/** 催退款：REFUNDING（旧整单退款）与 AFTER_SALE（售后中）订单可催，
+ *  prepare 校验通过后立即写平台通知，不再写聊天消息。 */
 class AgentUrgeRefundControllerTest extends ApiTestBase {
 
     @Autowired
@@ -77,6 +78,11 @@ class AgentUrgeRefundControllerTest extends ApiTestBase {
             order.setStatusBeforeRefund("PAID");
             order.setRefundReason("商品有瑕疵");
             order.setRefundAppliedAt(now);
+        }
+        if ("AFTER_SALE".equals(status)) {
+            // D59：售后中订单由 PAID / SHIPPED / COMPLETED 切换而来，记录申请前状态
+            order.setStatusBeforeRefund("SHIPPED");
+            order.setShippedAt(now);
         }
         if ("REFUNDED".equals(status)) {
             order.setRefundHandledAt(now);
@@ -150,6 +156,27 @@ class AgentUrgeRefundControllerTest extends ApiTestBase {
         assertThat(notificationMapper.selectList(Wrappers.<Notification>lambdaQuery()
                 .eq(Notification::getType, "URGE_REFUND")
                 .like(Notification::getContent, orderNo))).hasSize(notificationCount);
+    }
+
+    @Test
+    void afterSaleOrdersCanBeUrged() throws Exception {
+        String username = "rga" + System.nanoTime();
+        customerToken(username);
+        long uid = userId(username);
+        String orderNo = "RNA" + System.nanoTime();
+        insertOrder(uid, orderNo, "AFTER_SALE");
+        adminToken("raa" + System.nanoTime());
+
+        // D59 后售后的订单状态是 AFTER_SALE：催退款必须仍然可用，否则「售后中」反而催不了
+        JsonNode action = prepare(uid, orderNo);
+        assertThat(action.path("status").asText()).isEqualTo("SUCCEEDED");
+
+        List<Notification> notifications = notificationMapper.selectList(
+                Wrappers.<Notification>lambdaQuery()
+                        .eq(Notification::getType, "URGE_REFUND")
+                        .like(Notification::getContent, orderNo));
+        assertThat(notifications).isNotEmpty();
+        assertThat(notifications.get(0).getContent()).contains("售后处理中");
     }
 
     @Test
