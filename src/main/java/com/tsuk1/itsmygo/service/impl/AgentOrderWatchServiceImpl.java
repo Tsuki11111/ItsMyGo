@@ -331,7 +331,8 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         try {
             notificationService.notifyUser(watch.getUserId(), "AGENT_FOLLOWUP",
                     "买小购：退款已完成", content,
-                    "/messages/agent?sessionId=" + watch.getSessionId(),
+                    // 顾客端的 AI 客服会话路由是 /user/messages/agent（ChatCenter 按 conversationId=agent 判定）
+                    "/user/messages/agent?sessionId=" + watch.getSessionId(),
                     "agent-followup:" + watch.getActionNo());
         } catch (Exception e) {
             // 消息已经写成功，通知失败只记日志；下次扫描不会重复发通知（watch 已 SUCCEEDED）

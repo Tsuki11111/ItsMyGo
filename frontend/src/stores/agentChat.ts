@@ -492,7 +492,7 @@ export const useAgentChatStore = defineStore('agentChat', () => {
     }
     await refreshSessions()
 
-    // 从通知链接进入（/messages/agent?sessionId=...）：优先打开指定会话，
+    // 从通知链接进入（如 /user/messages/agent?sessionId=...）：优先打开指定会话，
     // 即使 store 里已经恢复过别的会话。会话必须在当前用户的列表里，防止越权。
     if (preferredSessionId) {
       const known = sessions.value.some(

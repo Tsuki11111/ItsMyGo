@@ -1889,7 +1889,7 @@ specText, unitPrice, quantity, refundAmount, createdAt`
 
 `ORDER_PAID` / `URGE_SHIPMENT` / `URGE_REFUND` / `AFTER_SALE_APPLIED` / `AFTER_SALE_RESULT`（商家）；
 `ORDER_SHIPPED`（下单顾客，link `/order/{id}`）；
-`AGENT_FOLLOWUP`（已建立订单关注的顾客，退款完成时发送，link `/messages/agent?sessionId=...`）；
+`AGENT_FOLLOWUP`（已建立订单关注的顾客，退款完成时发送，link `/user/messages/agent?sessionId=...`）；
 `AFTER_SALE_RESULT`（售后申请顾客，link `/after-sale/{id}`，与商家侧同类型、不同接收人）；
 `MERCHANT_APPLY` / `AGENT_EVAL_DONE`（管理员）。平台自营店的商家侧通知发给全部管理员。
 

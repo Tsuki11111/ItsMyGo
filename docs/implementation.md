@@ -1746,7 +1746,7 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
   assistant 历史（发货带物流单号；退款带退款金额），事实只来自 Java，模型不参与；
   `chat_message.watch_action_no` 做幂等，同一次关注重复投递只保留一条消息。
 - 退款完成额外写 `AGENT_FOLLOWUP` 站内通知，link
-  `/messages/agent?sessionId=…`；发货不重复发通知，沿用订单已有的 `ORDER_SHIPPED`。
+  `/user/messages/agent?sessionId=…`；发货不重复发通知，沿用订单已有的 `ORDER_SHIPPED`。
 
 **失败与兜底**：
 

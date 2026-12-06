@@ -97,7 +97,7 @@ const routeId = computed(() => {
   return Number.isFinite(parsed) ? parsed : null
 })
 
-/** 客服智能体用固定路由 /messages/agent，不是真实会话 */
+/** 客服智能体用固定的 conversationId=agent 路由（如 /user/messages/agent），不是真实会话 */
 const routeAgent = computed(() => {
   const raw = route.params.conversationId
   const value = Array.isArray(raw) ? raw[0] : raw

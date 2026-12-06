@@ -66,7 +66,8 @@
   `OrderStatusChangedEvent` + `AFTER_COMMIT` 触发，经内部事件 `order-watch-fired`
   让 agent 在原会话按固定模板写回访消息；用户显式「告诉我」走 `watch_order` 工具。
   退款完成另发 `AGENT_FOLLOWUP` 通知，会话每 10s 静默刷新、通知链接直达会话
-  （需求 §2.19 / D57 / implementation §3.27.1）。
+  （需求 §2.19 / D57 / implementation §3.27.1）。**联合栈 E2E 已验证**
+  （2026-12-06：催办 → 商家发货 / 退款 → 回访消息与通知落库 → 点通知直达会话）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -1637,7 +1638,12 @@ VMware Tools 坏了。
   退款完成新增 `AGENT_FOLLOWUP` 通知；投递失败重试 3 次，`AgentOrderWatchScanJob`
   兜底过期 / 不可达 / 中断；删除会话取消未触发关注；前端会话 10s 静默刷新 +
   通知链接 `?sessionId=` 直达。**验证**：后端全量 408 条、前端 Vitest 77 条、
-  rag_helper unit + regression 300 条全绿；联合栈 E2E 待演示前实际点一遍。
+  rag_helper unit + regression 300 条全绿；联合栈 E2E 实测通过 —— 订单 830
+  （tsuk1 的小店）催发货 → 商家发货 `SFE2E20261206` → 5s 后发货回访；申请退款 →
+  催退款 → 商家同意 → 6s 后退款回访 + `AGENT_FOLLOWUP` 通知；订单 765（商家A数码店）
+  重走退款 → 新通知 id 75 → 浏览器点通知直达 `/user/messages/agent?sessionId=…`
+  并显示 ¥66.00 回访。E2E 中发现并修正退款通知 link 前缀（`/messages/agent` →
+  `/user/messages/agent`，顾客端实际路由），补充单测断言。
   设计背景见 requirements §2.19 / architecture D57，实现见 implementation §3.27.1。
 - **2026-12-06** 催发货 / 催退款改为**免确认 + 平台通知 + 商家全局提示条** ——
   用户要求智能体识别催办意图后不再二次确认，直接以平台通知发给商家，并在商家任意页面

@@ -200,7 +200,7 @@ class AgentOrderWatchTest extends ApiTestBase {
         assertThat(notifications).hasSize(1);
         assertThat(notifications.get(0).getTitle()).contains("退款已完成");
         assertThat(notifications.get(0).getLink())
-                .isEqualTo("/messages/agent?sessionId=" + sessionId);
+                .isEqualTo("/user/messages/agent?sessionId=" + sessionId);
     }
 
     @Test
