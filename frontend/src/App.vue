@@ -7,6 +7,7 @@ import ProductImage from '@/components/ProductImage.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import { useBadgeStore } from '@/stores/badge'
 import { useChatStore } from '@/stores/chat'
+import { useAgentChatStore } from '@/stores/agentChat'
 import { usePermissionStore } from '@/stores/permission'
 import { useUserStore } from '@/stores/user'
 
@@ -15,6 +16,7 @@ const router = useRouter()
 const userStore = useUserStore()
 const chatStore = useChatStore()
 const badgeStore = useBadgeStore()
+const agentChatStore = useAgentChatStore()
 const permissionStore = usePermissionStore()
 
 /**
@@ -79,6 +81,8 @@ watch(
       void permissionStore.load()
     } else {
       chatStore.disconnect()
+      // AI 对话流在应用级 store 里，登出必须中止并清空，避免下一个账号看到上一个用户的消息
+      agentChatStore.reset()
       badgeStore.resetAuth()
       permissionStore.reset()
     }

@@ -1243,6 +1243,8 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 **停止与取消**：`CancellableContext.cancel` 只能断 HTTP/2 流，Python worker
 阻塞在队列上不会自动停；客户端断开 / 超时 / 用户点停止时，必须用
 `run_id` 调 gRPC `Stop`（best-effort，可能返回 false）。
+前端把流式生命周期放在应用级 `stores/agentChat.ts`，页面卸载 / 路由切换**不主动断流**，
+只有用户点「停止」、登出 `reset()` 或关闭 / 刷新页面（浏览器断开 SSE）才会触发取消。
 
 **线程池**：每条流独占线程（core 8 / max 32 / SynchronousQueue / AbortPolicy），
 满了直接返回 429「客服繁忙」；Stop 与心跳放独立小池，避免被长流拖住。
@@ -2572,6 +2574,11 @@ frontend/
   `/api/agent/sessions`（跨设备历史会话），优先恢复最后使用的会话，否则取最近一条；
   用户点过「新会话」后离开再回来保持空白（标记与删除入口见 §3.61）；
   发送后展示执行流、整段答案与图片、usage；支持「历史」切换、「停止」「新会话」。
+- **对话与流式请求挂在应用级 `stores/agentChat.ts`**，`AgentChatPanel` 只做视图：
+  路由切换、切到别的买家会话导致面板卸载时**不 abort、不调 Stop**，回答继续在后台生成，
+  回来仍能看到进行中的执行流与结果；只有用户点「停止」、登出（`App.vue` 调 `reset()`）
+  或关闭页面（浏览器断开 SSE，Java 侧取消 gRPC）才终止。打字机与消息 id 也在 store 里，
+  重挂载不会与历史回放的消息 id 冲突。
 - **执行流默认折叠成一行**：进行中显示转圈图标 + 最新一步；结束后显示
   「执行过程 · N 步」；点击展开全部步骤（最新一步高亮）。展开区最高 200px、
   内部滚动，避免长流程把整段对话撑出聊天框；摘要行超长省略、正文自动换行。
@@ -3742,15 +3749,20 @@ DELETE /api/agent/sessions/{sessionId}
 - agent 删除失败（gRPC 非 OK）返回 500，不动 Java 数据；agent 侧删除是幂等的，
   用户重试即可。会话本来没有消息时 agent 返回 `deleted=false`，接口仍返回 200。
 
-**前端（`AgentChatPanel.vue`）**
+**前端（`AgentChatPanel.vue` + `stores/agentChat.ts`）**
 
+- 2026-12-06 起，消息 / 会话 / 动作 / 删除等状态与方法在应用级 `stores/agentChat.ts`，
+  `AgentChatPanel` 只做视图；下面的恢复规则由 `store.init()` 在面板挂载时执行，
+  已恢复过一次后再次挂载不会重拉历史覆盖进行中的对话。
 - 「历史」改为 popover 列表：每行选择会话 + 删除按钮；当前会话正在流式时删除按钮禁用；
   删除前 `ElMessageBox.confirm` 二次确认，删除后从列表移除并 `refreshSessions()`，
   删的是当前会话则 `newSession()`。
 - 「新会话」状态：localStorage `its-my-go:agent-session-new:<userId>` 标记用户显式新建；
-  `onMounted` 见到标记不恢复任何旧会话；`start` 事件（拿到真实 sessionId）或从历史
+  `init()` 见到标记不恢复任何旧会话；`start` 事件（拿到真实 sessionId）或从历史
   选择会话时清除标记。修复「点新会话 → 离开 `/agent` → 再回来又恢复旧会话」。
 - 当前会话 id 仍存 `its-my-go:agent-session:<userId>`。
+- **切页面不中断**：面板卸载不 abort / Stop，流式请求在 store 里继续；登出 `reset()`
+  才中止（见 D55 与 §3.18「停止与取消」）。
 
 **测试**
 

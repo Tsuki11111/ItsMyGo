@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
 import {
@@ -16,131 +17,58 @@ import {
   VideoPause,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import {
-  deleteAgentSession,
-  fetchAgentActions,
-  fetchAgentHistory,
-  fetchAgentPreferences,
-  fetchAgentSessions,
-  saveAgentPreferences,
-  stopAgent,
-  streamAgentMessage,
-} from '@/api/agent'
 import { fetchOrders } from '@/api/order'
 import AgentActionCard from './AgentActionCard.vue'
 import AgentFormCard from './AgentFormCard.vue'
 import AgentProductCardView from './AgentProductCard.vue'
 import { messageBlocks } from './messageBlocks'
-import { dedupeProductCards } from './productCards'
-import { useUserStore } from '@/stores/user'
+import { useAgentChatStore } from '@/stores/agentChat'
+import type { AgentUiMessage } from '@/stores/agentChat'
 import type {
   AgentActionView,
   AgentFormRequest,
   AgentFormResult,
-  AgentImage,
-  AgentPreferences,
   AgentProductCard,
   AgentSessionView,
-  AgentStreamEvent,
   AgentTraceEvent,
   AgentUsageEvent,
   ChatScope,
   Order,
 } from '@/api/types'
 
-interface UiMessage {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  images: AgentImage[]
-  products: AgentProductCard[]
-  forms: AgentFormRequest[]
-  /** 历史回放的表单只读；流式下发的可交互 */
-  formsReadonly: boolean
-  traces: AgentTraceEvent[]
-  usage: AgentUsageEvent | null
-  webOnly: boolean
-  error: string
-  stopped: boolean
-  /** 打字机进行中：messageBlocks 用它决定未引用图片是否先收尾 */
-  typing: boolean
-  /** final 到达的完整回答；打字机期间 text 是逐步填充的，兜底判断用这个 */
-  finalAnswer?: string
-}
-
 const props = defineProps<{ mode: ChatScope }>()
 const emit = defineEmits<{ back: [] }>()
 
-const userStore = useUserStore()
+/**
+ * 对话与流式状态都放在应用级 store：
+ * 面板会随路由 / 会话列表切换挂载和卸载，但正在生成的回答不能跟着页面作废。
+ */
+const agent = useAgentChatStore()
+const {
+  messages,
+  actions,
+  sessions,
+  streaming,
+  sessionId,
+  activeAssistantId,
+  submittedForms,
+  loadingHistory,
+  preferences,
+} = storeToRefs(agent)
 
-const messages = ref<UiMessage[]>([])
-const actions = ref<AgentActionView[]>([])
-const sessions = ref<AgentSessionView[]>([])
 const input = ref('')
-const streaming = ref(false)
-const loadingHistory = ref(false)
-const sessionId = ref<string | null>(null)
 /** 「历史」popover 的开关：选择会话 / 删除后主动收起 */
 const sessionPopoverVisible = ref(false)
-const runId = ref('')
 const scrollEl = ref<HTMLElement>()
 /** 执行流默认折叠；按消息 id 记录展开状态 */
 const expandedTraces = ref<Record<string, boolean>>({})
-const activeAssistantId = ref<string | null>(null)
-/** 已提交的表单（按 formId）：本轮置灰，等下一轮回复 */
-const submittedForms = ref<Record<string, boolean>>({})
 /** 智能下单确认后生成、仍未支付的订单；用轻提示条给「去支付」入口（不占用位卡片） */
 const unpaidOrders = ref<Order[]>([])
-/** 流式输出开启时，最终回答到达后逐字展示（中间轮次文本不回放） */
-let typingTimer: ReturnType<typeof setInterval> | null = null
-/** 当前正在打字的 assistant；done(final) 会先清 activeAssistantId，不能只靠它 */
-let typingAssistantId: string | null = null
-
-function stopTyping() {
-  if (typingTimer) {
-    clearInterval(typingTimer)
-    typingTimer = null
-  }
-  const id = typingAssistantId || activeAssistantId.value
-  if (id) {
-    const assistant = findMessage(id)
-    if (assistant) assistant.typing = false
-  }
-  typingAssistantId = null
-}
-
-function startTyping(assistantId: string, answer: string) {
-  stopTyping()
-  const assistant = findMessage(assistantId)
-  if (!assistant) return
-  // 最终回答一次性到达（上游只回放最终回答），这里按约 120 帧的节奏逐字展示
-  const step = Math.max(1, Math.ceil(answer.length / 120))
-  let shown = 0
-  typingAssistantId = assistantId
-  assistant.typing = true
-  assistant.text = ''
-  typingTimer = setInterval(() => {
-    shown = Math.min(answer.length, shown + step)
-    assistant.text = answer.slice(0, shown)
-    void scrollToBottom()
-    if (shown >= answer.length) {
-      assistant.typing = false
-      stopTyping()
-    }
-  }, 16)
-}
 
 /** 客服设置弹窗：默认值与后端一致（推广关 / 联网开 / 流式关），打开时再拉真实值 */
 const settingsVisible = ref(false)
 const settingsLoading = ref(false)
 const settingsSaving = ref(false)
-const preferences = ref<AgentPreferences>({
-  webSearchEnabled: true,
-  streamEnabled: false,
-})
-
-let abortController: AbortController | null = null
-let assistantSeq = 0
 
 // 只有「真正离开本站」的外链才新开标签页（模型答案里的参考链接）；
 // 站内锚点 / 相对链接保持当前页，避免把用户的会话现场顶掉。
@@ -165,7 +93,7 @@ function renderMarkdown(text: string): string {
 }
 
 /** 模板里调用可测的 messageBlocks，并把 Markdown 渲染器注入进去 */
-function renderBlocks(message: UiMessage) {
+function renderBlocks(message: AgentUiMessage) {
   return messageBlocks(message, renderMarkdown)
 }
 
@@ -186,17 +114,6 @@ function sameOriginImage(url: string): string {
     return url
   }
 }
-
-const sessionKey = computed(() =>
-  userStore.user ? `its-my-go:agent-session:${userStore.user.userId}` : '',
-)
-
-// 「用户点了新会话、但还没发出第一条消息」也要记住：
-// 面板会随 /agent 路由卸载重挂，没有这个标记时 onMounted 会把最近一次旧会话
-// 自动恢复出来，用户的输入就落进了旧会话。
-const newSessionKey = computed(() =>
-  userStore.user ? `its-my-go:agent-session-new:${userStore.user.userId}` : '',
-)
 
 const intro = computed(() =>
   props.mode === 'CUSTOMER'
@@ -292,11 +209,11 @@ function toggleTraces(messageId: string) {
   }
 }
 
-function isActiveAssistant(message: UiMessage): boolean {
+function isActiveAssistant(message: AgentUiMessage): boolean {
   return streaming.value && activeAssistantId.value === message.id
 }
 
-function traceSummary(message: UiMessage): string {
+function traceSummary(message: AgentUiMessage): string {
   if (!message.traces.length) return '正在思考…'
   if (isActiveAssistant(message)) {
     return traceLine(message.traces[message.traces.length - 1])
@@ -308,23 +225,10 @@ function usageText(usage: AgentUsageEvent): string {
   return `${usage.calls} 次调用 · ${usage.totalTokens} tokens · ¥${usage.cost.toFixed(4)} · ${(usage.elapsedMs / 1000).toFixed(1)}s`
 }
 
-function findMessage(id: string): UiMessage | undefined {
-  return messages.value.find((item) => item.id === id)
-}
-
 function onActionUpdated(updated: AgentActionView) {
   void refreshUnpaidOrders()
-  const index = actions.value.findIndex((item) => item.actionNo === updated.actionNo)
-  if (index >= 0) actions.value[index] = updated
-  else actions.value.push(updated)
-  // 催办和下单成功后 agent 都写了一条回复；刷新历史把它显示出来
-  const shouldReload =
-    ((updated.type === 'URGE_SHIPMENT' || updated.type === 'URGE_REFUND')
-      && (updated.status === 'SUCCEEDED' || updated.status === 'FAILED'))
-    || (updated.type === 'CREATE_ORDER' && updated.status === 'SUCCEEDED')
-  if (shouldReload && sessionId.value) {
-    void loadHistory(sessionId.value)
-  }
+  // store 负责更新动作列表，并在催办 / 下单成功后重拉历史
+  agent.applyActionUpdate(updated)
 }
 
 /** 商品卡上的「让买小购下单」：把商品名与规格带回对话，由导购/订单子 agent 继续 */
@@ -336,8 +240,8 @@ function buyProduct(product: AgentProductCard) {
 
 /** 用户去订单页支付 / 商家处理退款后回到聊天：重新拉一次动作，卡片状态才会更新 */
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible' && sessionId.value && !streaming.value) {
-    void loadActions(sessionId.value)
+  if (document.visibilityState === 'visible' && agent.sessionId && !agent.streaming) {
+    void agent.loadActions(agent.sessionId)
     void refreshUnpaidOrders()
   }
 }
@@ -357,88 +261,15 @@ async function refreshUnpaidOrders() {
   }
 }
 
-async function loadActions(id: string | null) {
-  if (!id) {
-    actions.value = []
-    return
-  }
-  try {
-    actions.value = await fetchAgentActions(id)
-  } catch {
-    actions.value = []
-  }
-}
-
-async function loadHistory(savedSessionId: string) {
-  loadingHistory.value = true
-  try {
-    const view = await fetchAgentHistory(savedSessionId, 30)
-    messages.value = view.messages.map((item, index) => {
-      // 只在单条消息内去重：不同轮次的推荐各自保留卡片，
-      // 否则历史回放时后面的推荐会被前面出现过的同款商品卡整张吞掉。
-      const products = dedupeProductCards(item.products || [])
-      return {
-      id: `h-${index}`,
-      role: item.role === 'user' ? 'user' : 'assistant',
-      text: item.text,
-      images: item.images || [],
-      products,
-      // GetHistory 里的表单是历史回放：只读展示，不可再提交
-      forms: item.forms || [],
-      formsReadonly: true,
-      traces: item.traces || [],
-      usage: null,
-      webOnly: false,
-      error: '',
-      stopped: false,
-      typing: false,
-      }
-    })
-    await loadActions(savedSessionId)
-    await scrollToBottom()
-  } catch {
-    // 历史加载失败不销毁会话，用户仍可继续发送
-  } finally {
-    loadingHistory.value = false
-  }
-}
-
-function persistSession(id: string | null) {
-  if (!sessionKey.value) return
-  if (id) localStorage.setItem(sessionKey.value, id)
-  else localStorage.removeItem(sessionKey.value)
-}
-
-/** 记住 / 忘记「这是用户显式新建的会话」，让面板重挂载时不自动恢复旧会话 */
-function markNewSession(marked: boolean) {
-  if (!newSessionKey.value) return
-  if (marked) localStorage.setItem(newSessionKey.value, '1')
-  else localStorage.removeItem(newSessionKey.value)
-}
-
-async function refreshSessions() {
-  try {
-    sessions.value = await fetchAgentSessions(20)
-  } catch {
-    // 会话列表失败不影响当前对话
-  }
-}
-
-async function selectSession(id: string) {
-  if (streaming.value || !id) return
-  markNewSession(false)
+/** 选择历史会话：消息与动作由 store 加载；顺手收起「历史」面板 */
+function selectSession(id: string) {
   sessionPopoverVisible.value = false
-  sessionId.value = id
-  persistSession(id)
-  stopTyping()
-  messages.value = []
-  actions.value = []
-  await loadHistory(id)
+  void agent.selectSession(id)
 }
 
 /** 删除会话：二次确认后调后端；删的是当前会话就回到空白新会话 */
 async function removeSession(item: AgentSessionView) {
-  if (streaming.value && item.sessionId === sessionId.value) {
+  if (agent.streaming && item.sessionId === agent.sessionId) {
     ElMessage.warning('正在回复中，请先停止再删除')
     return
   }
@@ -451,175 +282,20 @@ async function removeSession(item: AgentSessionView) {
   } catch {
     return
   }
-  try {
-    await deleteAgentSession(item.sessionId)
-    sessions.value = sessions.value.filter(
-      (session) => session.sessionId !== item.sessionId)
-    if (sessionId.value === item.sessionId) {
-      newSession()
-    }
+  if (await agent.deleteSession(item.sessionId)) {
     ElMessage.success('会话已删除')
-    void refreshSessions()
-  } catch {
+  } else {
     ElMessage.error('删除失败，请稍后再试')
   }
 }
 
-async function sendMessage(preset?: string, formResult?: AgentFormResult,
-                          options?: { dedupeProducts?: boolean }) {
+/** 发送消息：UI 只负责清空输入框，流式请求与消息状态由 store 继续维护 */
+function sendMessage(preset?: string, formResult?: AgentFormResult,
+                     options?: { dedupeProducts?: boolean }) {
   const content = (preset ?? input.value).trim()
   if (!content || streaming.value) return
-
   input.value = ''
-  stopTyping()
-  // 购买意图：本轮回复里不再重复展示已经在会话里出现过的商品卡
-  const existingProductIds = new Set<string>()
-  if (options?.dedupeProducts) {
-    for (const message of messages.value) {
-      for (const product of message.products) existingProductIds.add(product.productId)
-    }
-  }
-  const userId = `u-${Date.now()}`
-  const assistantId = `a-${++assistantSeq}`
-  messages.value.push({
-    id: userId,
-    role: 'user',
-    text: content,
-    images: [],
-    products: [],
-    forms: [],
-    formsReadonly: false,
-    traces: [],
-    usage: null,
-    webOnly: false,
-    error: '',
-    stopped: false,
-    typing: false,
-  })
-  messages.value.push({
-    id: assistantId,
-    role: 'assistant',
-    text: '',
-    images: [],
-    products: [],
-    forms: [],
-    formsReadonly: false,
-    traces: [],
-    usage: null,
-    webOnly: false,
-    error: '',
-    stopped: false,
-    typing: false,
-  })
-
-  streaming.value = true
-  activeAssistantId.value = assistantId
-  runId.value = ''
-  abortController = new AbortController()
-  await scrollToBottom()
-
-  const handleEvent = (event: AgentStreamEvent) => {
-    const assistant = findMessage(assistantId)
-    if (!assistant) return
-    switch (event.type) {
-      case 'start':
-        sessionId.value = event.sessionId
-        runId.value = event.runId
-        persistSession(event.sessionId)
-        // 新会话已经拿到真实 sessionId，之后重挂载按 saved 恢复即可
-        markNewSession(false)
-        break
-      case 'trace':
-        assistant.traces.push({
-          kind: event.kind,
-          agent: event.agent,
-          detail: event.detail,
-        })
-        break
-      case 'delta':
-        // 流式开启时上游只回放「最终回答」的增量，最终会由 final 触发的打字机统一展示；
-        // 这里不再直接追加，避免整段先出现再重新逐字打一遍
-        if (!preferences.value.streamEnabled) assistant.text += event.delta
-        break
-      case 'final':
-        assistant.finalAnswer = event.answer || ''
-        if (preferences.value.streamEnabled && event.answer) {
-          startTyping(assistantId, event.answer)
-        } else {
-          assistant.typing = false
-          assistant.text = event.answer || assistant.text
-        }
-        assistant.images = event.images || []
-        assistant.products = dedupeProductCards(event.products || []).filter(
-          (product) => !existingProductIds.has(product.productId))
-        assistant.forms = event.forms || []
-        assistant.webOnly = event.webOnly
-        break
-      case 'usage':
-        assistant.usage = {
-          calls: event.calls,
-          failed: event.failed,
-          totalTokens: event.totalTokens,
-          cost: event.cost,
-          elapsedMs: event.elapsedMs,
-          unpricedCalls: event.unpricedCalls,
-        }
-        break
-      case 'error':
-        assistant.typing = false
-        assistant.error = event.message
-        break
-      case 'done':
-        if (event.reason === 'stopped') {
-          assistant.stopped = true
-          stopTyping()
-          assistant.typing = false
-        } else if (event.reason === 'error') {
-          stopTyping()
-          assistant.typing = false
-        }
-        // done(final) 紧跟在 final 后面到达：不能在这里清 typing，
-        // 否则打字机还没开始，未引用图片会先整批渲染出来。
-        streaming.value = false
-        activeAssistantId.value = null
-        void refreshSessions()
-        void loadActions(sessionId.value)
-        break
-    }
-    void scrollToBottom()
-  }
-
-  try {
-    await streamAgentMessage(
-      {
-        sessionId: sessionId.value,
-        message: content,
-        ...(formResult ? { formResult } : {}),
-      },
-      handleEvent,
-      abortController.signal,
-    )
-    const assistant = findMessage(assistantId)
-    if (assistant && !assistant.text && !assistant.finalAnswer
-        && !assistant.error && !assistant.stopped
-        && assistant.images.length === 0 && assistant.forms.length === 0) {
-      assistant.error = '客服没有返回内容，请重试'
-    }
-  } catch (error) {
-    if ((error as Error).name !== 'AbortError') {
-      const assistant = findMessage(assistantId)
-      if (assistant && !assistant.stopped) {
-        assistant.typing = false
-        assistant.error = (error as Error).message || '客服服务暂时不可用'
-      }
-    }
-  } finally {
-    streaming.value = false
-    activeAssistantId.value = null
-    abortController = null
-    runId.value = ''
-    await scrollToBottom()
-  }
+  void agent.sendMessage(content, formResult, options)
 }
 
 /**
@@ -635,40 +311,12 @@ function onFormSubmit(form: AgentFormRequest, values: Record<string, string>) {
   })
 }
 
-async function stop() {
-  if (!streaming.value) return
-  stopTyping()
-  const id = sessionId.value
-  const currentRunId = runId.value
-  if (id && currentRunId) {
-    try {
-      await stopAgent(id, currentRunId)
-    } catch {
-      // 停止失败也要断开本地流
-    }
-  }
-  abortController?.abort()
-  const last = messages.value[messages.value.length - 1]
-  if (last && last.role === 'assistant' && !last.text) {
-    last.stopped = true
-  }
-  streaming.value = false
-  activeAssistantId.value = null
+function stop() {
+  void agent.stop()
 }
 
 function newSession() {
-  if (streaming.value) {
-    void stop()
-  }
-  stopTyping()
-  sessionId.value = null
-  runId.value = ''
-  persistSession(null)
-  // 标记「显式新建」：面板重新挂载时不要再恢复最近一次旧会话
-  markNewSession(true)
-  messages.value = []
-  actions.value = []
-  submittedForms.value = {}
+  agent.newSession()
 }
 
 function onEnter(event: KeyboardEvent) {
@@ -682,7 +330,7 @@ async function openSettings() {
   settingsVisible.value = true
   settingsLoading.value = true
   try {
-    preferences.value = await fetchAgentPreferences()
+    await agent.refreshPreferences()
   } catch {
     ElMessage.error('设置加载失败，请稍后再试')
   } finally {
@@ -694,7 +342,7 @@ async function openSettings() {
 async function saveSettings() {
   settingsSaving.value = true
   try {
-    preferences.value = await saveAgentPreferences(preferences.value)
+    await agent.savePreferences(preferences.value)
     ElMessage.success('设置已保存')
     settingsVisible.value = false
   } catch {
@@ -704,40 +352,25 @@ async function saveSettings() {
   }
 }
 
+// 流式事件 / 打字机每更新一次 viewTick，页面跟着滚到底
+watch(
+  () => agent.viewTick,
+  () => {
+    void scrollToBottom()
+  },
+)
+
 onMounted(async () => {
   document.addEventListener('visibilitychange', onVisibilityChange)
-  try {
-    preferences.value = await fetchAgentPreferences()
-  } catch {
-    // 偏好加载失败不影响聊天
-  }
-  await refreshSessions()
+  await agent.init()
   void refreshUnpaidOrders()
-  const saved = sessionKey.value ? localStorage.getItem(sessionKey.value) : null
-  // 用户显式点过「新会话」：即使本地还存着上一次的 sessionId，也保持空白
-  const explicitNew = newSessionKey.value
-    ? localStorage.getItem(newSessionKey.value) === '1'
-    : false
-  const target = explicitNew ? null : (saved || sessions.value[0]?.sessionId || null)
-  if (target) {
-    markNewSession(false)
-    sessionId.value = target
-    persistSession(target)
-    await loadHistory(target)
-    // 老会话第一次加载时 agent 才认领归属，认领后再刷一次列表
-    await refreshSessions()
-  } else {
-    sessionId.value = null
-  }
+  await scrollToBottom()
 })
 
 onBeforeUnmount(() => {
-  stopTyping()
+  // 不 abort、不调 stopAgent：流式对话挂在 agentChat store 上，切走页面继续生成，
+  // 回来还能看到过程与结果；只有登出（App.vue 调 reset）才中止。
   document.removeEventListener('visibilitychange', onVisibilityChange)
-  abortController?.abort()
-  if (streaming.value && sessionId.value && runId.value) {
-    void stopAgent(sessionId.value, runId.value).catch(() => undefined)
-  }
 })
 </script>
 
