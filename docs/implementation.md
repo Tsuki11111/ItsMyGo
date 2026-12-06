@@ -1517,43 +1517,35 @@ courierName / progress），Python order-service 工具在订单文本里输出
 **边界**：这是**确定性模拟**，不接承运商 API；真实项目要接快递100 / 快递鸟回调，
 并用承运商轨迹覆盖模拟状态。
 
-### 3.23 催发货动作（M8，2026-10-22）
+### 3.23 催发货动作（M8，2026-10-22；2026-12-06 改为免确认）
 
 **目标**：用户在聊天里说「帮我催一下发货」，order-service 先校验订单处于待发货
-（`PAID`，已支付未发货），生成 `URGE_SHIPMENT` 待确认草稿；用户确认后 Java 触发
-agent 执行图，**由 agent 调 Java 发送工具**，Java 校验后给商家写站内通知；
-agent 再回复用户「已完成 + 代商家致歉」。
+（`PAID`，已支付未发货）；Java 在 prepare 内**直接给商家写平台通知**，动作落 `SUCCEEDED`，
+不再生成确认卡片，也不再触发 agent 内部事件。
 
-- `AgentActionType.URGE_SHIPMENT`；`prepareUrgeShipment` 只落 `PENDING_CONFIRM`，
-  业务参数（订单 id）来自服务端快照。
+- `AgentActionType.URGE_SHIPMENT`；`prepareUrgeShipment` 校验后调用 `prepareAndSend`：
+  Redis 锁 `its-my-go:agent:urge-prepare:URGE_SHIPMENT:{userId}:{orderId}`（30 秒 TTL），
+  防止同一订单被并发 prepare 重复发送。
 - 仅 `PAID`（待发货）且 `shipped_at IS NULL` 可催；`PENDING_PAYMENT` / `SHIPPED`（待收货）/
   `COMPLETED` / `REFUNDING` / `REFUNDED` / `CANCELLED` 一律拒绝并给可读原因。
-- 幂等与防打扰：同一订单已有未过期草稿时复用；成功发送后 10 分钟内再次催同一单返回 400；
-  双击确认由 `startExecution` CAS 保证只进入一次执行态。
-- **确认只 CAS 到 EXECUTING，不直接发消息**：`confirmUrgeShipment` 签发短期 tool ticket，
-  通过 gRPC metadata `x-agent-internal-event: urge-shipment-confirmed` 触发 agent；
-  最多等 20 秒，再返回动作最终状态。
-- **agent 执行图** `shipment_graph.py`（LangGraph，`nodes/` + `state.py` + `tools/`）：
-  1. `send_merchant_message` 调 `POST /internal/agent/actions/urge-shipment/send`；
-  2. Java 用 ticket 解析 userId/session，校验动作归属、`EXECUTING` 状态、订单仍是待发货；
-  3. `NotificationService.notifyMerchant` 写 `URGE_SHIPMENT` 站内通知（商家铃铛；
-     平台自营店通知管理员），**不再写顾客—商家会话**；
-  4. Redis `its-my-go:agent:urge-send:{actionNo}`（30 秒 TTL）防并发，
-     `finishExecution` CAS 保证只成功一次；
-  5. 图再 `compose_reply → save_reply`，把完成 / 失败 + 代商家致歉写为 assistant 历史。
-- 失败路径：发送工具返回错误时动作 FAILED，图仍写一条失败 + 致歉回复；
-  前端对 `SUCCEEDED` / `FAILED` 都刷新历史，失败卡片保留。
-- 无数据库迁移：`agent_actions.type` 是 VARCHAR，新增枚举值即可。
-- 前端 `AgentActionCard.vue` 增加第三种卡片：标题 / 图标 / 「确认催发货」按钮；
-  成功后卡片默认隐藏（与退款一致），失败卡片保留。
-- rag_helper：`order-service` 的 `prepare_urge_shipment` 工具；提示词要求先
-  `query_orders` 确认状态，草稿不等于已发送。确认后的发送由 agent 图执行，不由主模型自由发挥。
+- 冷却与状态机：成功发送后 10 分钟内再次催同一单返回 400；动作插入后用
+  `startAutoExecution` CAS 到 `EXECUTING`（不写 `confirmed_at`），再走
+  `executeUrgeAction` 重新校验、发送、`finishExecution`；失败落 `FAILED` 并把可读原因
+  返回给 agent。超过 5 分钟仍卡在 `EXECUTING` 的中断动作会在下次 prepare 时回收为 `FAILED`。
+- `NotificationService.notifyMerchant` 写 `URGE_SHIPMENT` 站内通知（商家铃铛；
+  平台自营店通知管理员），**不写顾客—商家会话**；link 为
+  `/merchant/orders?orderId=…`，管理员 `/admin/orders?orderId=…`。
+- 升级前遗留的 `PENDING_CONFIRM` 催办草稿由 V49 统一置 `CANCELLED`；旧确认 / 发送回调
+  （`confirmShipment` → gRPC `urge-shipment-confirmed` → `/actions/urge-shipment/send`）
+  只作为异常场景兼容入口保留，正常流程不再经过。
+- 前端 `AgentChatPanel.vue` 仍只展示待确认 / 执行中的动作卡；催办不再产生
+  `PENDING_CONFIRM`，成功后由 agent 回复告知用户，不在聊天区留下历史卡，也没有确认按钮。
+- rag_helper：`prepare_urge_shipment` 在 Java 返回 `SUCCEEDED` 后回复
+  「已直接给商家发送催发货平台通知（无需用户确认）」；提示词明确催办免确认、
+  批量催办逐单直接通知。
 
-**验证**：Java 全量全绿（`AgentUrgeShipmentControllerTest` 3 条：agent 回调发送工具、
-冷却 / 幂等、状态与越权）；rag_helper `_check_urge_shipment_graph` PASS；
-前端 `npm run build` 通过。浏览器实测：确认后 agent 收到内部事件并调用发送工具，
-商家铃铛收到 `URGE_SHIPMENT` 通知，agent 聊天随即出现「催发货已完成 + 代商家致歉」，
-动作 `SUCCEEDED`，卡片按预期隐藏；顾客—商家会话无新增消息。
+**验证**：`AgentUrgeShipmentControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
+非法状态 / 越权）；全量测试见 HANDOFF。
 
 ### 3.24 管理后台数据概览（M15，2026-10-22）
 
@@ -1655,55 +1647,48 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 日志出现 `RabbitMQ 定时关单成功`；关掉扫描、仅靠 MQ 也能关单；
 管理端手动 `cancel-expired` 仍能清理存量。
 
-### 3.27 催退款动作（M8 二期，2026-10-23）
+### 3.27 催退款动作（M8 二期，2026-10-23；2026-12-06 改为免确认）
 
 **范围**：只对 `REFUNDING`（退款中）订单，用户让买小购提醒商家尽快处理退款。
-交互与催发货一致：agent 只 prepare 草稿，用户确认后 Java 触发 agent 执行图，
-agent 调 Java 发送工具，Java 重新校验后以 `senderType=AGENT` 落站内消息。
+与催发货一致：prepare 校验通过后 Java **直接给商家写平台通知**，不再需要用户确认，
+也不再以 `senderType=AGENT` 写顾客—商家会话。
 
 ```
 用户「催退款，订单 X」
-  → prepare_urge_refund（PENDING_CONFIRM，summary 含退款原因/申请时间）
-  → 用户确认
-  → Java gRPC 内部事件 urge-refund-confirmed
-  → agent refund_graph: send_refund_message → compose_reply → save_reply
-  → POST /internal/agent/actions/urge-refund/send
-  → Java 校验订单仍 REFUNDING → ChatService.sendAgentText → 动作 SUCCEEDED
+  → prepare_urge_refund
+  → Java 校验订单归属 / 仍为 REFUNDING / 10 分钟冷却
+  → NotificationService.notifyMerchant(URGE_REFUND, 标题「买家催退款」)
+  → 动作 SUCCEEDED
+  → agent 回复「已直接给商家发送催退款平台通知（无需用户确认）」
 ```
 
 **Java**：
 
-- `AgentActionType.URGE_REFUND`；新增 `AgentUrgeRefundRequest/ExecuteRequest`。
-- `AgentActionServiceImpl` 把催发货 / 催退款差异抽成私有 `UrgeKind`：
-  动作类型、内部事件、Redis 锁前缀、中文名；`confirmUrgeAction` /
-  `executeUrgeAction` / `sendUrgeMessage` 共用，原 `executeUrgeShipment` 公开签名不变。
-- `prepareUrgeRefund`：仅 `REFUNDING`；已 `REFUNDED` 提示「商家已处理退款，无需再催」；
-  未过期草稿复用；成功后 10 分钟冷却；summary 带 `refundReason/refundAppliedAt`。
-- `executeUrgeRefund`：类型 / session / EXECUTING 校验，Redis
-  `its-my-go:agent:urge-refund-send:{actionNo}` 锁，发送成功后 `finishExecution` CAS。
-- `sendUrgeMessage` 退款分支重新查订单：`REFUNDED` 或非 `REFUNDING` 都拒绝，
-  不写商家消息；消息内容含订单号、退款原因、申请时间。
-- `AgentToolController`：`/internal/agent/actions/urge-refund`（prepare）与
-  `/urge-refund/send`（agent 回调），均要求 `X-Agent-Ticket`。
-- 列表刷新：`collectOrderIds` / `enrichResult` 把 `URGE_REFUND` 与催发货同等对待，
-  商家处理完成后退款卡片能显示当前状态。
+- `AgentActionType.URGE_REFUND`；`prepareUrgeRefund` 与催发货共用 `prepareAndSend` /
+  `ensureNotCoolingDown`，差异由私有 `UrgeKind` 收拢（动作类型、锁前缀、中文名）。
+- 仅 `REFUNDING`；已 `REFUNDED` 提示「商家已处理退款，无需再催」；
+  未支付 / 待发货 / 待收货 / 已完成一律拒绝；成功后 10 分钟冷却；summary 带
+  `refundReason/refundAppliedAt`。
+- 发送前 `sendUrgeMessage` 重新查订单：`REFUNDED` 或非 `REFUNDING` 都拒绝；
+  通过 `notifyMerchant` 写 `URGE_REFUND` 站内通知（平台自营店通知管理员），
+  link `/merchant/orders?orderId=…` / `/admin/orders?orderId=…`；
+  结果 `result` 不再包含聊天消息 `messageId`。
+- 旧确认 / 发送回调（`confirmRefund` → `urge-refund-confirmed` →
+  `/actions/urge-refund/send`）只作为异常场景兼容入口保留；V49 已把旧草稿统一作废。
+- `AgentToolController`：`/internal/agent/actions/urge-refund`（prepare，免确认直发）与
+  `/urge-refund/send`（旧确认链路），均要求 `X-Agent-Ticket`。
 
 **agent（rag_helper）**：
 
-- `order_actions.prepare_urge_refund` 调 Java；返回「草稿尚未发送」口径。
-- `refund_graph.py`：`node_send_refund_message` → `node_compose_refund_reply` →
-  复用 `node_save_reply`；成功「催退款已完成 + 代商家致歉」，失败「没有成功 + 致歉」。
-- `main_agent._run_internal_event` 改为事件映射，支持
-  `urge-shipment-confirmed` / `urge-refund-confirmed`。
-- order-service 工具增至 6 个；提示词明确「仅退款中可催退款，退款中不要催发货」。
+- `order_actions.prepare_urge_refund` 调 Java；返回「已直接给商家发送催退款平台通知」。
+- 提示词明确催办免确认、批量逐单直接通知；旧的 `refund_graph.py` 保留给历史草稿确认链路。
+- 执行过程标签改为「通知商家催退款」/「批量通知商家催退款」。
 
-**前端**：`AgentActionType` 增加 `URGE_REFUND`；新增 summary/result 类型；
-`AgentActionCard.vue` 显示退款原因 / 申请时间 / 商品件数，按钮「确认催退款」；
-`AgentChatPanel.vue` 对两种催办的成功 / 失败都刷新历史。
+**前端**：`AgentActionCard.vue` 仍保留退款卡片模板（显示退款原因 / 申请时间 / 商品件数），
+但催退款不再产生 `PENDING_CONFIRM`，聊天区不会出现待确认卡；成功 / 失败由 agent 回复告知。
 
-**验证**：`AgentUrgeRefundControllerTest` 3 条（成功、非法状态/越权、确认前已退款）；
-原 `AgentUrgeShipmentControllerTest` 3 条保持全绿；rag_helper
-`_check_urge_refund_graph` 与 `_check_order_actions_tools` 通过；前端构建通过。
+**验证**：`AgentUrgeRefundControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
+非法状态 / 越权）；rag_helper `test_order_actions_checks.py` 4 条通过。
 
 ### 3.28 日志与 traceId（2026-10-24）
 
@@ -3024,7 +3009,10 @@ PROMOTION 类型与渲染已移除。
     → `AFTER_SALE_RESULT` 同时通知店铺负责人与**售后申请顾客**；买家 link
     `/after-sale/{id}`，bizKey 带状态与 `:buyer`，避免同一售后多次处理被幂等吞掉；
   - `MerchantServiceImpl` 入驻申请/重新提交 → `MERCHANT_APPLY`（通知全部管理员）；
-  - `AdminAgentEvalController.job` 观察到终态 → `AGENT_EVAL_DONE`（按 job+状态幂等）。
+  - `AdminAgentEvalController.job` 观察到终态 → `AGENT_EVAL_DONE`（按 job+状态幂等）；
+  - `AgentUrgeActionService` 免确认催办（2026-12-06）→ `notifyMerchant` 写
+    `URGE_SHIPMENT` / `URGE_REFUND`，bizKey `urge-shipment:{actionNo}` /
+    `urge-refund:{actionNo}`，同一动作只插一次。
 
 **前端**：`components/NotificationBell.vue` 放进商家端/管理端/顾客端商城 header（顾客端仅登录
 显示，位于购物车之后）：未读数 30s 可见轮询（打开下拉时立即拉最近 20 条）；点击条目 →
@@ -3032,11 +3020,26 @@ PROMOTION 类型与渲染已移除。
 窄屏（≤720px）消息/领券/购物车文字标签隐藏、只留图标，给铃铛留位置；下拉宽度按
 `min(360, innerWidth - 24)` 自适应，避免 320px 屏溢出。
 
+**催办全局提示条（2026-12-06）**：`components/UrgeNoticeBanner.vue` 挂在 `App.vue`
+应用壳上，商家 / 管理员在商城、商家后台、管理后台任意页面都能看到。
+
+- 数据源复用 `GET /api/notifications?limit=50`，**不新增接口、库、表**；
+  只筛 `type ∈ {URGE_SHIPMENT, URGE_REFUND}`、未读、`createdAt` 在 60 秒窗口内的通知，
+  按列表倒序取最新一条。
+- 10 秒轮询 + `visibilitychange` 回前台立即刷新；非商家 / 非管理员不请求。
+- 从**通知创建时间**起最多显示 60 秒（`setTimeout` 到窗口结束），过期自动消失；
+  新通知到达替换当前这条，不排队、不叠加；`lastShownId` 防止当前通知被读掉后
+  又把更旧的通知补弹出来。
+- 点击：标记已读（尽力而为）+ 跳转 `link`；管理员遇到历史 `/merchant/**` 链接时
+  改走 `/admin/**`（与铃铛一致）。点关闭只收起，不标已读。
+- 离线或超过 60 秒后才打开页面不弹提示，未读角标仍由铃铛保留。
+
 **测试**：`NotificationControllerTest` 3 条（列表/已读/幂等、入驻申请触发管理员通知、
 平台自营店通知落到管理员）；`OrderPaidNotificationTest#shipNotifiesBuyerWithOrderLink`
 （发货后买家收到 `ORDER_SHIPPED`、订单号/物流号、`/order/{id}`）、
 `AfterSaleControllerTest#afterSaleResultNotifiesBuyer`（管理员同意售后后买家收到
-`AFTER_SALE_RESULT`、`/after-sale/{id}`）；全量测试见 HANDOFF。
+`AFTER_SALE_RESULT`、`/after-sale/{id}`）；`UrgeNoticeBanner.spec.ts` 4 条（只展示最新一条、
+60 秒自动消失、点击已读跳转、管理员链接改写）；全量测试见 HANDOFF。
 
 ### 3.45 权限管理（管理端 RBAC，2026-11-08）
 

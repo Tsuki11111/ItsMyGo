@@ -1398,7 +1398,8 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
   `UserProfileService`。
 
 - 商品搜索返回商品与 SKU（skuId / specText / price / stock），供 agent 落到具体规格。
-- 地址只返回当前票据用户自己的；动作准备接口只落 `PENDING_CONFIRM` 草稿，**不执行**。
+- 地址只返回当前票据用户自己的；下单 / 退款申请的准备接口只落 `PENDING_CONFIRM` 草稿，
+  **不执行**；催发货 / 催退款例外：prepare 校验通过后立即发送平台通知（见 §19.4）。
 - 同用户 + 同 session 准备新下单草稿时，会先把仍 `PENDING_CONFIRM` 的旧 `CREATE_ORDER`
   草稿置 `CANCELLED`（payload 完全相同则直接复用旧卡，幂等），保证聊天区只保留最新一张。
 - **address_edit**：`/actions/address` 复用 `PUT /api/addresses/{id}` 的更新逻辑，
@@ -1412,13 +1413,13 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
   老草稿没有 reason 时回退为「通过买小购申请退款」。同一订单已有未过期的待确认草稿时
   返回原卡片；若本次带新 reason，则更新草稿并以最新一次为准。
 - 确认必须走 §19.4 的浏览器接口，agent 不能确认。
-- 催发货确认后，Java 用内部事件触发 agent；agent 用本轮票据回调
-  `/actions/urge-shipment/send`，Java 校验动作归属 / `EXECUTING` 状态 / 订单后，
-  给商家写一条 `URGE_SHIPMENT` 站内通知（顾客端不可见），不写入顾客—商家会话。
-  该接口只给 agent 用，浏览器不能直接调用。
-- 催退款只允许 `REFUNDING` 订单；确认后内部事件为 `urge-refund-confirmed`，
-  agent 回调 `/actions/urge-refund/send`。Java 会重新校验订单仍为退款中，
-  已退款 / 已驳回返回 400，不写商家消息。
+- 催发货 / 催退款**免确认**：`/actions/urge-shipment`、`/actions/urge-refund`
+  校验动作归属 / 订单状态 / 10 分钟冷却后，立即给商家写 `URGE_SHIPMENT` /
+  `URGE_REFUND` 站内通知（平台自营店通知全部管理员），不写入顾客—商家会话；
+  返回的 `AgentActionView` 已是 `SUCCEEDED`（失败为 `FAILED` + `errorMessage`）。
+- `/actions/urge-shipment/send`、`/actions/urge-refund/send` 仅为升级前遗留
+  `PENDING_CONFIRM` 草稿的确认链路保留；V49 已把旧催办草稿统一置 `CANCELLED`，
+  新流程不再调用。这两个接口只给 agent 用，浏览器不能直接调用。
 
 - 票据由 Java 在每次 `POST /api/agent/converse` 时签发：
   Redis `its-my-go:agent:tool-ticket:{uuid}`，TTL 10 分钟；
@@ -1552,19 +1553,21 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
 `{orderNo, merchantName, status, statusLabel, totalAmount, itemCount, items, note}`；
 成功后的 `result` 是
 `{orderId, orderNo, merchantName, status, statusLabel, note}`。
-只有待发货（`PAID`）且未发货的订单能催；成功发送后 10 分钟内不能重复催同一单；
-确认时会重新校验状态，商家已发货（待收货）则动作失败且不发送通知。
+prepare 返回时动作已是 `SUCCEEDED`（失败为 `FAILED`）：只有待发货（`PAID`）且未发货的
+订单能催；同一订单并发 prepare 由 Redis 锁防重，成功发送后 10 分钟内不能重复催同一单；
+发送前会再次校验状态，商家已发货（待收货）则动作失败且不发送通知。
 商家端铃铛收到 `type=URGE_SHIPMENT`、标题「买家催发货」的站内通知，点击直达订单；
-同时 agent 会话会写入一条 assistant 完成回复（「催发货已完成 + 代商家致歉」）。
+不再写顾客—商家会话，也不再有确认卡片。
 
 催退款动作（`type=URGE_REFUND`）的 `summary` 是
 `{orderNo, merchantName, status, statusLabel, totalAmount, refundReason,
 refundAppliedAt, itemCount, items, note}`；成功后的 `result` 是
-`{orderId, orderNo, merchantName, status, statusLabel, messageId,
-refundReason, refundAppliedAt, note}`。
-只有退款中（`REFUNDING`）的订单能催；已退款（`REFUNDED`）返回
-「商家已处理退款，无需再催」；确认时重新校验，商家已处理 / 驳回则动作失败且不发送消息。
-成功发送后 10 分钟内不能重复催同一单，agent 随后写一条「催退款已完成 + 代商家致歉」。
+`{orderId, orderNo, merchantName, status, statusLabel, refundReason,
+refundAppliedAt, note}`（不再返回聊天消息 `messageId`）。
+prepare 返回时动作已是 `SUCCEEDED`（失败为 `FAILED`）：只有退款中（`REFUNDING`）的订单能催；
+已退款（`REFUNDED`）返回「商家已处理退款，无需再催」；发送前重新校验，商家已处理 / 驳回
+则动作失败且不发送通知。商家端铃铛收到 `type=URGE_REFUND`、标题「买家催退款」的站内通知，
+点击直达订单；10 分钟冷却规则与催发货相同。
 
 ### 19.5 客服设置（2026-11-07）
 
@@ -1875,7 +1878,7 @@ specText, unitPrice, quantity, refundAmount, createdAt`
 
 ### 25.5 通知类型
 
-`ORDER_PAID` / `URGE_SHIPMENT` / `AFTER_SALE_APPLIED` / `AFTER_SALE_RESULT`（商家）；
+`ORDER_PAID` / `URGE_SHIPMENT` / `URGE_REFUND` / `AFTER_SALE_APPLIED` / `AFTER_SALE_RESULT`（商家）；
 `ORDER_SHIPPED`（下单顾客，link `/order/{id}`）；
 `AFTER_SALE_RESULT`（售后申请顾客，link `/after-sale/{id}`，与商家侧同类型、不同接收人）；
 `MERCHANT_APPLY` / `AGENT_EVAL_DONE`（管理员）。平台自营店的商家侧通知发给全部管理员。

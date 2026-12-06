@@ -495,7 +495,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ---
 
-## 6. 决策记录（D1–D55）
+## 6. 决策记录（D1–D56）
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
@@ -554,6 +554,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | D53 | 顶栏角标统一治理：新增聚合读接口 `GET /api/badges`（购物车 / 消息未读 / 可领券一次返回）；购物车角标缓存失效改用 Spring 事务事件（`CartChangedEvent` + `@TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)`），不再在 5 个写路径手写 `evict`；不做「角标计算切面」或通用角标框架 | 角标是多个业务域在顶栏的投影，读侧聚合省掉每轮 3 个请求，写侧事件统一事务时序（有事务提交后删、无事务立即删）；各域计数语义不同（缓存计数 / 物化列汇总 / 列表派生），把计算切面化只会得到过度抽象的万能框架；AOP 注解式失效还有自调用不生效、SpEL key 失配两个坑，收益不如显式事件 | 2026-12-06 落地 |
 | D54 | 删除会话走**新增 gRPC `DeleteSession`（additive，两仓库 proto 同步）**：agent 侧清 `chat_message` + `chat_session` 归属 + 检查点线程，Java 侧取消该会话 `PENDING_CONFIRM` 动作并删 `agent_sessions`；`query_runs` 保留；会话正在回复中禁止删除（Java `activeStreams` → 429）；前端「新会话」用 localStorage 标记，跨路由重进不恢复旧会话 | 删除要跨 agent 与 Java 两侧一致执行，HTTP 管理通道只认访问密钥、拿不到顾客身份，放 gRPC 才能复用 `x-user-id` 归属校验；`query_runs` 是内部审计与知识缺口报表的数据源，删会话不应连带销毁运营数据；删除不可恢复，二次确认与流式保护先于便利性；新会话标记修复「离开页面再回来又被恢复成旧会话」的错误续聊 | 2026-12-06 落地 |
 | D55 | AI 客服对话的流式生命周期归**应用级 store**（`frontend/src/stores/agentChat.ts`），`AgentChatPanel` 只做视图；路由切换 / 面板卸载**不 abort、不调 Stop**，回答继续在后台生成；登出时 `reset()` 中止并清空；**不把流放到全局 SSE** | 面板随路由和消息工作台切换挂载 / 卸载，而 Java 侧一旦 SSE 断开就会 `CancellableContext.cancel` + gRPC `Stop`，把流放在组件里等于「切页面 = 取消回答」。对话是用户级状态，不是页面级状态，和 `chat` / `badge` store 一样应常驻；但只有一条 HTTP 流，不引入全局 SSE 的连接池问题。登出必须清空，避免同一标签换账号后看到上一个用户的消息 | 2026-12-06 落地 |
+| D56 | 催发货 / 催退款**免确认**：Java 在 prepare 内完成校验与发送，动作直接落 `SUCCEEDED / FAILED`；两类统一只发 `notifications` 平台通知（`URGE_SHIPMENT` / `URGE_REFUND`），不写顾客—商家会话；升级前遗留的 `PENDING_CONFIRM` 催办草稿由 V49 一次性置 `CANCELLED`。商家端全局催办提示条**复用通知列表轮询**（10s + 回前台立即刷新），只展示最新一条未读催办通知，按创建时间 60 秒窗口自动消失，点击已读并跳订单页；**不加库、表、后端接口** | 催办是低危、可重复的提醒动作，用户明确要求去掉二次确认；发送留在 Java 的 prepare 内而不是再走 gRPC 内部事件，少一次跨进程往返，且工具返回时已是最终状态，agent 当轮就能如实回复。两类催办统一走通知，是因为平台通知有幂等键、未读角标和跳转链接，而站内聊天消息只适合顾客—商家对话，不适合平台代催。提示条复用现有通知读接口与 60 秒窗口，避免为一次性 UI 新建表；离线不补弹保证「最多存在 1 分钟」不被历史通知破坏 | 2026-12-06 落地（V49） |
 
 **三条业务红线**（做任何功能都成立）：
 

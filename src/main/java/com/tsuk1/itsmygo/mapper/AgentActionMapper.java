@@ -27,6 +27,14 @@ public interface AgentActionMapper extends BaseMapper<AgentAction> {
             + "WHERE action_no = #{actionNo} AND user_id = #{userId} AND status = 'PENDING_CONFIRM'")
     int startExecution(@Param("actionNo") String actionNo, @Param("userId") Long userId);
 
+    /**
+     * 免确认动作直接进入执行态：不写 confirmed_at（没有用户确认这一步），
+     * 其余状态流转与 {@link #startExecution} 一致。
+     */
+    @Update("UPDATE agent_actions SET status = 'EXECUTING', updated_at = NOW() "
+            + "WHERE action_no = #{actionNo} AND user_id = #{userId} AND status = 'PENDING_CONFIRM'")
+    int startAutoExecution(@Param("actionNo") String actionNo, @Param("userId") Long userId);
+
     /** agent 工具执行成功：只有 EXECUTING 能落结果，防重复执行 */
     @Update("UPDATE agent_actions SET status = 'SUCCEEDED', result_json = #{resultJson}, "
             + "error_message = '', executed_at = NOW(), updated_at = NOW() "

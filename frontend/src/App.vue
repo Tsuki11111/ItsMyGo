@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { Calendar, ChatDotRound, Location, Lock, Search, Setting, Shop, ShoppingCart, Star, Sunny, SwitchButton, Ticket, Tickets, User } from '@element-plus/icons-vue'
 import ProductImage from '@/components/ProductImage.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+import UrgeNoticeBanner from '@/components/UrgeNoticeBanner.vue'
 import { useBadgeStore } from '@/stores/badge'
 import { useChatStore } from '@/stores/chat'
 import { useAgentChatStore } from '@/stores/agentChat'
@@ -302,6 +303,9 @@ onBeforeUnmount(() => badgeStore.stopPolling())
       </nav>
     </div>
   </header>
+
+  <!-- 商家 / 管理员全局催办提示条：不区分页面，挂载在应用壳上 -->
+  <UrgeNoticeBanner />
 
   <main :class="isBareRoute ? 'admin-main' : 'page'">
     <RouterView />

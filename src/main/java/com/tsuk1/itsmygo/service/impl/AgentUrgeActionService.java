@@ -6,7 +6,6 @@ import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.AgentGateway;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.ChatMessageView;
 import com.tsuk1.itsmygo.dto.OrderView;
 import com.tsuk1.itsmygo.dto.agent.AgentActionView;
 import com.tsuk1.itsmygo.dto.agent.AgentUrgeRefundRequest;
@@ -21,7 +20,6 @@ import com.tsuk1.itsmygo.entity.OrderStatus;
 import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
-import com.tsuk1.itsmygo.service.ChatService;
 import com.tsuk1.itsmygo.service.NotificationService;
 import com.tsuk1.itsmygo.service.OrderService;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +35,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 催发货 / 催退款草稿的准备、确认与发送。 */
+/**
+ * 催发货 / 催退款：免确认，校验通过后立即给商家发平台通知。
+ *
+ * <p>升级前遗留的 {@code PENDING_CONFIRM} 草稿由 V49 统一作废；旧的确认 / 发送回调
+ * 仍保留，只作为异常场景下的兼容入口。</p>
+ */
 @Slf4j
 @Component
 public class AgentUrgeActionService {
@@ -45,13 +48,13 @@ public class AgentUrgeActionService {
     private static final String URGE_SEND_LOCK_PREFIX = "its-my-go:agent:urge-send:";
     private static final String URGE_REFUND_SEND_LOCK_PREFIX =
             "its-my-go:agent:urge-refund-send:";
+    private static final String URGE_PREPARE_LOCK_PREFIX = "its-my-go:agent:urge-prepare:";
     private static final int URGE_COOLDOWN_MINUTES = 10;
 
     private final AgentActionMapper actionMapper;
     private final OrderMapper orderMapper;
     private final MerchantMapper merchantMapper;
     private final OrderService orderService;
-    private final ChatService chatService;
     private final NotificationService notificationService;
     private final AgentGateway agentGateway;
     private final AgentToolTicketService ticketService;
@@ -62,7 +65,6 @@ public class AgentUrgeActionService {
                                   OrderMapper orderMapper,
                                   MerchantMapper merchantMapper,
                                   OrderService orderService,
-                                  ChatService chatService,
                                   NotificationService notificationService,
                                   AgentGateway agentGateway,
                                   AgentToolTicketService ticketService,
@@ -72,7 +74,6 @@ public class AgentUrgeActionService {
         this.orderMapper = orderMapper;
         this.merchantMapper = merchantMapper;
         this.orderService = orderService;
-        this.chatService = chatService;
         this.notificationService = notificationService;
         this.agentGateway = agentGateway;
         this.ticketService = ticketService;
@@ -110,31 +111,6 @@ public class AgentUrgeActionService {
                     "当前订单状态（" + status.label() + "）不可催发货");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        AgentAction latest = actionMapper.selectOne(Wrappers.<AgentAction>lambdaQuery()
-                .eq(AgentAction::getUserId, userId)
-                .eq(AgentAction::getType, AgentActionType.URGE_SHIPMENT.name())
-                .eq(AgentAction::getTargetId, order.getId())
-                .in(AgentAction::getStatus,
-                        AgentActionStatus.PENDING_CONFIRM.name(),
-                        AgentActionStatus.SUCCEEDED.name())
-                .orderByDesc(AgentAction::getId)
-                .last("LIMIT 1"));
-        if (latest != null) {
-            if (AgentActionStatus.PENDING_CONFIRM.name().equals(latest.getStatus())
-                    && latest.getExpiresAt() != null && latest.getExpiresAt().isAfter(now)) {
-                return support.toView(latest);
-            }
-            LocalDateTime sentAt = latest.getExecutedAt() == null
-                    ? latest.getUpdatedAt() : latest.getExecutedAt();
-            if (AgentActionStatus.SUCCEEDED.name().equals(latest.getStatus())
-                    && sentAt != null
-                    && sentAt.isAfter(now.minusMinutes(URGE_COOLDOWN_MINUTES))) {
-                throw new BizException(ResultCode.BAD_REQUEST,
-                        "刚刚已经催过发货了，请 " + URGE_COOLDOWN_MINUTES + " 分钟后再试");
-            }
-        }
-
         List<OrderItem> items = view.items() == null ? List.of() : view.items();
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("orderNo", order.getOrderNo());
@@ -145,16 +121,13 @@ public class AgentUrgeActionService {
         summary.put("itemCount", items.stream()
                 .mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity()).sum());
         summary.put("items", items.stream().map(this::itemView).toList());
-        summary.put("note", "确认后买小购会通过商家站内通知提醒尽快发货；"
+        summary.put("note", "买小购会直接通过商家站内通知提醒尽快发货；"
                 + "平台自营店通知平台管理员。");
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("orderId", order.getId());
 
-        AgentAction action = support.newAction(userId, sessionId, AgentActionType.URGE_SHIPMENT,
-                payload, summary, order.getId());
-        actionMapper.insert(action);
-        return support.toView(action);
+        return prepareAndSend(userId, sessionId, order, UrgeKind.SHIPMENT, summary, payload);
     }
 
     public AgentActionView prepareRefund(long userId, String sessionId,
@@ -182,31 +155,6 @@ public class AgentUrgeActionService {
                     "当前订单状态（" + status.label() + "）不可催退款");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        AgentAction latest = actionMapper.selectOne(Wrappers.<AgentAction>lambdaQuery()
-                .eq(AgentAction::getUserId, userId)
-                .eq(AgentAction::getType, AgentActionType.URGE_REFUND.name())
-                .eq(AgentAction::getTargetId, order.getId())
-                .in(AgentAction::getStatus,
-                        AgentActionStatus.PENDING_CONFIRM.name(),
-                        AgentActionStatus.SUCCEEDED.name())
-                .orderByDesc(AgentAction::getId)
-                .last("LIMIT 1"));
-        if (latest != null) {
-            if (AgentActionStatus.PENDING_CONFIRM.name().equals(latest.getStatus())
-                    && latest.getExpiresAt() != null && latest.getExpiresAt().isAfter(now)) {
-                return support.toView(latest);
-            }
-            LocalDateTime sentAt = latest.getExecutedAt() == null
-                    ? latest.getUpdatedAt() : latest.getExecutedAt();
-            if (AgentActionStatus.SUCCEEDED.name().equals(latest.getStatus())
-                    && sentAt != null
-                    && sentAt.isAfter(now.minusMinutes(URGE_COOLDOWN_MINUTES))) {
-                throw new BizException(ResultCode.BAD_REQUEST,
-                        "刚刚已经催过退款了，请 " + URGE_COOLDOWN_MINUTES + " 分钟后再试");
-            }
-        }
-
         List<OrderItem> items = view.items() == null ? List.of() : view.items();
         LocalDateTime appliedAt = order.getRefundAppliedAt() == null
                 ? order.getUpdatedAt() : order.getRefundAppliedAt();
@@ -222,16 +170,79 @@ public class AgentUrgeActionService {
         summary.put("itemCount", items.stream()
                 .mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity()).sum());
         summary.put("items", items.stream().map(this::itemView).toList());
-        summary.put("note", "确认后买小购会以平台客服身份给商家发送一条催退款消息；"
-                + "平台自营店由平台客服接收。");
+        summary.put("note", "买小购会直接通过商家站内通知提醒尽快处理退款；"
+                + "平台自营店通知平台管理员。");
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("orderId", order.getId());
 
-        AgentAction action = support.newAction(userId, sessionId, AgentActionType.URGE_REFUND,
-                payload, summary, order.getId());
-        actionMapper.insert(action);
-        return support.toView(action);
+        return prepareAndSend(userId, sessionId, order, UrgeKind.REFUND, summary, payload);
+    }
+
+    /**
+     * 免确认催办：落动作后立即发送，返回时状态已经是 SUCCEEDED / FAILED。
+     *
+     * <p>并发防护分两层：先按「用户 + 动作类型 + 订单」加 Redis 锁，避免同一订单被
+     * 两个并发请求各插一条动作；动作内部再用 {@link #executeUrgeAction} 的发送锁兜底。</p>
+     */
+    private AgentActionView prepareAndSend(long userId, String sessionId, Order order,
+                                           UrgeKind kind, Map<String, Object> summary,
+                                           Map<String, Object> payload) {
+        String lockKey = URGE_PREPARE_LOCK_PREFIX + kind.type.name() + ":"
+                + userId + ":" + order.getId();
+        Boolean locked = redis.opsForValue()
+                .setIfAbsent(lockKey, "1", Duration.ofSeconds(30));
+        if (!Boolean.TRUE.equals(locked)) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    kind.label + "正在处理，请稍后再试");
+        }
+        try {
+            ensureNotCoolingDown(userId, order.getId(), kind);
+            AgentAction action = support.newAction(userId, sessionId, kind.type,
+                    payload, summary, order.getId());
+            actionMapper.insert(action);
+            if (actionMapper.startAutoExecution(action.getActionNo(), userId) == 0) {
+                return support.toView(support.requireOwned(userId, action.getActionNo()));
+            }
+            action.setStatus(AgentActionStatus.EXECUTING.name());
+            return executeUrgeAction(userId, sessionId, action.getActionNo(), kind);
+        } finally {
+            redis.delete(lockKey);
+        }
+    }
+
+    /** 冷却与在途检查；顺带回收超过 5 分钟仍卡在 EXECUTING 的中断动作。 */
+    private void ensureNotCoolingDown(long userId, Long orderId, UrgeKind kind) {
+        LocalDateTime now = LocalDateTime.now();
+        AgentAction latest = actionMapper.selectOne(Wrappers.<AgentAction>lambdaQuery()
+                .eq(AgentAction::getUserId, userId)
+                .eq(AgentAction::getType, kind.type.name())
+                .eq(AgentAction::getTargetId, orderId)
+                .in(AgentAction::getStatus,
+                        AgentActionStatus.EXECUTING.name(),
+                        AgentActionStatus.SUCCEEDED.name())
+                .orderByDesc(AgentAction::getId)
+                .last("LIMIT 1"));
+        if (latest == null) {
+            return;
+        }
+        if (AgentActionStatus.EXECUTING.name().equals(latest.getStatus())) {
+            LocalDateTime updatedAt = latest.getUpdatedAt();
+            if (updatedAt != null && updatedAt.isBefore(now.minusMinutes(5))) {
+                actionMapper.failExecution(latest.getActionNo(), userId,
+                        kind.label + "执行中断，请重新发起");
+                return;
+            }
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    kind.label + "正在处理，请稍后再试");
+        }
+        LocalDateTime sentAt = latest.getExecutedAt() == null
+                ? latest.getUpdatedAt() : latest.getExecutedAt();
+        if (sentAt != null && sentAt.isAfter(now.minusMinutes(URGE_COOLDOWN_MINUTES))) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    "刚刚已经" + kind.label + "了，请 "
+                            + URGE_COOLDOWN_MINUTES + " 分钟后再试");
+        }
     }
 
     public AgentActionView executeShipment(long userId, String sessionId, String actionNo) {
@@ -347,14 +358,13 @@ public class AgentUrgeActionService {
                     ? order.getUpdatedAt() : order.getRefundAppliedAt();
             result.put("refundReason", reason);
             result.put("refundAppliedAt", appliedAt == null ? "" : appliedAt.toString());
-            result.put("note", "催退款消息已发送给商家，请留意商家处理进度。");
-        }
-
-        // 催退款维持原通道：以平台客服身份发到顾客—商家会话，方便商家在消息中心处理
-        if (kind != UrgeKind.SHIPMENT) {
-            ChatMessageView message = chatService.sendAgentText(
-                    userId, order.getMerchantId(), content);
-            result.put("messageId", message.id());
+            // 催退款与催发货统一走平台通知，不再以 AGENT 身份写顾客—商家会话
+            notificationService.notifyMerchant(order.getMerchantId(), "URGE_REFUND",
+                    "买家催退款", content,
+                    "/merchant/orders?orderId=" + order.getId(),
+                    "/admin/orders?orderId=" + order.getId(),
+                    "urge-refund:" + action.getActionNo());
+            result.put("note", "已通过站内通知提醒商家尽快处理退款，请留意商家处理进度。");
         }
         result.put("orderId", order.getId());
         result.put("orderNo", orderNo);

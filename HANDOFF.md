@@ -40,8 +40,8 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **404 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **71 条**；
-数据库 schema **v47**。
+后端自动化测试 **402 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **75 条**；
+数据库 schema **v49**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
   库存与优惠券回滚；下单异步补账（M31 / D1：同步落占位单 + RabbitMQ 补账 + 扫描兜底，
@@ -57,9 +57,10 @@
 - **权限**：RBAC P1/P2 基础（V36 四表 + 权限码）；`itsmygo.rbac.enabled` 默认 **false**，
   P2.1（邀请选子角色）已确认不做。
 - **AI 客服「买小购」**：Java → gRPC → agent，SSE 回传答案 / 执行流 / 商品卡；
-  查订单物流、导购、下单退款草稿（可改规格）、催发货 / 退款、知识库导入、智能体评测；
-  会话删除（D54：消息 / 归属 / 检查点一起清，`query_runs` 保留）；
-  对话流挂在应用级 store，切页面继续生成（D55）。
+  查订单物流、导购、下单退款草稿（可改规格）、催发货 / 催退款（**免确认，直接发商家平台通知**，
+  D56）、知识库导入、智能体评测；会话删除（D54：消息 / 归属 / 检查点一起清，
+  `query_runs` 保留）；对话流挂在应用级 store，切页面继续生成（D55）；
+  商家 / 管理员任意页面顶部有催办提示条（最新一条、创建后最多 60 秒）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -1277,15 +1278,18 @@ reject 的是普通对象 `{status:121, message:"此key每日调用量已达到�
 可能已发货（待收货）；只在 prepare 校验会让待收货订单收到催单。agent 回调的发送工具
 `executeUrgeShipment` 重新查订单，非 `PAID` 直接失败且不发消息。
 
-**② 防重复要同时做 pending 复用 + 成功冷却。** 同一订单未过期草稿直接复用，避免 agent
-反复生成多张卡；成功发送后 10 分钟内拒绝再次催同一单，避免刷商家消息。双击确认由
-`startExecution` CAS 兜底，测试断言只产生一条 messages 记录。
+**② 防重复要同时做并发锁 + 成功冷却（2026-12-06 免确认后）。** prepare 先按
+「用户 + 动作类型 + 订单」加 Redis 锁（30 秒），避免并发请求各插一条动作；动作内发送
+再有一层按 actionNo 的锁。成功发送后 10 分钟内拒绝再次催同一单，避免刷商家通知。
+旧确认链路的「未过期草稿复用 + startExecution CAS」只作为历史兼容保留。
 
 **③ 催发货走商家站内通知，不要复用顾客—商家聊天链路（2026-11-08 修正）。**
 旧实现调 `ChatService.sendAgentText` 写 `messages(senderType=AGENT)`，买家能在顾客—商家
 会话里看到内部催办；现在改为 `NotificationService.notifyMerchant(type=URGE_SHIPMENT,
 title=买家催发货, link=/merchant/orders?orderId=...)`，商家端铃铛接收、点击直达订单；
-平台自营店（merchantId=1）通知全部管理员。催退款仍走聊天链路，不要一起改。
+平台自营店（merchantId=1）通知全部管理员。催退款当时仍走聊天链路；
+**2026-12-06 起催退款也已改为平台通知 `URGE_REFUND`**（D56），不再写聊天消息，
+下面 ④ 只适用于其它 AGENT 消息。
 
 **④ AGENT 消息的未读方向不能按「CUSTOMER / 其他」分。**（催退款仍适用）
 AGENT 是买小购替顾客发给商家的通知，应该加 `merchant_unread`、不加 `customer_unread`；
@@ -1617,6 +1621,22 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** 催发货 / 催退款改为**免确认 + 平台通知 + 商家全局提示条** ——
+  用户要求智能体识别催办意图后不再二次确认，直接以平台通知发给商家，并在商家任意页面
+  顶部弹出引人注目的提示（只展示最新一条、最多存在 1 分钟、点击跳对应订单）。
+  Java `prepareUrgeShipment/Refund` 改为校验后立即发送：动作落 `SUCCEEDED / FAILED`
+  （不再出现 `PENDING_CONFIRM`），同用户 + 类型 + 订单加 Redis 锁防并发，
+  保留订单状态二次校验与 10 分钟冷却；催退款从「以 AGENT 身份写顾客—商家会话」
+  改为和催发货一样走 `notifications`（`URGE_REFUND`）。V49 把旧待确认催办草稿统一
+  `CANCELLED`（用户选择「旧草稿统一作废」）。前端新增 `UrgeNoticeBanner.vue` 挂在
+  `App.vue`，复用 `/api/notifications` 10s 轮询 + 回前台刷新，按**通知创建时间** 60 秒窗口
+  展示最新一条未读催办，点击已读并跳订单页；不新增库、表、后端接口。
+  rag_helper 同步改工具描述、提示词与执行流标签。**验证**：后端全量 402 条、前端 75 条、
+  rag_helper 全量单测 163 条通过；联合栈浏览器实测 —— testuser 对话「帮我催一下发货」不再出现
+  确认卡，action `a94afffd…` 直接 `SUCCEEDED`，生成 `URGE_SHIPMENT` 通知（id 63 → tsuk1 / 3597）；
+  tsuk1 停留在首页也能在顶部看到红色提示条，点击后提示消失、通知 `read_at` 写入，并跳转到
+  `/merchant/orders?orderId=830`。退款路径因本地无 `REFUNDING` 订单且整单退款接口报 500
+  （既有问题），仅由后端集成测试覆盖，未做浏览器实测。
 - **2026-12-06** 修复 SSE 断连刷错误页鉴权异常 —— 日志反复出现
   `Unable to handle the Spring Security Exception because the response is already committed`。
   根因：SSE 客户端断开后 Tomcat 走异步错误处理，渲染 `/error` 用的是 **INCLUDE 分派**；

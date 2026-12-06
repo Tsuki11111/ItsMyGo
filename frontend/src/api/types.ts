@@ -1301,7 +1301,6 @@ export interface AgentUrgeRefundResult {
   merchantName: string
   status: string
   statusLabel: string
-  messageId: number
   refundReason: string
   refundAppliedAt: string
   note: string

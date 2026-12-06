@@ -166,7 +166,7 @@ public class AgentToolController {
                 identity.userId(), identity.sessionId(), request));
     }
 
-    /** agent 在用户确认后调用：Java 重新校验并真正给商家发 AGENT 消息 */
+    /** 旧确认链路（V49 前的待确认草稿）：agent 在用户确认后调用，Java 重新校验并发送通知 */
     @PostMapping("/actions/urge-shipment/send")
     public Result<AgentActionView> executeUrgeShipment(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
@@ -188,7 +188,7 @@ public class AgentToolController {
                 identity.userId(), identity.sessionId(), request));
     }
 
-    /** agent 在用户确认后调用：重新校验退款仍处理中，再给商家发 AGENT 消息 */
+    /** 旧确认链路（V49 前的待确认草稿）：agent 在用户确认后调用，Java 重新校验并发送通知 */
     @PostMapping("/actions/urge-refund/send")
     public Result<AgentActionView> executeUrgeRefund(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
