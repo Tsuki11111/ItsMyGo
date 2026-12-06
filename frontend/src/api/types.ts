@@ -1187,7 +1187,9 @@ export type AgentActionType =
   | 'APPLY_REFUND'
   | 'URGE_SHIPMENT'
   | 'URGE_REFUND'
+  | 'ORDER_WATCH'
 export type AgentActionStatus =
+  | 'PENDING'
   | 'PENDING_CONFIRM'
   | 'EXECUTING'
   | 'SUCCEEDED'

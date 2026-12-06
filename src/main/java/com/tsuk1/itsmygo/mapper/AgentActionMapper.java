@@ -7,10 +7,14 @@ import org.apache.ibatis.annotations.Update;
 
 public interface AgentActionMapper extends BaseMapper<AgentAction> {
 
-    /** 删除会话时把该会话还没确认的草稿全部取消，避免会话删了还能被确认执行 */
+    /**
+     * 删除会话时取消该会话里还没确认的草稿，以及还没触发的订单关注（M32）。
+     * 已进入执行态的 watch 不在这里取消，由投递逻辑自己校验会话是否存在。
+     */
     @Update("UPDATE agent_actions SET status = 'CANCELLED', updated_at = NOW() "
             + "WHERE user_id = #{userId} AND session_id = #{sessionId} "
-            + "AND status = 'PENDING_CONFIRM'")
+            + "AND (status = 'PENDING_CONFIRM' "
+            + "OR (type = 'ORDER_WATCH' AND status = 'PENDING'))")
     int cancelPendingBySession(@Param("userId") Long userId,
                                @Param("sessionId") String sessionId);
 

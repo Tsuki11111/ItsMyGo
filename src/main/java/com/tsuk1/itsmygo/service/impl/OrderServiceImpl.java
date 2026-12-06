@@ -7,6 +7,7 @@ import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedMqPublisher;
+import com.tsuk1.itsmygo.common.order.OrderStatusChangedEvent;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutPublisher;
 import com.tsuk1.itsmygo.dto.CheckoutView;
 import com.tsuk1.itsmygo.dto.CreateOrderRequest;
@@ -42,6 +43,7 @@ import com.tsuk1.itsmygo.service.OrderSettlementService;
 import com.tsuk1.itsmygo.service.ShipmentService;
 import com.tsuk1.itsmygo.service.StockService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,6 +102,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderSettlementService orderSettlementService;
     private final ChatService chatService;
     private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                             CartItemMapper cartItemMapper, ProductMapper productMapper,
@@ -113,7 +116,8 @@ public class OrderServiceImpl implements OrderService {
                             OrderCreatedMqPublisher orderCreatedMqPublisher,
                             OrderSettlementService orderSettlementService,
                             ChatService chatService,
-                            NotificationService notificationService) {
+                            NotificationService notificationService,
+                            ApplicationEventPublisher eventPublisher) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartItemMapper = cartItemMapper;
@@ -133,6 +137,7 @@ public class OrderServiceImpl implements OrderService {
         this.orderSettlementService = orderSettlementService;
         this.chatService = chatService;
         this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -1150,6 +1155,11 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(target.name());
         stampSetter.accept(LocalDateTime.now());
         orderMapper.updateById(order);
+
+        // M32：订单关注在事务提交后投递（监听器用 AFTER_COMMIT），
+        // 避免订单状态还没落库就告诉用户「已发货 / 已退款」。
+        eventPublisher.publishEvent(new OrderStatusChangedEvent(
+                order.getId(), order.getUserId(), current.name(), target.name()));
     }
 
     private String generateOrderNo() {

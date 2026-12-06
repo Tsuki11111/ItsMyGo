@@ -104,6 +104,14 @@ const routeAgent = computed(() => {
   return value === 'agent'
 })
 
+/** 通知链接会带 ?sessionId=...：打开对应会话，而不是默认恢复最近会话 */
+const routeAgentSessionId = computed(() => {
+  const raw = route.query.sessionId
+  if (typeof raw === 'string') return raw
+  if (Array.isArray(raw)) return raw[0] || undefined
+  return undefined
+})
+
 const currentUserId = computed(() => userStore.user?.userId ?? 0)
 
 function sortConversations() {
@@ -371,6 +379,7 @@ onBeforeUnmount(() => {
     <AgentChatPanel
       v-if="agentActive"
       :mode="mode"
+      :initial-session-id="routeAgentSessionId"
       @back="backToList"
     />
 

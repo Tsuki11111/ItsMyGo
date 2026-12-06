@@ -40,7 +40,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **402 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **75 条**；
+后端自动化测试 **408 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **77 条**；
 数据库 schema **v49**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
@@ -61,14 +61,17 @@
   D56）、知识库导入、智能体评测；会话删除（D54：消息 / 归属 / 检查点一起清，
   `query_runs` 保留）；对话流挂在应用级 store，切页面继续生成（D55）；
   商家 / 管理员任意页面顶部有催办提示条（最新一条、创建后最多 60 秒）。
-  **M32 订单进展主动回访设计完成（2026-12-06），待实现**：复用 `agent_actions`
-  （`ORDER_WATCH`）关注催办过的订单，发货 / 退款完成时由 Java 事件触发 agent
-  在原会话写回访消息（需求 §2.19 / D57）。
+  **M32 订单进展主动回访已实现（2026-12-06）**：复用 `agent_actions`
+  （`ORDER_WATCH` / `PENDING`）关注催办过的订单，发货 / 退款完成时由
+  `OrderStatusChangedEvent` + `AFTER_COMMIT` 触发，经内部事件 `order-watch-fired`
+  让 agent 在原会话按固定模板写回访消息；用户显式「告诉我」走 `watch_order` 工具。
+  退款完成另发 `AGENT_FOLLOWUP` 通知，会话每 10s 静默刷新、通知链接直达会话
+  （需求 §2.19 / D57 / implementation §3.27.1）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
-**下一步**：M32 订单进展主动回访（设计已完成，待实现：关注单 / 状态事件 / 回访消息 /
-前端刷新）；可选售后 P3（AI 客服查售后 / 代申请）或 M14 导购增强。
+**下一步**：M32 已完成（关注单 / 状态事件 / 回访消息 / 前端刷新）；可选售后 P3
+（AI 客服查售后 / 代申请）、M14 导购增强，或按演示反馈补场景。
 **已确认不做（2026-11-08，用户决定）**：商户与商品运营二期（商品审核 / 券运营 / 对账）、
 RBAC P2.1。
 **详细历史见 §6；已知坑见 §5；部署细节见 [docs/deployment.md](docs/deployment.md)。**
@@ -1625,13 +1628,17 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
-- **2026-12-06** M32 订单进展主动回访**设计完成（待实现）** —— 用户要求智能体自主追踪订单，
-  商家发货 / 退款后及时告知。设计：复用 `agent_actions` 新增 `ORDER_WATCH`（`PENDING`，7 天），
-  催办成功自动建关注；`watch_order` 工具供用户显式「发货了告诉我」；`OrderStatusChangedEvent`
-  + `AFTER_COMMIT` 触发，经内部事件 `order-watch-fired` 让 agent 按订单快照模板写 assistant
-  历史；发货复用 `ORDER_SHIPPED`，退款完成新增 `AGENT_FOLLOWUP` 通知；删除会话取消关注；
-  前端会话 10s 刷新 + 通知链接。**本次未写代码**，只补需求 §2.19 / architecture D57 与
-  rag_helper requirements §2.43 / D49；下一步按设计实现并补测试 / E2E。
+- **2026-12-06** M32 订单进展主动回访**已实现** —— 用户要求智能体自主追踪订单，
+  商家发货 / 退款后及时告知。复用 `agent_actions` 新增 `ORDER_WATCH`（`PENDING`，7 天），
+  催办成功自动建关注；`watch_order` 工具供用户显式「发货了告诉我」；`OrderServiceImpl`
+  / 售后整单退款发布 `OrderStatusChangedEvent`，`AFTER_COMMIT` 监听后丢进
+  `agentWatchExecutor`，经内部事件 `order-watch-fired` 让 agent 按订单快照模板写
+  assistant 历史（`chat_message.watch_action_no` 幂等）；发货复用 `ORDER_SHIPPED`，
+  退款完成新增 `AGENT_FOLLOWUP` 通知；投递失败重试 3 次，`AgentOrderWatchScanJob`
+  兜底过期 / 不可达 / 中断；删除会话取消未触发关注；前端会话 10s 静默刷新 +
+  通知链接 `?sessionId=` 直达。**验证**：后端全量 408 条、前端 Vitest 77 条、
+  rag_helper unit + regression 300 条全绿；联合栈 E2E 待演示前实际点一遍。
+  设计背景见 requirements §2.19 / architecture D57，实现见 implementation §3.27.1。
 - **2026-12-06** 催发货 / 催退款改为**免确认 + 平台通知 + 商家全局提示条** ——
   用户要求智能体识别催办意图后不再二次确认，直接以平台通知发给商家，并在商家任意页面
   顶部弹出引人注目的提示（只展示最新一条、最多存在 1 分钟、点击跳对应订单）。

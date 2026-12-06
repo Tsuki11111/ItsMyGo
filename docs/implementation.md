@@ -1535,6 +1535,8 @@ courierName / progress），Python order-service 工具在订单文本里输出
 - `NotificationService.notifyMerchant` 写 `URGE_SHIPMENT` 站内通知（商家铃铛；
   平台自营店通知管理员），**不写顾客—商家会话**；link 为
   `/merchant/orders?orderId=…`，管理员 `/admin/orders?orderId=…`。
+- 通知成功后自动建立 `ORDER_WATCH`（等 `SHIPPED`，M32 见 §3.27.1），
+  发货时由系统主动回访；建关注失败不影响已发出的催办。
 - 升级前遗留的 `PENDING_CONFIRM` 催办草稿由 V49 统一置 `CANCELLED`；旧确认 / 发送回调
   （`confirmShipment` → gRPC `urge-shipment-confirmed` → `/actions/urge-shipment/send`）
   只作为异常场景兼容入口保留，正常流程不再经过。
@@ -1677,6 +1679,8 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
   通过 `notifyMerchant` 写 `URGE_REFUND` 站内通知（平台自营店通知管理员），
   link `/merchant/orders?orderId=…` / `/admin/orders?orderId=…`；
   结果 `result` 不再包含聊天消息 `messageId`。
+- 通知成功后自动建立 `ORDER_WATCH`（等 `REFUNDED`，M32 见 §3.27.1），
+  退款完成时由系统主动回访并写 `AGENT_FOLLOWUP` 通知。
 - 旧确认 / 发送回调（`confirmRefund` → `urge-refund-confirmed` →
   `/actions/urge-refund/send`）只作为异常场景兼容入口保留；V49 已把旧草稿统一作废。
 - `AgentToolController`：`/internal/agent/actions/urge-refund`（prepare，免确认直发）与
@@ -1695,6 +1699,76 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 
 **验证**：`AgentUrgeRefundControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
 非法状态 / 越权）；rag_helper `test_order_actions_checks.py` 4 条通过。
+
+### 3.27.1 订单进展关注与主动回访（M32，2026-12-06）
+
+**目标**：催办或用户明确要求「发货了 / 退款到账告诉我」后，订单状态真的变化时，
+买小购在原会话主动回访；不新增库表，也不让 agent 轮询。
+
+**复用 `agent_actions`**：
+
+- 新类型 `ORDER_WATCH`，新状态 `PENDING`（等待外部订单事件，不是待用户确认）。
+  行上 `target_id = 订单 id`，`session_id = 要回访的会话`，`expires_at = 7 天后`；
+  `payload_json` 至少含 `{orderId, orderNo, event, attempts}`，`event` 为
+  `SHIPPED`（等发货）或 `REFUNDED`（等退款完成）。
+- `ORDER_WATCH` 不出现在 `GET /api/agent/actions`：`AgentActionServiceImpl.list`
+  显式 `.ne(type, ORDER_WATCH)`，否则聊天区会把等待记录当成动作卡。
+- 删除会话时 `AgentActionMapper.cancelPendingBySession` 同时取消该会话
+  `PENDING_CONFIRM` 草稿和 `PENDING` 关注；已进入 `EXECUTING` 的关注由投递逻辑
+  检查会话是否还存在，不存在就 `CANCELLED`，不会把已删除会话重新建出来。
+
+**建立关注**：
+
+- 催办成功后自动建：`AgentUrgeActionService.sendUrgeMessage` 在商家通知写成功后调
+  `AgentOrderWatchService.createForUrge`（best-effort，建关注失败不影响已发的催办）。
+  催发货关注 `SHIPPED`，催退款关注 `REFUNDED`；工具 `result.followUp` 告诉 agent
+  「系统已自动关注，不要重复调 `watch_order`」。
+- 显式建立：`POST /internal/agent/watches`（`X-Agent-Ticket`，body
+  `{orderNo, event}`）。`AgentOrderWatchService.create` 校验订单归属、订单状态
+  （发货只允许 `PAID`；退款完成只允许 `REFUNDING`）、会话归属；同一
+  `user + order + event` 已有 `PENDING / EXECUTING` 时刷新会话与过期时间，
+  不新增第二行。rag_helper 的 `watch_order(order_no, event="SHIPPED")` 工具
+  只在用户明确要「进展通知」且本轮没催办时使用。
+
+**事件与投递**：
+
+- `OrderServiceImpl.transition` 每次状态流转后发布 `OrderStatusChangedEvent`；
+  售后整单退款走 `AfterSaleServiceImpl.executeRefund`，那里也发布同一事件。
+- `AgentOrderWatchListener` 用 `@TransactionalEventListener(AFTER_COMMIT,
+  fallbackExecution=true)` 监听，再丢进 `agentWatchExecutor`
+  （core 1 / max 2 / 有界队列 200）：订单事务没提交不发消息，
+  也不让 gRPC 长调用占住订单请求线程；队列满时关注仍 `PENDING`，由扫描兜底。
+- `AgentOrderWatchService.deliver`：Redis SETNX 锁
+  `its-my-go:agent:watch:{actionNo}`（30s）→ CAS `PENDING → EXECUTING` →
+  重新查订单与会话 → 拼事实 payload（订单号、商品名、物流单号、退款金额等）→
+  gRPC 内部事件 `order-watch-fired` → `finishExecution`。
+- rag_helper 的 `order-watch-fired` 不跑模型：`run_order_watch_fired` 按固定模板写
+  assistant 历史（发货带物流单号；退款带退款金额），事实只来自 Java，模型不参与；
+  `chat_message.watch_action_no` 做幂等，同一次关注重复投递只保留一条消息。
+- 退款完成额外写 `AGENT_FOLLOWUP` 站内通知，link
+  `/messages/agent?sessionId=…`；发货不重复发通知，沿用订单已有的 `ORDER_SHIPPED`。
+
+**失败与兜底**：
+
+- 投递失败最多重试 3 次：`handleDeliveryFailure` 把动作放回 `PENDING` 并在
+  `payload_json.attempts` 记次数；超过 3 次 `FAILED`。
+- `AgentOrderWatchScanJob` 每 60s 扫一次（Redis 锁，多实例只跑一个）：
+  过期 → `EXPIRED`；订单不存在 / 已取消 / 已退款等目标不可达 → `CANCELLED`；
+  目标已达到但漏发 → 补投；卡在 `EXECUTING` 超过 5 分钟 → 放回 `PENDING`。
+  配置项 `itsmygo.agent.watch-scan-enabled` / `watch-scan-interval-ms`。
+
+**前端**：
+
+- `AgentChatPanel` 打开且非流式时每 10 秒调 `agent.refreshHistory` 静默拉历史，
+  回前台时也刷新；不显示加载态，不覆盖正在流式的回答。
+- 通知 link 带 `?sessionId=`，`ChatCenter` 把它传给 `AgentChatPanel`；
+  store `init(preferredSessionId)` 优先打开该会话（必须在当前用户会话列表里）。
+- `AgentActionType / Status` 类型同步新增 `ORDER_WATCH / PENDING`，但后端列表已过滤，
+  前端不会渲染关注卡。
+
+**验证**：`AgentOrderWatchTest` 6 条（建关注与去重、越权 / 非法目标、发货投递、
+退款投递与通知、扫描取消、催办自动关注）；rag_helper
+`test_order_actions_checks.py` / `test_order_watch_fired_graph_checks.py`。
 
 ### 3.28 日志与 traceId（2026-10-24）
 

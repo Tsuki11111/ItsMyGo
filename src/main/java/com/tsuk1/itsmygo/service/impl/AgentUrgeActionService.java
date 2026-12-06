@@ -20,6 +20,7 @@ import com.tsuk1.itsmygo.entity.OrderStatus;
 import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
+import com.tsuk1.itsmygo.service.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.NotificationService;
 import com.tsuk1.itsmygo.service.OrderService;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +61,7 @@ public class AgentUrgeActionService {
     private final AgentToolTicketService ticketService;
     private final StringRedisTemplate redis;
     private final AgentActionSupport support;
+    private final AgentOrderWatchService watchService;
 
     public AgentUrgeActionService(AgentActionMapper actionMapper,
                                   OrderMapper orderMapper,
@@ -69,7 +71,8 @@ public class AgentUrgeActionService {
                                   AgentGateway agentGateway,
                                   AgentToolTicketService ticketService,
                                   StringRedisTemplate redis,
-                                  AgentActionSupport support) {
+                                  AgentActionSupport support,
+                                  AgentOrderWatchService watchService) {
         this.actionMapper = actionMapper;
         this.orderMapper = orderMapper;
         this.merchantMapper = merchantMapper;
@@ -79,6 +82,7 @@ public class AgentUrgeActionService {
         this.ticketService = ticketService;
         this.redis = redis;
         this.support = support;
+        this.watchService = watchService;
     }
 
     public AgentActionView prepareShipment(long userId, String sessionId,
@@ -371,6 +375,10 @@ public class AgentUrgeActionService {
         result.put("merchantName", merchant == null ? "" : support.nullToEmpty(merchant.getName()));
         result.put("status", order.getStatus());
         result.put("statusLabel", status.label());
+        // 催办成功后自动关注订单：发货 / 退款完成时由 Java 主动回访。
+        // best-effort：建关注失败不影响已经发出的商家通知。
+        result.put("followUp", watchService.createForUrge(
+                userId, action.getSessionId(), order, kind.watchEvent));
         return result;
     }
 
@@ -432,20 +440,24 @@ public class AgentUrgeActionService {
     /** 两类催办的差异都收在这里，执行/确认/发送逻辑共用。 */
     private enum UrgeKind {
         SHIPMENT(AgentActionType.URGE_SHIPMENT, "urge-shipment-confirmed",
-                URGE_SEND_LOCK_PREFIX, "催发货"),
+                URGE_SEND_LOCK_PREFIX, "催发货", "SHIPPED"),
         REFUND(AgentActionType.URGE_REFUND, "urge-refund-confirmed",
-                URGE_REFUND_SEND_LOCK_PREFIX, "催退款");
+                URGE_REFUND_SEND_LOCK_PREFIX, "催退款", "REFUNDED");
 
         private final AgentActionType type;
         private final String event;
         private final String lockPrefix;
         private final String label;
+        /** 催办成功后自动关注的订单目标状态（M32） */
+        private final String watchEvent;
 
-        UrgeKind(AgentActionType type, String event, String lockPrefix, String label) {
+        UrgeKind(AgentActionType type, String event, String lockPrefix, String label,
+                 String watchEvent) {
             this.type = type;
             this.event = event;
             this.lockPrefix = lockPrefix;
             this.label = label;
+            this.watchEvent = watchEvent;
         }
     }
 }

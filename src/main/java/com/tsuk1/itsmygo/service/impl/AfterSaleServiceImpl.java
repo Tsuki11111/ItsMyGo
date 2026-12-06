@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.after_sale.AfterSaleProperties;
 import com.tsuk1.itsmygo.common.exception.BizException;
+import com.tsuk1.itsmygo.common.order.OrderStatusChangedEvent;
 import com.tsuk1.itsmygo.dto.AfterSaleApplyRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleItemRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleReasonRequest;
@@ -36,6 +37,7 @@ import com.tsuk1.itsmygo.service.AfterSaleService;
 import com.tsuk1.itsmygo.service.NotificationService;
 import com.tsuk1.itsmygo.service.StockService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -110,6 +112,7 @@ public class AfterSaleServiceImpl implements AfterSaleService {
     private final AfterSaleProperties properties;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AfterSaleServiceImpl(AfterSaleMapper afterSaleMapper,
                                 AfterSaleItemMapper afterSaleItemMapper,
@@ -125,7 +128,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
                                 AfterSaleProperties properties,
                                 ObjectMapper objectMapper,
                                 PlatformTransactionManager transactionManager,
-                                NotificationService notificationService) {
+                                NotificationService notificationService,
+                                ApplicationEventPublisher eventPublisher) {
         this.afterSaleMapper = afterSaleMapper;
         this.afterSaleItemMapper = afterSaleItemMapper;
         this.reasonMapper = reasonMapper;
@@ -141,6 +145,7 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
     }
 
     /* ==================== 顾客 ==================== */
@@ -592,7 +597,8 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         LocalDateTime now = LocalDateTime.now();
 
         if (fullRefund) {
-            if (orderMapper.compareAndSetStatus(order.getId(), order.getStatus(), "REFUNDED") == 0) {
+            String fromStatus = order.getStatus();
+            if (orderMapper.compareAndSetStatus(order.getId(), fromStatus, "REFUNDED") == 0) {
                 throw new BizException(ResultCode.BAD_REQUEST, "订单状态已变化，请刷新后重试");
             }
             orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
@@ -613,6 +619,9 @@ public class AfterSaleServiceImpl implements AfterSaleService {
             } catch (RuntimeException e) {
                 log.warn("售后退券失败: orderNo={} err={}", order.getOrderNo(), e.getMessage());
             }
+            // M32：售后整单退款完成同样要触发订单关注回访，事务提交后投递
+            eventPublisher.publishEvent(new OrderStatusChangedEvent(
+                    order.getId(), order.getUserId(), fromStatus, "REFUNDED"));
         }
     }
 

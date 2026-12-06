@@ -251,6 +251,9 @@ public class AgentActionServiceImpl implements AgentActionService {
                         ResultCode.INTERNAL_ERROR, "催发货由 agent 工具执行");
                 case URGE_REFUND -> throw new BizException(
                         ResultCode.INTERNAL_ERROR, "催退款由 agent 工具执行");
+                // 关注单只等订单事件，不通过动作确认接口执行
+                case ORDER_WATCH -> throw new BizException(
+                        ResultCode.BAD_REQUEST, "订单关注不需要确认执行");
             };
             action.setStatus(AgentActionStatus.SUCCEEDED.name());
             action.setResultJson(support.json(result));
@@ -288,6 +291,8 @@ public class AgentActionServiceImpl implements AgentActionService {
         List<AgentAction> actions = actionMapper.selectList(Wrappers.<AgentAction>lambdaQuery()
                 .eq(AgentAction::getUserId, userId)
                 .eq(AgentAction::getSessionId, sessionId)
+                // 关注单是内部等待记录，不渲染成聊天动作卡
+                .ne(AgentAction::getType, AgentActionType.ORDER_WATCH.name())
                 .orderByAsc(AgentAction::getId));
         LocalDateTime now = LocalDateTime.now();
         for (AgentAction action : actions) {

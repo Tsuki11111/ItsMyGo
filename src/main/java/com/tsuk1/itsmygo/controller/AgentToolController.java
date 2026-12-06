@@ -19,9 +19,12 @@ import com.tsuk1.itsmygo.dto.agent.AgentUrgeRefundExecuteRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentUrgeRefundRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentUrgeShipmentExecuteRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentUrgeShipmentRequest;
+import com.tsuk1.itsmygo.dto.agent.AgentWatchRequest;
+import com.tsuk1.itsmygo.dto.agent.AgentWatchView;
 import com.tsuk1.itsmygo.dto.report.ConsumptionReportView;
 import com.tsuk1.itsmygo.service.AgentActionService;
 import com.tsuk1.itsmygo.service.AgentCatalogService;
+import com.tsuk1.itsmygo.service.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.ConsumptionReportService;
 import com.tsuk1.itsmygo.service.OrderService;
 import com.tsuk1.itsmygo.service.ShipmentService;
@@ -54,19 +57,22 @@ public class AgentToolController {
     private final AgentActionService actionService;
     private final ShipmentService shipmentService;
     private final ConsumptionReportService reportService;
+    private final AgentOrderWatchService watchService;
 
     public AgentToolController(AgentToolTicketService ticketService,
                                OrderService orderService,
                                AgentCatalogService catalogService,
                                AgentActionService actionService,
                                ShipmentService shipmentService,
-                               ConsumptionReportService reportService) {
+                               ConsumptionReportService reportService,
+                               AgentOrderWatchService watchService) {
         this.ticketService = ticketService;
         this.orderService = orderService;
         this.catalogService = catalogService;
         this.actionService = actionService;
         this.shipmentService = shipmentService;
         this.reportService = reportService;
+        this.watchService = watchService;
     }
 
     @PostMapping("/orders/query")
@@ -128,6 +134,19 @@ public class AgentToolController {
             @RequestParam(required = false) String date) {
         AgentToolTicketService.Identity identity = requireIdentity(ticket);
         return Result.ok(reportService.report(identity.userId(), period, date));
+    }
+
+    /** 用户明确说「发货了 / 退款到账告诉我」时，agent 建立订单关注（M32） */
+    @PostMapping("/watches")
+    public Result<AgentWatchView> watch(
+            @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
+            @RequestBody(required = false) AgentWatchRequest request) {
+        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        if (request == null) {
+            throw new BizException(ResultCode.BAD_REQUEST, "缺少关注参数");
+        }
+        return Result.ok(watchService.create(identity.userId(), identity.sessionId(),
+                request.orderNo(), request.event()));
     }
 
     /** address_edit 表单提交后，agent 调这里更新当前用户的收货地址（即时生效，无待确认） */

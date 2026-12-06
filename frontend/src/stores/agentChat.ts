@@ -16,6 +16,7 @@ import type {
   AgentActionView,
   AgentFormRequest,
   AgentFormResult,
+  AgentHistoryMessage,
   AgentImage,
   AgentPreferences,
   AgentProductCard,
@@ -179,39 +180,61 @@ export const useAgentChatStore = defineStore('agentChat', () => {
     }
   }
 
+  function toUiMessages(viewMessages: AgentHistoryMessage[]): AgentUiMessage[] {
+    return viewMessages.map((item, index) => {
+      // 只在单条消息内去重：不同轮次的推荐各自保留卡片，
+      // 否则历史回放时后面的推荐会被前面出现过的同款商品卡整张吞掉。
+      const products = dedupeProductCards(item.products || [])
+      return {
+        id: `h-${index}`,
+        role: item.role === 'user' ? 'user' : 'assistant',
+        text: item.text,
+        images: item.images || [],
+        products,
+        // GetHistory 里的表单是历史回放：只读展示，不可再提交
+        forms: item.forms || [],
+        formsReadonly: true,
+        traces: item.traces || [],
+        usage: null,
+        webOnly: false,
+        error: '',
+        stopped: false,
+        typing: false,
+      }
+    })
+  }
+
   async function loadHistory(targetSessionId: string) {
     // 正在流式回复时不能用历史覆盖当前消息
     if (streaming.value) return
     loadingHistory.value = true
     try {
       const view = await fetchAgentHistory(targetSessionId, 30)
-      messages.value = view.messages.map((item, index) => {
-        // 只在单条消息内去重：不同轮次的推荐各自保留卡片，
-        // 否则历史回放时后面的推荐会被前面出现过的同款商品卡整张吞掉。
-        const products = dedupeProductCards(item.products || [])
-        return {
-          id: `h-${index}`,
-          role: item.role === 'user' ? 'user' : 'assistant',
-          text: item.text,
-          images: item.images || [],
-          products,
-          // GetHistory 里的表单是历史回放：只读展示，不可再提交
-          forms: item.forms || [],
-          formsReadonly: true,
-          traces: item.traces || [],
-          usage: null,
-          webOnly: false,
-          error: '',
-          stopped: false,
-          typing: false,
-        }
-      })
+      messages.value = toUiMessages(view.messages)
       await loadActions(targetSessionId)
       bump()
     } catch {
       // 历史加载失败不销毁会话，用户仍可继续发送
     } finally {
       loadingHistory.value = false
+    }
+  }
+
+  /**
+   * 静默刷新历史（M32）：订单发货 / 退款后 agent 会写入回访消息，
+   * 聊天面板打开时每 10 秒拉一次；不显示加载态，也不覆盖正在流式的回答。
+   */
+  async function refreshHistory(targetSessionId: string | null) {
+    if (!targetSessionId || streaming.value || loadingHistory.value) return
+    try {
+      const view = await fetchAgentHistory(targetSessionId, 30)
+      // 请求期间用户可能切了会话或开始新一轮，回来时再确认一次
+      if (targetSessionId !== sessionId.value || streaming.value) return
+      messages.value = toUiMessages(view.messages)
+      await loadActions(targetSessionId)
+      bump()
+    } catch {
+      // 轮询失败保持当前消息，等下一次
     }
   }
 
@@ -454,7 +477,7 @@ export const useAgentChatStore = defineStore('agentChat', () => {
    * - 首次：按 localStorage 与最近会话恢复（用户显式点过「新会话」则保持空白）；
    * - 之后：保留 store 里的对话与进行中的流，只刷新设置和会话列表。
    */
-  async function init() {
+  async function init(preferredSessionId?: string) {
     const user = useUserStore()
     if (!user.user) return
     if (ownerUserId !== null && ownerUserId !== user.user.userId) {
@@ -468,6 +491,21 @@ export const useAgentChatStore = defineStore('agentChat', () => {
       // 偏好加载失败不影响聊天
     }
     await refreshSessions()
+
+    // 从通知链接进入（/messages/agent?sessionId=...）：优先打开指定会话，
+    // 即使 store 里已经恢复过别的会话。会话必须在当前用户的列表里，防止越权。
+    if (preferredSessionId) {
+      const known = sessions.value.some(
+        (item) => item.sessionId === preferredSessionId)
+      if (known && !streaming.value) {
+        started = true
+        if (sessionId.value !== preferredSessionId) {
+          await selectSession(preferredSessionId)
+        }
+        return
+      }
+    }
+
     if (started) {
       bump()
       return
@@ -533,6 +571,7 @@ export const useAgentChatStore = defineStore('agentChat', () => {
     selectSession,
     deleteSession,
     loadHistory,
+    refreshHistory,
     loadActions,
     refreshSessions,
     refreshPreferences,

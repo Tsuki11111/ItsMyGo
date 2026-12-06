@@ -3,6 +3,7 @@ package com.tsuk1.itsmygo.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.SynchronousQueue;
@@ -36,6 +37,20 @@ public class AgentExecutorConfig {
                 new ScheduledThreadPoolExecutor(2, threadFactory("agent-aux-"));
         executor.setRemoveOnCancelPolicy(true);
         return executor;
+    }
+
+    /**
+     * 订单关注投递专用池（M32）：投递要等 agent 的 gRPC 流写完回访消息，
+     * 不能让订单请求线程或扫描线程被 20 秒的 agent 调用拖住。
+     * 队列满时拒绝，关注仍是 PENDING，由扫描任务兜底重试。
+     */
+    @Bean(name = "agentWatchExecutor", destroyMethod = "shutdown")
+    public ExecutorService agentWatchExecutor() {
+        return new ThreadPoolExecutor(
+                1, 2, 60, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(200),
+                threadFactory("agent-watch-"),
+                new ThreadPoolExecutor.AbortPolicy());
     }
 
     private ThreadFactory threadFactory(String prefix) {

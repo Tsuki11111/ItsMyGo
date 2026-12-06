@@ -36,7 +36,7 @@ import type {
   Order,
 } from '@/api/types'
 
-const props = defineProps<{ mode: ChatScope }>()
+const props = defineProps<{ mode: ChatScope; initialSessionId?: string }>()
 const emit = defineEmits<{ back: [] }>()
 
 /**
@@ -57,6 +57,8 @@ const {
 } = storeToRefs(agent)
 
 const input = ref('')
+/** 历史轮询定时器（M32）：面板卸载时清掉，避免后台一直请求 */
+let historyTimer: ReturnType<typeof setInterval> | null = null
 /** 「历史」popover 的开关：选择会话 / 删除后主动收起 */
 const sessionPopoverVisible = ref(false)
 const scrollEl = ref<HTMLElement>()
@@ -238,12 +240,21 @@ function buyProduct(product: AgentProductCard) {
                    { dedupeProducts: true })
 }
 
-/** 用户去订单页支付 / 商家处理退款后回到聊天：重新拉一次动作，卡片状态才会更新 */
+/** 用户去订单页支付 / 商家处理退款后回到聊天：刷新消息与动作，卡片和回访才会更新 */
 function onVisibilityChange() {
   if (document.visibilityState === 'visible' && agent.sessionId && !agent.streaming) {
-    void agent.loadActions(agent.sessionId)
+    void agent.refreshHistory(agent.sessionId)
     void refreshUnpaidOrders()
   }
+}
+
+/** 面板打开时每 10 秒静默拉一次历史：订单发货 / 退款后 agent 的回访会自动出现 */
+function startHistoryPolling() {
+  historyTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void agent.refreshHistory(agent.sessionId)
+    }
+  }, 10_000)
 }
 
 async function scrollToBottom() {
@@ -362,15 +373,29 @@ watch(
 
 onMounted(async () => {
   document.addEventListener('visibilitychange', onVisibilityChange)
-  await agent.init()
+  await agent.init(props.initialSessionId)
+  startHistoryPolling()
   void refreshUnpaidOrders()
   await scrollToBottom()
 })
+
+// 通知链接指向另一个会话而面板没有重新挂载时（例如同路由只改 query），
+// 重新走 init 让 store 切到目标会话。
+watch(
+  () => props.initialSessionId,
+  (id) => {
+    if (id) void agent.init(id)
+  },
+)
 
 onBeforeUnmount(() => {
   // 不 abort、不调 stopAgent：流式对话挂在 agentChat store 上，切走页面继续生成，
   // 回来还能看到过程与结果；只有登出（App.vue 调 reset）才中止。
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (historyTimer) {
+    clearInterval(historyTimer)
+    historyTimer = null
+  }
 })
 </script>
 
