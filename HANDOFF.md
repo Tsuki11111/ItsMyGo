@@ -1631,11 +1631,17 @@ VMware Tools 坏了。
   `CANCELLED`（用户选择「旧草稿统一作废」）。前端新增 `UrgeNoticeBanner.vue` 挂在
   `App.vue`，复用 `/api/notifications` 10s 轮询 + 回前台刷新，按**通知创建时间** 60 秒窗口
   展示最新一条未读催办，点击已读并跳订单页；不新增库、表、后端接口。
-  rag_helper 同步改工具描述、提示词与执行流标签。**验证**：后端全量 402 条、前端 75 条、
-  rag_helper 全量单测 163 条通过；联合栈浏览器实测 —— testuser 对话「帮我催一下发货」不再出现
+  rag_helper 同步改工具描述、提示词与执行流标签；催办成功后 agent 按「回访」组织回复
+  （说明已做的事 → 站在用户角度共情安抚 → 交代后续），工具返回附带回访提示，
+  话术模板与话术库改为免确认 + 回访口径，不承诺时效 / 补偿 / 做不到的跟进。
+  **验证**：后端全量 402 条、前端 75 条、
+  rag_helper 全量单测 165 条通过；联合栈浏览器实测 —— testuser 对话「帮我催一下发货」不再出现
   确认卡，action `a94afffd…` 直接 `SUCCEEDED`，生成 `URGE_SHIPMENT` 通知（id 63 → tsuk1 / 3597）；
   tsuk1 停留在首页也能在顶部看到红色提示条，点击后提示消失、通知 `read_at` 写入，并跳转到
-  `/merchant/orders?orderId=830`。退款路径因本地无 `REFUNDING` 订单且整单退款接口报 500
+  `/merchant/orders?orderId=830`。再次对话（通知 id 64）验证回访：最终回复
+  「已经通过平台通知帮您联系商家催办了……换谁遇到这种情况都会着急，您的感受我理解。
+  商家处理后会通过平台通知您，订单页也能看到进展」——说明已做的事、共情安抚、交代后续
+  齐全，无确认卡，无具体时效或补偿承诺。退款路径因本地无 `REFUNDING` 订单且整单退款接口报 500
   （既有问题），仅由后端集成测试覆盖，未做浏览器实测。
 - **2026-12-06** 修复 SSE 断连刷错误页鉴权异常 —— 日志反复出现
   `Unable to handle the Spring Security Exception because the response is already committed`。

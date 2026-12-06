@@ -1541,8 +1541,9 @@ courierName / progress），Python order-service 工具在订单文本里输出
 - 前端 `AgentChatPanel.vue` 仍只展示待确认 / 执行中的动作卡；催办不再产生
   `PENDING_CONFIRM`，成功后由 agent 回复告知用户，不在聊天区留下历史卡，也没有确认按钮。
 - rag_helper：`prepare_urge_shipment` 在 Java 返回 `SUCCEEDED` 后回复
-  「已直接给商家发送催发货平台通知（无需用户确认）」；提示词明确催办免确认、
-  批量催办逐单直接通知。
+  「已直接给商家发送催发货平台通知（无需用户确认）」并附**回访提示**；主提示要求 agent
+  回访时说明已做的事、站在用户角度共情安抚、交代后续（不承诺时效 / 补偿 / 做不到的跟进），
+  用户明显生气 / 委屈时先取话术参考；批量催办合并成一段，不逐单重复安抚。
 
 **验证**：`AgentUrgeShipmentControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
 非法状态 / 越权）；全量测试见 HANDOFF。
@@ -1680,8 +1681,10 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 
 **agent（rag_helper）**：
 
-- `order_actions.prepare_urge_refund` 调 Java；返回「已直接给商家发送催退款平台通知」。
-- 提示词明确催办免确认、批量逐单直接通知；旧的 `refund_graph.py` 保留给历史草稿确认链路。
+- `order_actions.prepare_urge_refund` 调 Java；返回「已直接给商家发送催退款平台通知」，
+  并附回访提示（说明已做的事、共情安抚、交代后续）。
+- 提示词明确催办免确认、批量逐单直接通知；成功后按回访话术安抚用户；
+  旧的 `refund_graph.py` 保留给历史草稿确认链路。
 - 执行过程标签改为「通知商家催退款」/「批量通知商家催退款」。
 
 **前端**：`AgentActionCard.vue` 仍保留退款卡片模板（显示退款原因 / 申请时间 / 商品件数），
