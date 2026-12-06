@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -23,7 +23,9 @@ const demoHint =
 const form = reactive({
   username: '',
   password: '',
+  confirmPassword: '',
   nickname: '',
+  agreed: false,
 })
 
 // 与后端 DTO 保持一致：注册要求至少 8 位且同时含字母和数字；
@@ -57,7 +59,37 @@ const rules: FormRules = {
     },
   ],
   nickname: [{ max: 32, message: '昵称最长 32 个字符', trigger: 'blur' }],
+  confirmPassword: [
+    { required: true, message: '请再次输入密码', trigger: 'blur' },
+    {
+      validator: (_rule, value, callback) => {
+        // 登录态没有这个字段（v-if），这里只守注册态
+        if (mode.value !== 'register' || !value) {
+          callback()
+          return
+        }
+        if (value !== form.password) {
+          callback(new Error('两次输入的密码不一致'))
+          return
+        }
+        callback()
+      },
+      trigger: 'blur',
+    },
+  ],
 }
+
+/**
+ * 按钮门禁：用户名 / 密码为空不能提交；注册还要求确认密码非空并勾选协议。
+ * 校验规则仍负责提示具体错误（长度、强度、两次不一致），这里只是让按钮先不可点。
+ */
+const canSubmit = computed(() => {
+  if (!form.username.trim() || !form.password) return false
+  if (mode.value === 'register') {
+    return form.confirmPassword !== '' && form.agreed
+  }
+  return true
+})
 
 function switchMode(next: 'login' | 'register') {
   mode.value = next
@@ -65,6 +97,12 @@ function switchMode(next: 'login' | 'register') {
 }
 
 async function submit() {
+  // 按钮已按 canSubmit 置灰；回车提交仍可能走到这里，先给出明确提示
+  if (mode.value === 'register' && !form.agreed) {
+    ElMessage.warning('请先阅读并同意《用户协议》与《隐私政策》')
+    return
+  }
+
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
 
@@ -151,6 +189,17 @@ async function submit() {
             />
           </el-form-item>
 
+          <el-form-item v-if="mode === 'register'" label="确认密码" prop="confirmPassword">
+            <el-input
+              v-model="form.confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="再次输入密码"
+              show-password
+              @keyup.enter="submit"
+            />
+          </el-form-item>
+
           <el-form-item v-if="mode === 'register'" label="昵称（选填）" prop="nickname">
             <el-input
               v-model="form.nickname"
@@ -160,7 +209,26 @@ async function submit() {
             />
           </el-form-item>
 
-          <button type="button" class="submit-btn" :disabled="submitting" @click="submit">
+          <el-form-item v-if="mode === 'register'" class="agree-item">
+            <el-checkbox v-model="form.agreed">
+              已阅读并同意
+              <!-- 点链接不勾选复选框（打开新标签页看协议） -->
+              <RouterLink to="/terms" target="_blank" rel="noopener" @click.stop>
+                《用户协议》
+              </RouterLink>
+              与
+              <RouterLink to="/privacy" target="_blank" rel="noopener" @click.stop>
+                《隐私政策》
+              </RouterLink>
+            </el-checkbox>
+          </el-form-item>
+
+          <button
+            type="button"
+            class="submit-btn"
+            :disabled="submitting || !canSubmit"
+            @click="submit"
+          >
             {{ submitting ? '请稍候…' : mode === 'login' ? '登录' : '注册并登录' }}
           </button>
         </el-form>
@@ -174,14 +242,6 @@ async function submit() {
             已有账号？
             <button type="button" class="link-btn" @click="switchMode('login')">直接登录</button>
           </template>
-        </p>
-
-        <!-- 注册即视为同意平台政策 -->
-        <p v-if="mode === 'register'" class="agree">
-          注册即表示你已阅读并同意
-          <RouterLink to="/terms" target="_blank" rel="noopener">《用户协议》</RouterLink>
-          与
-          <RouterLink to="/privacy" target="_blank" rel="noopener">《隐私政策》</RouterLink>
         </p>
 
         <!-- 仅开发/显式演示构建展示；正式交付构建不带演示入口 -->
@@ -390,7 +450,8 @@ async function submit() {
 .submit-btn:disabled {
   background: var(--c-pink-soft);
   color: var(--c-pink);
-  cursor: progress;
+  /* 表单未填完 / 未勾协议时也是禁用态，用 not-allowed 而不是进度光标 */
+  cursor: not-allowed;
 }
 
 .submit-btn:focus-visible {
@@ -424,19 +485,34 @@ async function submit() {
   border-radius: 4px;
 }
 
-.agree {
-  margin: 14px 0 0;
+/* 协议勾选：字号与表单小字一致，长文案允许换行 */
+.agree-item {
+  margin-bottom: 14px;
+}
+
+.agree-item :deep(.el-checkbox) {
+  height: auto;
+  align-items: flex-start;
+  white-space: normal;
+}
+
+.agree-item :deep(.el-checkbox__input) {
+  margin-top: 3px;
+}
+
+.agree-item :deep(.el-checkbox__label) {
   font-size: 12px;
   line-height: 1.7;
   color: var(--c-text-3);
+  white-space: normal;
 }
 
-.agree a {
+.agree-item :deep(a) {
   color: var(--c-pink);
   text-decoration: none;
 }
 
-.agree a:hover {
+.agree-item :deep(a:hover) {
   text-decoration: underline;
 }
 
