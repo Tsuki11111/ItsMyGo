@@ -1386,6 +1386,7 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
 | POST | `/internal/agent/actions/urge-shipment/send` | `X-Agent-Ticket` | `{actionNo}` | `AgentActionView` |
 | POST | `/internal/agent/actions/urge-refund` | `X-Agent-Ticket` | `{orderNo}` | `AgentActionView` |
 | POST | `/internal/agent/actions/urge-refund/send` | `X-Agent-Ticket` | `{actionNo}` | `AgentActionView` |
+| POST | `/internal/agent/watches` | `X-Agent-Ticket` | `{orderNo, event}`（`event` ∈ `SHIPPED` / `REFUNDED`） | `AgentWatchView` |
 
 - 商品搜索：`sort` 取 `recommend`（默认，有货优先 + 销量/评分）/ `sales` /
   `price_asc` / `price_desc` / `newest`；`limit` 默认 5、上限 10。
@@ -1420,6 +1421,14 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
 - `/actions/urge-shipment/send`、`/actions/urge-refund/send` 仅为升级前遗留
   `PENDING_CONFIRM` 草稿的确认链路保留；V49 已把旧催办草稿统一置 `CANCELLED`，
   新流程不再调用。这两个接口只给 agent 用，浏览器不能直接调用。
+- **订单进展关注（M32）**：`/internal/agent/watches` 只落关注，不执行订单动作；
+  `event=SHIPPED` 要求订单当前 `PAID`，`event=REFUNDED` 要求当前 `REFUNDING`；
+  已到达目标状态（已发货 / 已退款）、已取消或状态不可达时返回 400 + 可读原因；
+  同一用户 + 订单 + `event` 已有 `PENDING` 关注时直接返回原记录（幂等）。
+  返回 `AgentWatchView{actionNo, orderNo, event, status, expiresAt}`；会话 id 取自
+  `X-Agent-Ticket`，模型不能指定。关注触发后 Java 经 gRPC 内部事件
+  `order-watch-fired` 让 agent 写一条 assistant 历史；退款完成另发
+  `AGENT_FOLLOWUP` 通知（发货复用 `ORDER_SHIPPED`）。
 
 - 票据由 Java 在每次 `POST /api/agent/converse` 时签发：
   Redis `its-my-go:agent:tool-ticket:{uuid}`，TTL 10 分钟；
@@ -1880,6 +1889,7 @@ specText, unitPrice, quantity, refundAmount, createdAt`
 
 `ORDER_PAID` / `URGE_SHIPMENT` / `URGE_REFUND` / `AFTER_SALE_APPLIED` / `AFTER_SALE_RESULT`（商家）；
 `ORDER_SHIPPED`（下单顾客，link `/order/{id}`）；
+`AGENT_FOLLOWUP`（已建立订单关注的顾客，退款完成时发送，link `/messages/agent?sessionId=...`）；
 `AFTER_SALE_RESULT`（售后申请顾客，link `/after-sale/{id}`，与商家侧同类型、不同接收人）；
 `MERCHANT_APPLY` / `AGENT_EVAL_DONE`（管理员）。平台自营店的商家侧通知发给全部管理员。
 

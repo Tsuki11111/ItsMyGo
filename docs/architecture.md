@@ -148,6 +148,13 @@ MQ 不可用时 `OrderTimeoutScanJob` 兜底。`CREATING` 超时由新的扫描�
 动作类：agent 只 `prepare` → Java 落 `agent_actions` → 用户点确认 → Java 用快照执行 →
 触发内部事件（`order-confirmed` / `urge-*-confirmed`）→ agent 写一条 assistant 消息。
 
+关注类（M32）：催办成功 / 用户明确要求「有进展告诉我」→ Java 落
+`agent_actions(ORDER_WATCH, PENDING)` → 订单状态提交后发 `OrderStatusChangedEvent` →
+`AgentOrderWatchService` → 内部事件 `order-watch-fired` → agent 按订单快照模板写一条
+assistant 消息；退款完成另发 `AGENT_FOLLOWUP` 通知。关注单 7 天过期，删除会话即取消。
+前端在会话打开且非流式时每 **10 秒**刷新一次历史；通知链接
+`/messages/agent?sessionId=…` 直接选中对应会话。
+
 ### 3.4 模块划分
 
 包结构、每层的类清单与职责见 [HANDOFF.md](../HANDOFF.md) §3.1；
@@ -418,6 +425,7 @@ GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自�
 | agent → Java | `POST /internal/agent/orders/query` | 查当前用户订单（含物流摘要，**无 PII**） |
 | agent → Java | `POST /internal/agent/catalog/products`、`GET /internal/agent/catalog/all\|categories\|addresses` | 商品目录 / 分类 / 收货地址 |
 | agent → Java | `POST /internal/agent/actions/order|refund|urge-shipment|urge-refund`（及 `/send`） | 准备草稿 / 执行发送 |
+| agent → Java | `POST /internal/agent/watches` | 建立订单进展关注（M32；`{orderNo, event}`，会话取自票据） |
 
 - 全部 `permitAll`、只在内网、**票据是唯一用户身份**；不要把 `/internal/agent/**` 暴露公网。
 - 工具回调失败必须返回可读字符串 / 明确错误，让 agent 能转述，而不是中断整轮。
@@ -429,6 +437,9 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
   → 用户在聊天卡片确认 → Java 用服务端快照执行（参数不来自模型）
   → Java 触发内部事件（order-confirmed / urge-shipment-confirmed / urge-refund-confirmed）
   → agent 执行图：调 Java 发送工具（或直接生成回复）→ 写一条 assistant 历史
+
+订单关注（M32）：订单状态提交后 → Java 触发内部事件 order-watch-fired
+  → agent 不进模型，按订单快照模板写一条 assistant 历史（不写用户消息）
 ```
 
 **红线**：工具返回文本必须写明「尚未下单 / 尚未提交 / 草稿已生成」；模型不许声称已执行；
@@ -485,6 +496,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | JWT 只放 userId | 角色变更立即生效（含禁用 / 审核通过） | 每次请求多一次身份推导（带 60 秒缓存） |
 | 图片同源相对路径 | 换 IP / 换域名不裂图 | 反代规则成为部署必需项 |
 | AI 客服走 gRPC + 内部回调 | 浏览器不触达 agent，模型不持有身份 | 多一层票据与事件映射；agent 必须在内网 |
+| 订单关注复用 `agent_actions` + 状态事件 | 不新增表；关注单有归属、过期、审计；agent 不轮询订单 | 多一个 `ORDER_WATCH` 类型与 `PENDING` 状态；进程内事件需扫描兜底 |
 | 动作 prepare / 确认 / Java 执行 | 资损风险不在模型手里 | 多一套 `agent_actions` 状态机与内部事件 |
 | 售后单独立模型 | 一个订单可有多条售后 / 支持按项部分退款 / 保留处理时间线 | 多两张表 + 状态机；与旧整单退款并存一段时间 |
 | 部分退款优惠等比分摊、整单退完才退券 | 金额可解释、避免券重复使用 | 尾差要靠「最后一次退款」兜住；用户看到的退款额可能不是整项原价 |
@@ -495,7 +507,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ---
 
-## 6. 决策记录（D1–D56）
+## 6. 决策记录（D1–D57）
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
@@ -555,6 +567,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | D54 | 删除会话走**新增 gRPC `DeleteSession`（additive，两仓库 proto 同步）**：agent 侧清 `chat_message` + `chat_session` 归属 + 检查点线程，Java 侧取消该会话 `PENDING_CONFIRM` 动作并删 `agent_sessions`；`query_runs` 保留；会话正在回复中禁止删除（Java `activeStreams` → 429）；前端「新会话」用 localStorage 标记，跨路由重进不恢复旧会话 | 删除要跨 agent 与 Java 两侧一致执行，HTTP 管理通道只认访问密钥、拿不到顾客身份，放 gRPC 才能复用 `x-user-id` 归属校验；`query_runs` 是内部审计与知识缺口报表的数据源，删会话不应连带销毁运营数据；删除不可恢复，二次确认与流式保护先于便利性；新会话标记修复「离开页面再回来又被恢复成旧会话」的错误续聊 | 2026-12-06 落地 |
 | D55 | AI 客服对话的流式生命周期归**应用级 store**（`frontend/src/stores/agentChat.ts`），`AgentChatPanel` 只做视图；路由切换 / 面板卸载**不 abort、不调 Stop**，回答继续在后台生成；登出时 `reset()` 中止并清空；**不把流放到全局 SSE** | 面板随路由和消息工作台切换挂载 / 卸载，而 Java 侧一旦 SSE 断开就会 `CancellableContext.cancel` + gRPC `Stop`，把流放在组件里等于「切页面 = 取消回答」。对话是用户级状态，不是页面级状态，和 `chat` / `badge` store 一样应常驻；但只有一条 HTTP 流，不引入全局 SSE 的连接池问题。登出必须清空，避免同一标签换账号后看到上一个用户的消息 | 2026-12-06 落地 |
 | D56 | 催发货 / 催退款**免确认**：Java 在 prepare 内完成校验与发送，动作直接落 `SUCCEEDED / FAILED`；两类统一只发 `notifications` 平台通知（`URGE_SHIPMENT` / `URGE_REFUND`），不写顾客—商家会话；升级前遗留的 `PENDING_CONFIRM` 催办草稿由 V49 一次性置 `CANCELLED`。商家端全局催办提示条**复用通知列表轮询**（10s + 回前台立即刷新），只展示最新一条未读催办通知，按创建时间 60 秒窗口自动消失，点击已读并跳订单页；**不加库、表、后端接口** | 催办是低危、可重复的提醒动作，用户明确要求去掉二次确认；发送留在 Java 的 prepare 内而不是再走 gRPC 内部事件，少一次跨进程往返，且工具返回时已是最终状态，agent 当轮就能如实回复。两类催办统一走通知，是因为平台通知有幂等键、未读角标和跳转链接，而站内聊天消息只适合顾客—商家对话，不适合平台代催。提示条复用现有通知读接口与 60 秒窗口，避免为一次性 UI 新建表；离线不补弹保证「最多存在 1 分钟」不被历史通知破坏 | 2026-12-06 落地（V49） |
+| D57 | 订单进展主动回访复用 `agent_actions` 做**关注单**：新增类型 `ORDER_WATCH` 与等待状态 `PENDING`，`payload_json` 存目标状态 / 会话 / 目标文案，`expires_at` 7 天；催办成功后 Java 自动建关注（best-effort，失败不影响催办），用户说「发货了告诉我」时由 agent `watch_order` 调 `POST /internal/agent/watches` 建关注。`OrderServiceImpl.transition` 发 `OrderStatusChangedEvent`，`@TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)` 交给专用线程池；`AgentOrderWatchService` 以 CAS `PENDING→EXECUTING` 防重，经现有 gRPC 内部事件 `order-watch-fired` 让 agent 用固定模板把回访写入原会话（以 `watchActionNo` 幂等），成功后 `SUCCEEDED`；失败有限重试，`@Scheduled` + Redis 锁的扫描任务兜底漏发 / 过期、目标不可达时提前 `CANCELLED`。发货复用 `ORDER_SHIPPED` 通知，退款完成在消息写入成功后新增 `AGENT_FOLLOWUP` 通知并链接 AI 会话；删除会话时未触发关注一并取消；触发前再校验会话归属，不存在则置 `CANCELLED`，不重建已删除会话；`GET /api/agent/actions` 不返回 `ORDER_WATCH`，关注单不渲染成聊天动作卡。不新增表 / 迁移，也不新增 gRPC RPC | 关注是「等待外部事件」而不是「等用户确认」，复用 `agent_actions` 直接获得归属、审计、过期与状态机，避免为一次性功能建表；事件驱动让 agent 不必轮询订单；内部事件复用现有 gRPC 通道，agent 拥有 `chat_message` 和话术，Java 只提供事实快照与触发。模板而非自由生成，保证发货 / 退款事实不被编造。发货已有 `ORDER_SHIPPED`，不重复发；退款完成原本没有顾客通知，补 `AGENT_FOLLOWUP` 是缺口最小的做法。当前单实例 + 进程内事件，扫描兜底覆盖漏发；多实例 / 跨进程可靠投递留给 MQ / outbox | 设计完成（2026-12-06），待实现 |
 
 **三条业务红线**（做任何功能都成立）：
 
@@ -594,6 +607,8 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | 下单异步补账无 Outbox | MQ 发送失败/消息丢失时，靠 `CREATING` 超时扫描重投兜底，非严格一次 | 最坏延迟 = 扫描间隔（默认 2 分钟内重投）；接受“至少一次”语义 |
 | `CREATING` 期间体验 | 订单可查但不可支付/取消，前端需轮询 | 正常窗口毫秒~秒级；补账失败会转 `CREATE_FAILED` 并显示原因 |
 | async=false 降级模式 | 与异步模式是两条代码路径，测试需覆盖两者 | 默认测试用降级模式保持旧行为；异步路径单独测消费逻辑 |
+| 订单关注走进程内事件 | 订单状态提交后若进程退出，可能漏发，靠定时扫描兜底；多实例没有跨进程投递 | 当前单实例可接受；扩容时改 MQ / outbox，关注单本身已在 DB |
+| 关注扫描无专用索引 | `ORDER_WATCH` 扫描按 type/status 过滤，数据量大时是全表扫 | 当前 `agent_actions` 量小；真要做大需评估新增索引（属 schema 变更） |
 
 ---
 
