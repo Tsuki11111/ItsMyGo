@@ -4012,9 +4012,17 @@ DELETE /api/agent/sessions/{sessionId}
   ReadableStream 解析 SSE（可带 Authorization，不用 EventSource），只认
   `session-updated`；`ChatCenter` 在客服页挂载时订阅，收到后
   `agentStore.refreshSessions()`，若 `sessionId` 等于当前会话再 `refreshHistory`；
+  更新不属于当前会话时**不切换当前对话**，`ElNotification` 弹站内提示「另一个 AI
+  会话有新消息」，点击 `router.push({ path: '/user/messages/agent', query: { sessionId } })`
+  直达该会话；同一会话 15 秒内只提示一次（重连补发不刷屏）。
   断线 3 秒重连，离开聊天页 abort；10 秒轮询保留兜底。
+- 跨会话场景的来源：`AgentOrderWatchServiceImpl.refreshWatch` 会把已有待触发关注
+  **刷新到最近一次催办的会话**——用户在会话 A 建关注、再到会话 B 催同一笔时，
+  回访会写入 B。此时 A 的聊天框不能出现 B 的消息，站内提示是正确做法。
 
 **限制**：单实例内存注册表，多实例部署时跨实例事件不广播（与 D55 同口径）；已记录在 HANDOFF。
 
 **验证**：`AgentSessionEventServiceTest` 3 条（订阅收到事件 / 按用户隔离 / 未登录 401）；
-联合栈实测见 HANDOFF。
+`AgentOrderWatchTest` 新增「订单状态事件 → 关注投递 → SSE 帧」整链 1 条；前端
+`ChatCenter.sessionEvents.spec.ts` 3 条（跨会话弹提示 + 点击导航 / 当前会话只刷新 /
+15 秒去重）；联合栈实测见 HANDOFF。

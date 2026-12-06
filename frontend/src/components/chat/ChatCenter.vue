@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import ChatWindow from '@/components/chat/ChatWindow.vue'
 import ConversationList from '@/components/chat/ConversationList.vue'
 import AgentChatPanel from '@/components/chat/AgentChatPanel.vue'
@@ -341,6 +341,29 @@ let sessionEventsController: AbortController | null = null
 let sessionEventsTimer: number | undefined
 let sessionEventsClosed = false
 
+/* 主动消息落在别的会话时（如催退款后回访被刷新到新会话），
+   当前聊天框内容不会变，弹站内提示让用户一键直达，而不是等系统通知。
+   同一会话 15 秒内只提示一次，避免重连补发时刷屏。 */
+let lastNoticeSessionId = ''
+let lastNoticeAt = 0
+
+function notifyOtherAgentSession(sessionId: string) {
+  const now = Date.now()
+  if (sessionId === lastNoticeSessionId && now - lastNoticeAt < 15_000) return
+  lastNoticeSessionId = sessionId
+  lastNoticeAt = now
+  const notification = ElNotification({
+    title: '买小购',
+    message: '您的另一个 AI 会话有新消息，点击查看',
+    type: 'info',
+    duration: 8_000,
+    onClick: () => {
+      notification.close()
+      void router.push({ path: `${basePath}/agent`, query: { sessionId } })
+    },
+  })
+}
+
 async function connectSessionEvents() {
   if (sessionEventsClosed || props.mode !== 'CUSTOMER') return
   const controller = new AbortController()
@@ -348,9 +371,11 @@ async function connectSessionEvents() {
   try {
     await subscribeAgentEvents((sessionId) => {
       void agentStore.refreshSessions()
-      // 只刷新当前打开的会话；其它会话的更新由列表体现，点进去时再加载
+      // 正打开这个会话：直接刷新聊天框；打开的是别的会话或不在 AI 页面：弹提示
       if (agentActive.value && agentStore.sessionId === sessionId) {
         void agentStore.refreshHistory(sessionId)
+      } else {
+        notifyOtherAgentSession(sessionId)
       }
     }, controller.signal)
   } catch {
