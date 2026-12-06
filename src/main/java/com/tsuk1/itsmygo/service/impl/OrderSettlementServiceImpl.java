@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.common.cart.CartCountCache;
+import com.tsuk1.itsmygo.common.cart.CartChangedEvent;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutPublisher;
 import com.tsuk1.itsmygo.entity.Order;
@@ -17,10 +17,9 @@ import com.tsuk1.itsmygo.mapper.UserCouponMapper;
 import com.tsuk1.itsmygo.service.OrderSettlementService;
 import com.tsuk1.itsmygo.service.StockService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,7 +47,7 @@ public class OrderSettlementServiceImpl implements OrderSettlementService {
     private final CartItemMapper cartItemMapper;
     private final StockService stockService;
     private final OrderTimeoutPublisher orderTimeoutPublisher;
-    private final CartCountCache cartCountCache;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderSettlementServiceImpl(OrderMapper orderMapper,
                                       OrderItemMapper orderItemMapper,
@@ -58,7 +57,7 @@ public class OrderSettlementServiceImpl implements OrderSettlementService {
                                       CartItemMapper cartItemMapper,
                                       StockService stockService,
                                       OrderTimeoutPublisher orderTimeoutPublisher,
-                                      CartCountCache cartCountCache) {
+                                      ApplicationEventPublisher eventPublisher) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.skuMapper = skuMapper;
@@ -67,7 +66,7 @@ public class OrderSettlementServiceImpl implements OrderSettlementService {
         this.cartItemMapper = cartItemMapper;
         this.stockService = stockService;
         this.orderTimeoutPublisher = orderTimeoutPublisher;
-        this.cartCountCache = cartCountCache;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -126,8 +125,8 @@ public class OrderSettlementServiceImpl implements OrderSettlementService {
         // ④ 清购物车：只删事件里快照的行 ID，避免误删后来加入的商品
         if (cartItemIds != null && !cartItemIds.isEmpty()) {
             cartItemMapper.deleteBatchIds(cartItemIds);
-            // 角标缓存删两次：先删保证事务内后续读取不会命中旧值；
-            // 提交后再删，覆盖「删缓存后、提交前」被并发读重建的窗口
+            // 角标缓存的失效统一交给 CartBadgeEvictListener，在事务提交后执行；
+            // 提交前读到的仍是旧缓存，对应旧库状态，不存在「缓存比库新」
             Set<Long> userIds = new LinkedHashSet<>();
             for (Order order : won) {
                 if (order.getUserId() != null) {
@@ -135,30 +134,14 @@ public class OrderSettlementServiceImpl implements OrderSettlementService {
                 }
             }
             for (Long userId : userIds) {
-                cartCountCache.evict(userId);
+                eventPublisher.publishEvent(new CartChangedEvent(userId));
             }
-            evictCartCountAfterCommit(userIds);
         }
 
         // ⑤ 事务提交后才发超时关单消息
         orderTimeoutPublisher.publishAfterCommit(won);
         log.info("下单补账完成: orderIds={} skuCount={}", wonIds, skuQuantities.size());
         return won;
-    }
-
-    private void evictCartCountAfterCommit(Set<Long> userIds) {
-        if (userIds.isEmpty() || !TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        List<Long> snapshot = List.copyOf(userIds);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                for (Long userId : snapshot) {
-                    cartCountCache.evict(userId);
-                }
-            }
-        });
     }
 
     @Override

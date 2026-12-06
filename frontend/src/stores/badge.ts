@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { fetchBadges } from '@/api/badge'
 import { fetchCouponCenter } from '@/api/coupon'
 import { fetchCartCount } from '@/api/cart'
 import { getToken } from '@/api/http'
@@ -58,8 +59,28 @@ export const useBadgeStore = defineStore('badge', () => {
     void refreshCoupons()
   }
 
+  /**
+   * 一轮刷新：登录用户走聚合接口 `/api/badges` 一次拿齐三个角标；
+   * 未登录只刷新可领券数量（领券中心匿名可看），购物车与消息保持 0。
+   * 失败时保留上一次的值，拦截器已提示过。
+   */
   async function refreshAll() {
-    await Promise.all([refreshCoupons(), refreshCart(), useChatStore().refreshUnread()])
+    const user = useUserStore()
+    if (!getToken() || !user.isLoggedIn) {
+      cartCount.value = 0
+      await refreshCoupons()
+      return
+    }
+    try {
+      const badges = await fetchBadges()
+      cartCount.value = badges.cartCount
+      claimableCoupons.value = badges.claimableCoupons
+      const chat = useChatStore()
+      chat.setUnreadFor('CUSTOMER', badges.chat.customerUnread)
+      chat.setUnreadFor('MERCHANT', badges.chat.merchantUnread)
+    } catch {
+      // 保留上一次的值，下一轮再试
+    }
   }
 
   function startPolling() {

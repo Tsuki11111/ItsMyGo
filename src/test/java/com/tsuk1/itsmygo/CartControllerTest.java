@@ -8,6 +8,8 @@ import com.tsuk1.itsmygo.dto.ProductRequest;
 import com.tsuk1.itsmygo.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.concurrent.TimeUnit;
@@ -158,8 +160,13 @@ class CartControllerTest extends ApiTestBase {
     /**
      * 角标只服务 30 秒轮询，是购物车最热的读路径：
      * 第一次读建缓存，之后的写操作必须把它删掉，否则角标会停在旧值。
+     *
+     * <p>不走测试事务（{@code NOT_SUPPORTED}）：缓存失效监听器挂在「事务提交后」，
+     * 测试事务一直回滚就等不到 afterCommit，测不到失效。代价是这条用例的数据
+     * 会留在测试库（用户名带纳秒戳，不会和其他用例冲突）。</p>
      */
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void cartCountIsCachedAndInvalidatedOnWrites() throws Exception {
         String admin = adminToken("adm" + System.nanoTime());
         String username = "c" + System.nanoTime();

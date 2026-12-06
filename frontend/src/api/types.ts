@@ -204,6 +204,16 @@ export interface CartCountView {
   count: number
 }
 
+/**
+ * 顶栏角标聚合：登录后 30s 轮询一次拿全部计数。
+ * 各域自己的接口（购物车 / 聊天 / 领券中心）仍保留给明细页。
+ */
+export interface BadgeView {
+  cartCount: number
+  chat: ChatUnreadView
+  claimableCoupons: number
+}
+
 export interface LotteryPrizePublicView {
   id: number
   name: string

@@ -285,6 +285,9 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
   注册需二次确认密码，并勾选《用户协议》《隐私政策》后才能提交（链接新标签打开，
   点击不会误切换勾选）；页脚演示账号上线前要拿掉
 - 用户中心 `/user` 是嵌套路由 + `meta.requiresAuth` 守卫；订单页六个 Tab 是一个列表按状态筛
+- 顶栏角标：登录后前端 30 秒轮询 `GET /api/badges` 一次拿齐购物车 / 消息未读 / 可领券；
+  购物车角标缓存失效走 Spring 事务事件（`CartChangedEvent` → `CartBadgeEvictListener`，
+  `AFTER_COMMIT` + `fallbackExecution`：有事务的写路径提交后删，无事务的写路径立即删）
 
 ### 3.5 会话内表单协议（refund_reason，2026-11-07）
 

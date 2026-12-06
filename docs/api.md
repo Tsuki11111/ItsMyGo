@@ -509,6 +509,7 @@ Authorization: Bearer <token>
 | 方法 | 路径 | 权限 | 请求 | 返回 |
 |---|---|---|---|---|
 | GET | `/api/user/profile` | 登录 | — | `ProfileView` |
+| GET | `/api/badges` | 登录 | — | `BadgeView`（`cartCount` + `chat{customerUnread, merchantUnread}` + `claimableCoupons`） |
 | PUT | `/api/user/profile` | 登录 | `{nickname, phone?}` | `ProfileView` |
 | PUT | `/api/user/password` | 登录 | `{oldPassword, newPassword}` | `null` |
 | POST | `/api/user/admin-invitation/accept` | 登录 | `{token}` | `null`（角色变为 ADMIN，需重新登录） |
@@ -516,6 +517,9 @@ Authorization: Bearer <token>
 
 - 改密码：`newPassword` 同样要求 **8–64 位且含字母和数字**；旧密码只要求正确，
   兼容历史弱密码。成功后服务端不吊销 JWT，前端应主动退出登录。
+- 顶栏角标：登录后前端每 30 秒轮询一次 `/api/badges` 拿齐购物车数量、消息未读与可领券
+  数量；各域自己的 `/api/cart/count`、`/api/chat/unread-count`、`/api/coupons` 仍保留给
+  明细页。未登录时前端只刷新可领券数量（领券中心匿名可看）。
 - 接受管理员邀请：要求当前登录用户就是邀请目标；邀请必须已由另一位管理员批准。
   成功后角色改为 ADMIN，旧 JWT 仍是 CUSTOMER，**必须重新登录**；token 一次性。
 - 头像：jpg/jpeg/png/gif/webp，≤2MB，存 MinIO `avatars/`；限流 10 次/分钟/用户。

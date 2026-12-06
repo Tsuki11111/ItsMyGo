@@ -2,6 +2,7 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
+import com.tsuk1.itsmygo.common.cart.CartChangedEvent;
 import com.tsuk1.itsmygo.common.cart.CartCountCache;
 import com.tsuk1.itsmygo.common.cart.CartCountSnapshot;
 import com.tsuk1.itsmygo.common.exception.BizException;
@@ -19,6 +20,7 @@ import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.service.CartService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -42,15 +44,17 @@ public class CartServiceImpl implements CartService {
     private final ProductSkuMapper skuMapper;
     private final MerchantMapper merchantMapper;
     private final CartCountCache cartCountCache;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CartServiceImpl(CartItemMapper cartItemMapper, ProductMapper productMapper,
                            ProductSkuMapper skuMapper, MerchantMapper merchantMapper,
-                           CartCountCache cartCountCache) {
+                           CartCountCache cartCountCache, ApplicationEventPublisher eventPublisher) {
         this.cartItemMapper = cartItemMapper;
         this.productMapper = productMapper;
         this.skuMapper = skuMapper;
         this.merchantMapper = merchantMapper;
         this.cartCountCache = cartCountCache;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -80,7 +84,7 @@ public class CartServiceImpl implements CartService {
         }
 
         cartItemMapper.addQuantity(userId, product.getId(), sku.getId(), request.quantity());
-        cartCountCache.evict(userId);
+        eventPublisher.publishEvent(new CartChangedEvent(userId));
         return list(userId);
     }
 
@@ -101,7 +105,7 @@ public class CartServiceImpl implements CartService {
         item.setQuantity(Math.min(request.quantity(), MAX_QUANTITY));
         item.setSelected(Boolean.TRUE.equals(request.selected()) ? 1 : 0);
         cartItemMapper.updateById(item);
-        cartCountCache.evict(userId);
+        eventPublisher.publishEvent(new CartChangedEvent(userId));
         return list(userId);
     }
 
@@ -109,7 +113,7 @@ public class CartServiceImpl implements CartService {
     public CartView remove(Long userId, Long itemId) {
         requireOwned(userId, itemId);
         cartItemMapper.deleteById(itemId);
-        cartCountCache.evict(userId);
+        eventPublisher.publishEvent(new CartChangedEvent(userId));
         return list(userId);
     }
 
