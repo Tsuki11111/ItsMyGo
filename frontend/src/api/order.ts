@@ -40,6 +40,8 @@ export interface OrderQuery {
   previewLimit?: number
   /** 逗号分隔的订单状态名，如 `PAID,SHIPPED`；不传表示全部 */
   status?: string
+  /** `after-sale`：退款/售后范围（订单状态 REFUNDING/REFUNDED 或存在有效售后单），此时忽略 status */
+  scope?: string
 }
 
 export function fetchOrders(query: OrderQuery = {}): Promise<PageResponse<OrderView>> {

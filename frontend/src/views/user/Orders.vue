@@ -12,14 +12,16 @@ const router = useRouter()
 /**
  * 七个入口本质是**同一个订单列表按状态筛**。
  * 「买过」= 付过款且没取消；「待评价」在没有评价系统前只能映射到已完成订单，页面上会明说。
+ * 「退款/售后」不能只按订单状态筛：售后单是独立模型（订单状态仍是待收货），
+ * 所以用 scope=after-sale 让后端把「有有效售后单」的订单也带回来。
  */
-const TABS = [
-  { key: 'all', label: '全部', status: undefined as string | undefined },
+const TABS: { key: string; label: string; status?: string; scope?: string }[] = [
+  { key: 'all', label: '全部' },
   { key: 'pending', label: '待付款', status: 'PENDING_PAYMENT' },
   { key: 'to_ship', label: '待发货', status: 'PAID' },
   { key: 'to_receive', label: '待收货', status: 'SHIPPED' },
   { key: 'bought', label: '买过', status: 'PAID,SHIPPED,COMPLETED,REFUNDING,REFUNDED' },
-  { key: 'aftersale', label: '退款/售后', status: 'REFUNDING,REFUNDED' },
+  { key: 'aftersale', label: '退款/售后', scope: 'after-sale' },
   { key: 'review', label: '待评价', status: 'COMPLETED' },
 ]
 
@@ -44,6 +46,7 @@ async function load() {
       page: page.value,
       size,
       status: current.value.status,
+      scope: current.value.scope,
     })
     orders.value = result.records
     total.value = result.total
@@ -71,6 +74,17 @@ function onPageChange(next: number) {
 function openReview(item: OrderItem) {
   reviewItem.value = item
   reviewVisible.value = true
+}
+
+/**
+ * 售后单状态摘要：订单状态只有单值（如「待收货」），售后状态单独标注，
+ * 让用户明白这条订单为什么会出现在「退款/售后」里；订单本身已退款时不重复标。
+ */
+function afterSaleBadge(view: OrderView): string {
+  if (!view.afterSale) return ''
+  if (view.order.status === 'REFUNDED') return ''
+  if (view.afterSale.status === 'REFUNDED') return '售后已退款'
+  return `售后中 · ${view.afterSale.statusLabel}`
 }
 
 function formatTime(value: string): string {
@@ -103,6 +117,9 @@ function formatTime(value: string): string {
             <span class="order-no">{{ order.order.orderNo }}</span>
             <span class="order-time">{{ formatTime(order.order.createdAt) }}</span>
             <span class="status">{{ order.statusLabel }}</span>
+            <span v-if="afterSaleBadge(order)" class="after-sale-badge">
+              {{ afterSaleBadge(order) }}
+            </span>
           </div>
 
           <div class="card-body">
@@ -244,6 +261,16 @@ function formatTime(value: string): string {
   margin-left: auto;
   font-weight: 600;
   color: var(--c-text);
+}
+
+/* 售后单状态是订单状态的附加信息，用浅色小标签，不抢主状态 */
+.after-sale-badge {
+  padding: 1px 8px;
+  font-size: 11.5px;
+  color: var(--c-pink);
+  background: var(--c-pink-tint);
+  border-radius: var(--radius-tag);
+  white-space: nowrap;
 }
 
 .card-body {

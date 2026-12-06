@@ -3861,3 +3861,33 @@ DELETE /api/agent/sessions/{sessionId}
 - 联合栈浏览器实测：新会话跨页面重挂载保持空白；历史列表删除当前会话 → 确认弹窗 →
   DELETE 200 → 列表刷新、面板回到新会话；删除后 `GET /api/agent/history` 返回 404
   「会话不存在」；取消删除时会话保留。
+
+### 3.62 订单列表「退款/售后」范围（2026-12-06，D58）
+
+**问题**：售后单独立建模（§3.35 / D16）后，申请售后不会改订单状态（例如订单 838
+仍是「待收货」，售后单「待审核」），而顾客端「退款/售后」标签此前只按订单状态
+`REFUNDING,REFUNDED` 筛，导致有售后单的订单在这个标签下「看不见」。
+
+**实现**：
+
+- 接口：`GET /api/orders` 新增 `scope=after-sale`（`OrderController` →
+  `OrderService.pageForCustomer(..., scope)`）。SQL 条件：
+  `status IN ('REFUNDING','REFUNDED')` **或**
+  `EXISTS (SELECT 1 FROM after_sales a WHERE a.order_id = orders.id AND a.status IN (...))`。
+  传 `scope` 时忽略 `status`；其他标签行为不变。
+- **有效售后单** = `PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` / `REFUNDED`；
+  `REJECTED` / `CANCELLED` 不算（售后未成立，只在「我的售后」留档）。
+- **订单状态保持单值**：不改 `orders.status`、不新增订单状态。`OrderView` 新增
+  `afterSale {status, statusLabel} | null`（仅列表接口带值，详情为 null，详情页已有
+  「售后记录」区块）。
+- 批量：`AfterSaleService.effectiveStatusesByOrder(orderIds)` 每页一次查 `after_sales`，
+  按「进行中优先、同优先级取最新」挑选；订单模块经服务契约取值，不直接访问售后表，
+  避免 N+1 与跨模块耦合。
+- 前端 `Orders.vue`：`aftersale` 标签改为传 `scope: 'after-sale'`；卡片在订单状态旁
+  显示小标签：进行中 →「售后中 · {售后单状态}」，仅已退款 →「售后已退款」，
+  订单本身 `REFUNDED` 时不重复标。
+
+**验证**：`AfterSaleControllerTest` 新增 2 条（`SHIPPED` + 待审核售后单出现在
+`scope=after-sale` 且带 `afterSale`；撤销后消失；`REFUNDING` 订单仍出现且
+`afterSale=null`），`OrderControllerTest` 33 条、前端 Vitest 77 条全绿；浏览器实测
+`/user/orders?tab=aftersale` 显示订单 838（待收货）+「售后中 · 待审核」。

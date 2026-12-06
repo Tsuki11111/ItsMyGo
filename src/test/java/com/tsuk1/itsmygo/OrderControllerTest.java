@@ -667,7 +667,8 @@ class OrderControllerTest extends ApiTestBase {
                 Mockito.mock(OrderSettlementService.class),
                 Mockito.mock(ChatService.class),
                 Mockito.mock(com.tsuk1.itsmygo.service.NotificationService.class),
-                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
+                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
+                Mockito.mock(com.tsuk1.itsmygo.service.AfterSaleService.class));
 
         PageResponse<OrderView> result = service.pageForCustomer(
                 currentUserId(token), 1, 10, 3);

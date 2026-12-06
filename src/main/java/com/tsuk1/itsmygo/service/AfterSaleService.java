@@ -7,9 +7,12 @@ import com.tsuk1.itsmygo.dto.AfterSaleRejectRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleShipRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleStatsView;
 import com.tsuk1.itsmygo.dto.AfterSaleView;
+import com.tsuk1.itsmygo.dto.OrderView;
 import com.tsuk1.itsmygo.dto.PageResponse;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 售后单（M30）：申请 / 审核 / 退货 / 退款 / 撤销 / 超时处理。
@@ -33,6 +36,15 @@ public interface AfterSaleService {
     AfterSaleView cancel(Long userId, Long id);
 
     AfterSaleView shipBack(Long userId, Long id, AfterSaleShipRequest request);
+
+    /**
+     * 订单列表用：批量取各订单的**有效售后单**状态摘要（订单模块不直接访问售后表）。
+     * 有效 = 进行中（待审核 / 待买家退货 / 待商家收货）或已退款；驳回 / 撤销不算。
+     * 一个订单有多条有效售后单时取进行中优先、同优先级取最新。
+     *
+     * @return orderId → 状态摘要；没有有效售后单的订单不出现在 map 里
+     */
+    Map<Long, OrderView.AfterSaleBrief> effectiveStatusesByOrder(Collection<Long> orderIds);
 
     /* ---------- 商家 ---------- */
 

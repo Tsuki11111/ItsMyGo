@@ -15,6 +15,7 @@ import com.tsuk1.itsmygo.dto.AfterSaleRejectRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleShipRequest;
 import com.tsuk1.itsmygo.dto.AfterSaleStatsView;
 import com.tsuk1.itsmygo.dto.AfterSaleView;
+import com.tsuk1.itsmygo.dto.OrderView;
 import com.tsuk1.itsmygo.dto.PageResponse;
 import com.tsuk1.itsmygo.entity.AfterSale;
 import com.tsuk1.itsmygo.entity.AfterSaleItem;
@@ -49,6 +50,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,6 +97,10 @@ public class AfterSaleServiceImpl implements AfterSaleService {
 
     private static final List<String> ALL_STATUSES = List.of(
             ST_PENDING_REVIEW, ST_WAITING_RETURN, ST_RETURN_SHIPPED, ST_REFUNDED, ST_REJECTED, ST_CANCELLED);
+
+    /** 订单列表「退款/售后」口径的有效售后状态：进行中 + 已退款；驳回 / 撤销表示售后未成立，不算 */
+    private static final List<String> EFFECTIVE_STATUSES = List.of(
+            ST_PENDING_REVIEW, ST_WAITING_RETURN, ST_RETURN_SHIPPED, ST_REFUNDED);
 
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
@@ -279,6 +286,39 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         afterSale.setShippedBackAt(LocalDateTime.now());
         afterSaleMapper.updateById(afterSale);
         return view(afterSale, itemsOf(id), null);
+    }
+
+    @Override
+    public Map<Long, OrderView.AfterSaleBrief> effectiveStatusesByOrder(Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Map.of();
+        }
+        // 整页一次查回所有有效售后单，避免每个订单查一次（N+1）
+        List<AfterSale> rows = afterSaleMapper.selectList(Wrappers.<AfterSale>lambdaQuery()
+                .in(AfterSale::getOrderId, orderIds)
+                .in(AfterSale::getStatus, EFFECTIVE_STATUSES)
+                // id 倒序：同优先级下先遇到的就是最新的一条
+                .orderByDesc(AfterSale::getId));
+        Map<Long, AfterSale> picked = new HashMap<>();
+        for (AfterSale row : rows) {
+            AfterSale current = picked.get(row.getOrderId());
+            // 进行中优先于已退款；同优先级保留先遇到（最新）的那条
+            if (current == null || statusRank(row.getStatus()) > statusRank(current.getStatus())) {
+                picked.put(row.getOrderId(), row);
+            }
+        }
+        Map<Long, OrderView.AfterSaleBrief> result = new HashMap<>();
+        for (Map.Entry<Long, AfterSale> entry : picked.entrySet()) {
+            String status = entry.getValue().getStatus();
+            result.put(entry.getKey(),
+                    new OrderView.AfterSaleBrief(status, STATUS_LABELS.get(status)));
+        }
+        return result;
+    }
+
+    /** 进行中的售后状态优先展示；已退款次之 */
+    private static int statusRank(String status) {
+        return ST_REFUNDED.equals(status) ? 1 : 2;
     }
 
     /* ==================== 商家 ==================== */

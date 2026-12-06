@@ -108,6 +108,14 @@ class AfterSaleControllerTest extends ApiTestBase {
         return objectMapper.readTree(body).path("data").path("id").asLong();
     }
 
+    /** 取订单的第一条明细 id（单商品订单直接用） */
+    private long firstOrderItemId(String token, long orderId) throws Exception {
+        String body = mockMvc.perform(get("/api/orders/" + orderId)
+                        .header("Authorization", bearer(token)))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).path("data").path("items").get(0).path("id").asLong();
+    }
+
     private int skuStock(long productId) {
         ProductSku sku = productSkuMapper.selectOne(Wrappers.<ProductSku>lambdaQuery()
                 .eq(ProductSku::getProductId, productId)
@@ -464,5 +472,69 @@ class AfterSaleControllerTest extends ApiTestBase {
                                 new AfterSaleReasonRequest(code, "改名", 5, 0))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value(0));
+    }
+
+    /* ==================== 订单列表「退款/售后」范围（2026-12-06） ==================== */
+
+    /**
+     * 「退款/售后」标签要包含**有有效售后单**的订单：售后申请后订单状态仍是待收货，
+     * 但按 scope=after-sale 能查到，并附带售后单状态；售后撤销后不再出现。
+     */
+    @Test
+    void orderListAfterSaleScopeCoversOpenAfterSaleOrders() throws Exception {
+        String admin = adminToken("as_scope_admin" + System.nanoTime());
+        String token = customerToken("as_scope" + System.nanoTime());
+        long product = createProductForTest(admin, "AS-S" + System.nanoTime(), "66.00", 5);
+        addToCart(token, product, 1);
+        long address = addressId(token);
+        long orderId = placeCartOrder(token, address);
+        pay(token, orderId);
+        ship(admin, orderId);
+
+        long afterSaleId = apply(token, orderId, "REFUND_ONLY", firstOrderItemId(token, orderId), 1);
+        // 售后申请不改变订单状态（订单状态只有单值）
+        assertThat(order(orderId).getStatus()).isEqualTo("SHIPPED");
+
+        mockMvc.perform(get("/api/orders").header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.records[0].order.status").value("SHIPPED"))
+                .andExpect(jsonPath("$.data.records[0].afterSale.status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.records[0].afterSale.statusLabel").value("待审核"));
+
+        mockMvc.perform(get("/api/orders?scope=after-sale").header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].order.id").value(orderId))
+                .andExpect(jsonPath("$.data.records[0].afterSale.status").value("PENDING_REVIEW"));
+
+        // 撤销后售后未成立，不再出现在「退款/售后」
+        mockMvc.perform(post("/api/after-sales/" + afterSaleId + "/cancel")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/orders?scope=after-sale").header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    /** 旧整单退款（REFUNDING）仍属于「退款/售后」范围，且没有售后单信息 */
+    @Test
+    void orderListAfterSaleScopeKeepsLegacyRefundingOrders() throws Exception {
+        String admin = adminToken("as_scope2_admin" + System.nanoTime());
+        String token = customerToken("as_scope2" + System.nanoTime());
+        long product = createProductForTest(admin, "AS-L" + System.nanoTime(), "30.00", 5);
+        addToCart(token, product, 1);
+        long address = addressId(token);
+        long orderId = placeCartOrder(token, address);
+        pay(token, orderId);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/refund")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"test\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/orders?scope=after-sale").header("Authorization", bearer(token)))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].order.id").value(orderId))
+                .andExpect(jsonPath("$.data.records[0].statusLabel").value("退款中"))
+                .andExpect(jsonPath("$.data.records[0].afterSale")
+                        .value(org.hamcrest.Matchers.nullValue()));
     }
 }

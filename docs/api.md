@@ -269,7 +269,11 @@ Authorization: Bearer <token>
 
 **OrderItem**：`id, orderId, productId, skuId, productName, productImage, specText, unitPrice, quantity, subtotal, createdAt, reviewed(可选)`
 
-**OrderView**：`{ order: Order, statusLabel: string, items: OrderItem[], itemCount: number }`
+**OrderView**：`{ order: Order, statusLabel: string, items: OrderItem[], itemCount: number, afterSale: {status, statusLabel} | null }`
+
+- `afterSale`（2026-12-06）：列表接口附带的**有效售后单摘要**（进行中优先、同优先级取最新；
+  驳回 / 撤销不算），`null` 表示没有。**订单状态仍是单值**，售后状态只作为列表辅助信息；
+  详情接口固定为 `null`（详情页有独立的「售后记录」区块）。
 
 **CheckoutView**：
 
@@ -617,7 +621,7 @@ Authorization: Bearer <token>
 |---|---|---|---|---|
 | GET | `/api/orders/token` | 登录 | — | `string`（一次性提交令牌） |
 | POST | `/api/orders` | 登录 | `CreateOrderRequest` | `CheckoutView` |
-| GET | `/api/orders` | 登录 | `page=1, size=10, previewLimit=3, status?` | `PageResponse<OrderView>` |
+| GET | `/api/orders` | 登录 | `page=1, size=10, previewLimit=3, status?, scope?` | `PageResponse<OrderView>` |
 | GET | `/api/orders/{id}` | 登录 | — | `OrderView` |
 | GET | `/api/orders/{id}/logistics` | 登录 | — | `LogisticsView \| null`（未发货为 null） |
 | POST | `/api/orders/{id}/pay` | 登录 | — | `OrderView` |
@@ -630,6 +634,10 @@ Authorization: Bearer <token>
 - 下单限流 10 次/分钟/用户。
 - **跨店拆单**：一次下单按店铺生成多个子订单，各自支付、取消、确认收货、退款。
 - `status` 支持逗号分隔的多个枚举，如 `PAID,SHIPPED`。
+- `scope=after-sale`：顾客端「退款/售后」范围 —— 订单状态 `REFUNDING` / `REFUNDED`，
+  或存在有效售后单（`PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` / `REFUNDED`；
+  `REJECTED` / `CANCELLED` 不算），此时忽略 `status`。列表项的 `afterSale` 带出售后单摘要，
+  订单状态本身不变（仍是单值）。
 - `previewLimit=0` 返回全部明细。
 - 支付是模拟支付：直接改状态为 `PAID` 并写支付流水。
 - **已支付订单不能取消**：`POST /cancel` 只允许 `PENDING_PAYMENT`；`PAID` 调取消返回

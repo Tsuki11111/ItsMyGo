@@ -31,14 +31,24 @@ public interface OrderService {
      */
     /** 不带状态过滤的旧签名，保留给测试与内部调用 */
     default PageResponse<OrderView> pageForCustomer(Long userId, int page, int size, int previewLimit) {
-        return pageForCustomer(userId, page, size, previewLimit, null);
+        return pageForCustomer(userId, page, size, previewLimit, null, null);
     }
 
     /**
      * @param status 逗号分隔的订单状态名（如 {@code "PAID,SHIPPED"}）；空表示全部
      */
+    default PageResponse<OrderView> pageForCustomer(Long userId, int page, int size, int previewLimit,
+                                                    String status) {
+        return pageForCustomer(userId, page, size, previewLimit, status, null);
+    }
+
+    /**
+     * @param status 逗号分隔的订单状态名（如 {@code "PAID,SHIPPED"}）；空表示全部
+     * @param scope  列表范围：{@code "after-sale"} 表示顾客端「退款/售后」标签
+     *               （订单状态 {@code REFUNDING/REFUNDED} 或存在有效售后单），此时忽略 status
+     */
     PageResponse<OrderView> pageForCustomer(Long userId, int page, int size, int previewLimit,
-                                            String status);
+                                            String status, String scope);
 
     OrderView detailForCustomer(Long userId, Long orderId);
 

@@ -36,6 +36,7 @@ import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.ReviewMapper;
 import com.tsuk1.itsmygo.mapper.UserCouponMapper;
+import com.tsuk1.itsmygo.service.AfterSaleService;
 import com.tsuk1.itsmygo.service.ChatService;
 import com.tsuk1.itsmygo.service.NotificationService;
 import com.tsuk1.itsmygo.service.OrderService;
@@ -82,6 +83,8 @@ public class OrderServiceImpl implements OrderService {
     private static final int DEFAULT_CANCEL_EXPIRED_MINUTES = 30;
     /** 管理端 CSV 导出的最大行数，避免一次拉爆内存 */
     private static final int MAX_EXPORT_ROWS = 5000;
+    /** 顾客端订单列表的「退款/售后」范围：订单状态 REFUNDING/REFUNDED 或存在有效售后单 */
+    private static final String SCOPE_AFTER_SALE = "after-sale";
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -103,6 +106,7 @@ public class OrderServiceImpl implements OrderService {
     private final ChatService chatService;
     private final NotificationService notificationService;
     private final ApplicationEventPublisher eventPublisher;
+    private final AfterSaleService afterSaleService;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                             CartItemMapper cartItemMapper, ProductMapper productMapper,
@@ -117,7 +121,8 @@ public class OrderServiceImpl implements OrderService {
                             OrderSettlementService orderSettlementService,
                             ChatService chatService,
                             NotificationService notificationService,
-                            ApplicationEventPublisher eventPublisher) {
+                            ApplicationEventPublisher eventPublisher,
+                            AfterSaleService afterSaleService) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartItemMapper = cartItemMapper;
@@ -138,6 +143,7 @@ public class OrderServiceImpl implements OrderService {
         this.chatService = chatService;
         this.notificationService = notificationService;
         this.eventPublisher = eventPublisher;
+        this.afterSaleService = afterSaleService;
     }
 
     /**
@@ -435,7 +441,7 @@ public class OrderServiceImpl implements OrderService {
         List<Long> orderIds = new ArrayList<>(created.size());
         for (CreatedOrder c : created) {
             views.add(new OrderView(c.order(), OrderStatus.CREATING.label(),
-                    c.items(), c.items().size()));
+                    c.items(), c.items().size(), null));
             orderIds.add(c.order().getId());
         }
         if (orderCreateProperties.async()) {
@@ -451,7 +457,7 @@ public class OrderServiceImpl implements OrderService {
             views = new ArrayList<>(created.size());
             for (CreatedOrder c : created) {
                 views.add(new OrderView(c.order(), OrderStatus.PENDING_PAYMENT.label(),
-                        c.items(), c.items().size()));
+                        c.items(), c.items().size(), null));
             }
         }
         return CheckoutView.of(views);
@@ -571,15 +577,26 @@ public class OrderServiceImpl implements OrderService {
      */
     @Override
     public PageResponse<OrderView> pageForCustomer(Long userId, int page, int size,
-                                                   int previewLimit, String status) {
-        List<String> statuses = parseStatuses(status);
+                                                   int previewLimit, String status, String scope) {
+        boolean afterSaleScope = SCOPE_AFTER_SALE.equals(scope);
+        // 「退款/售后」范围由 scope 定义，不再按订单状态精确过滤
+        List<String> statuses = afterSaleScope ? List.of() : parseStatuses(status);
+        LambdaQueryWrapper<Order> query = Wrappers.<Order>lambdaQuery()
+                .eq(Order::getUserId, userId)
+                // 空集合不能直接传给 in —— 会拼出非法的 IN ()
+                .in(!statuses.isEmpty(), Order::getStatus, statuses)
+                .orderByDesc(Order::getId);
+        if (afterSaleScope) {
+            // 「退款/售后」= 旧整单退款状态，或存在有效售后单（进行中 / 已退款；驳回 / 撤销不算）。
+            // 订单状态本身仍是单值，售后状态只作为列表附加信息展示。
+            query.and(w -> w.in(Order::getStatus,
+                            OrderStatus.REFUNDING.name(), OrderStatus.REFUNDED.name())
+                    .or()
+                    .exists("SELECT 1 FROM after_sales a WHERE a.order_id = orders.id"
+                            + " AND a.status IN ('PENDING_REVIEW','WAITING_RETURN','RETURN_SHIPPED','REFUNDED')"));
+        }
         Page<Order> orderPage = orderMapper.selectPage(
-                new Page<>(normalizePage(page), normalizeSize(size)),
-                Wrappers.<Order>lambdaQuery()
-                        .eq(Order::getUserId, userId)
-                        // 空集合不能直接传给 in —— 会拼出非法的 IN ()
-                        .in(!statuses.isEmpty(), Order::getStatus, statuses)
-                        .orderByDesc(Order::getId));
+                new Page<>(normalizePage(page), normalizeSize(size)), query);
 
         List<Order> orders = orderPage.getRecords();
         if (orders.isEmpty()) {
@@ -592,6 +609,9 @@ public class OrderServiceImpl implements OrderService {
         for (Order order : orders) {
             orderIds.add(order.getId());
         }
+        // 这一页的售后单状态一次查回来（订单模块经 AfterSaleService 契约，不直接碰售后表）
+        Map<Long, OrderView.AfterSaleBrief> afterSales =
+                afterSaleService.effectiveStatusesByOrder(orderIds);
         // 这一页的所有明细一次查回来，再按 orderId 分组，避免每个订单查一次（N+1）
         List<OrderItem> allItems = orderItemMapper.selectList(
                 Wrappers.<OrderItem>lambdaQuery().in(OrderItem::getOrderId, orderIds));
@@ -626,7 +646,8 @@ public class OrderServiceImpl implements OrderService {
                     ? all.subList(0, previewLimit)
                     : all;
             views.add(new OrderView(order,
-                    OrderStatus.valueOf(order.getStatus()).label(), shown, all.size()));
+                    OrderStatus.valueOf(order.getStatus()).label(), shown, all.size(),
+                    afterSales.get(order.getId())));
         }
 
         return new PageResponse<>(views, orderPage.getTotal(),

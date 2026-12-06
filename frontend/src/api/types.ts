@@ -438,6 +438,11 @@ export interface OrderView {
   statusLabel: string
   items: OrderItem[]
   itemCount: number
+  /**
+   * 列表附带的售后单摘要（详情接口为 null）。
+   * 订单状态只有单值，售后状态单独放在这里辅助展示。
+   */
+  afterSale: { status: string; statusLabel: string } | null
 }
 
 // ── 虚拟物流 ──
