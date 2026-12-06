@@ -3,9 +3,13 @@ package com.tsuk1.itsmygo;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
 import com.tsuk1.itsmygo.dto.AddressRequest;
+import com.tsuk1.itsmygo.entity.AfterSale;
+import com.tsuk1.itsmygo.entity.AfterSaleItem;
 import com.tsuk1.itsmygo.entity.Order;
 import com.tsuk1.itsmygo.entity.OrderItem;
 import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.mapper.AfterSaleItemMapper;
+import com.tsuk1.itsmygo.mapper.AfterSaleMapper;
 import com.tsuk1.itsmygo.mapper.OrderItemMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import org.junit.jupiter.api.Test;
@@ -32,6 +36,12 @@ class AgentToolControllerTest extends ApiTestBase {
     private OrderItemMapper orderItemMapper;
 
     @Autowired
+    private AfterSaleMapper afterSaleMapper;
+
+    @Autowired
+    private AfterSaleItemMapper afterSaleItemMapper;
+
+    @Autowired
     private AgentToolTicketService ticketService;
 
     private long userId(String username) {
@@ -45,6 +55,10 @@ class AgentToolControllerTest extends ApiTestBase {
     }
 
     private void insertOrder(long userId, String orderNo, String status) {
+        insertOrder(userId, orderNo, status, "测试商品");
+    }
+
+    private void insertOrder(long userId, String orderNo, String status, String productName) {
         Order order = new Order();
         order.setOrderNo(orderNo);
         order.setUserId(userId);
@@ -65,13 +79,48 @@ class AgentToolControllerTest extends ApiTestBase {
         item.setOrderId(order.getId());
         item.setProductId(1L);
         item.setSkuId(1L);
-        item.setProductName("测试商品");
+        item.setProductName(productName);
         item.setProductImage("");
         item.setSpecText("颜色:白色");
         item.setUnitPrice(new BigDecimal("99.50"));
         item.setQuantity(2);
         item.setSubtotal(new BigDecimal("199.00"));
         orderItemMapper.insert(item);
+    }
+
+    private void insertAfterSale(long userId, String afterSaleNo, long orderId, String orderNo,
+                                 String status, String productName) {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        AfterSale afterSale = new AfterSale();
+        afterSale.setAfterSaleNo(afterSaleNo);
+        afterSale.setOrderId(orderId);
+        afterSale.setOrderNo(orderNo);
+        afterSale.setUserId(userId);
+        afterSale.setMerchantId(1L);
+        afterSale.setType("REFUND_ONLY");
+        afterSale.setStatus(status);
+        afterSale.setReasonCode("OTHER");
+        afterSale.setReasonText("");
+        afterSale.setEvidenceImages("[]");
+        afterSale.setApplyAmount(new BigDecimal("199.00"));
+        afterSale.setRefundAmount(BigDecimal.ZERO);
+        afterSale.setCreatedAt(now);
+        afterSale.setUpdatedAt(now);
+        afterSaleMapper.insert(afterSale);
+
+        AfterSaleItem item = new AfterSaleItem();
+        item.setAfterSaleId(afterSale.getId());
+        item.setOrderItemId(1L);
+        item.setProductId(1L);
+        item.setSkuId(1L);
+        item.setProductName(productName);
+        item.setProductImage("");
+        item.setSpecText("");
+        item.setUnitPrice(new BigDecimal("99.50"));
+        item.setQuantity(1);
+        item.setRefundAmount(new BigDecimal("99.50"));
+        item.setCreatedAt(now);
+        afterSaleItemMapper.insert(item);
     }
 
     @Test
@@ -155,6 +204,79 @@ class AgentToolControllerTest extends ApiTestBase {
                 .andExpect(content().string(not(containsString(b1))))
                 .andExpect(content().string(containsString(a3)))
                 .andExpect(content().string(containsString(a2)));
+    }
+
+    @Test
+    void findsOwnOrdersByProductKeyword() throws Exception {
+        String username = "okw" + System.nanoTime();
+        customerToken(username);
+        long uid = userId(username);
+        String printerNo = "KW" + System.nanoTime();
+        insertOrder(uid, printerNo, "SHIPPED", "联想海豚系列打印机");
+        String laptopNo = "KL" + System.nanoTime();
+        insertOrder(uid, laptopNo, "PAID", "HUAWEI MateBook B3-420");
+
+        String otherName = "okx" + System.nanoTime();
+        customerToken(otherName);
+        long otherId = userId(otherName);
+        String otherPrinterNo = "KX" + System.nanoTime();
+        insertOrder(otherId, otherPrinterNo, "PAID", "联想海豚系列打印机");
+
+        mockMvc.perform(post("/internal/agent/orders/query")
+                        .header("X-Agent-Ticket", ticket(uid))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"keyword":"打印机"}
+                                """))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].orderNo").value(printerNo))
+                .andExpect(jsonPath("$.data[0].items[0].productName").value("联想海豚系列打印机"))
+                // 别人的同类订单不能出现
+                .andExpect(content().string(not(containsString(otherPrinterNo))));
+    }
+
+    @Test
+    void queriesOwnAfterSaleByAfterSaleNo() throws Exception {
+        String username = "oaq" + System.nanoTime();
+        customerToken(username);
+        long uid = userId(username);
+        String orderNo = "AO" + System.nanoTime();
+        insertOrder(uid, orderNo, "SHIPPED");
+        Order order = orderMapper.selectOne(Wrappers.<Order>lambdaQuery()
+                .eq(Order::getOrderNo, orderNo));
+        String afterSaleNo = "AS" + System.nanoTime();
+        insertAfterSale(uid, afterSaleNo, order.getId(), orderNo,
+                "PENDING_REVIEW", "联想海豚系列打印机");
+
+        mockMvc.perform(post("/internal/agent/after-sales/query")
+                        .header("X-Agent-Ticket", ticket(uid))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"afterSaleNo":"%s"}
+                                """.formatted(afterSaleNo)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].afterSaleNo").value(afterSaleNo))
+                .andExpect(jsonPath("$.data[0].status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data[0].statusLabel").value("待审核"))
+                .andExpect(jsonPath("$.data[0].orderNo").value(orderNo))
+                .andExpect(jsonPath("$.data[0].items[0].productName").value("联想海豚系列打印机"))
+                // 售后快照同样不带收货人 / 电话 / 地址
+                .andExpect(content().string(not(containsString("13800000000"))));
+
+        // 别人的售后单查不到
+        String otherName = "oaq2" + System.nanoTime();
+        customerToken(otherName);
+        long otherId = userId(otherName);
+        mockMvc.perform(post("/internal/agent/after-sales/query")
+                        .header("X-Agent-Ticket", ticket(otherId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"afterSaleNo":"%s"}
+                                """.formatted(afterSaleNo)))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test

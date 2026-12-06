@@ -61,6 +61,12 @@ public interface OrderService {
      */
     List<OrderView> findForAgent(Long userId, String orderNo, String status, int limit);
 
+    /**
+     * agent 工具查询（D60）：多了 {@code keyword}，按订单项商品名在自己的订单里模糊匹配。
+     * 与订单号同时传时订单号优先（精确单号不需要再筛商品名）。
+     */
+    List<OrderView> findForAgent(Long userId, String orderNo, String status, String keyword, int limit);
+
     /** 模拟支付 */
     OrderView pay(Long userId, Long orderId);
 

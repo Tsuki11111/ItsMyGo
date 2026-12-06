@@ -1382,7 +1382,8 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
 
 | 方法 | 路径 | 鉴权 | 请求 | 返回 |
 |---|---|---|---|---|
-| POST | `/internal/agent/orders/query` | `X-Agent-Ticket` | `{orderNo?, status?, limit?}` | `AgentOrderView[]` |
+| POST | `/internal/agent/orders/query` | `X-Agent-Ticket` | `{orderNo?, status?, keyword?, limit?}` | `AgentOrderView[]` |
+| POST | `/internal/agent/after-sales/query` | `X-Agent-Ticket` | `{afterSaleNo?, orderNo?, status?, limit?}` | `AgentAfterSaleView[]` |
 | POST | `/internal/agent/catalog/products` | `X-Agent-Ticket` | `{keyword?, categoryId?, priceMin?, priceMax?, sort?, limit?}` | `AgentProductView[]` |
 | GET | `/internal/agent/catalog/all` | `X-Agent-Ticket` | `limit=100` | `AgentProductView[]` |
 | GET | `/internal/agent/catalog/categories` | `X-Agent-Ticket` | — | `CategoryNode[]` |
@@ -1406,6 +1407,10 @@ agent 服务在对话过程中需要实时数据时，会反向回调 Java 的�
   Top 品类/品牌、价格带、近期足迹、收藏与平均评分；Redis 缓存 30 分钟，无订单/足迹/收藏
   时 `coldStart=true`。只返回聚合结论，不返回订单号、地址、聊天原文；导购子智能体使用这份
   `UserProfileService`。
+- **订单查询（D60）**：`orders/query` 的 `keyword` 按订单项商品名模糊匹配当前用户的订单
+  （与 `orderNo` 同时传时订单号优先）；售后查询 `after-sales/query` 按 `afterSaleNo`
+  （AS 开头）/ `orderNo` / `status` 查当前用户的售后单，返回售后状态、金额、商品与进度时间，
+  不返回收货人 / 电话 / 地址。
 
 - 商品搜索返回商品与 SKU（skuId / specText / price / stock），供 agent 落到具体规格。
 - 地址只返回当前票据用户自己的；下单 / 退款申请的准备接口只落 `PENDING_CONFIRM` 草稿，

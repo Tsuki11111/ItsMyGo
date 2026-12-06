@@ -324,6 +324,26 @@ public class AfterSaleServiceImpl implements AfterSaleService {
         return ST_REFUNDED.equals(status) ? 1 : 2;
     }
 
+    @Override
+    public List<AfterSaleView> findForAgent(Long userId, String afterSaleNo, String orderNo,
+                                            String status, int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 10);
+        String no = afterSaleNo == null || afterSaleNo.isBlank() ? null : afterSaleNo.trim();
+        String orderNoValue = orderNo == null || orderNo.isBlank() ? null : orderNo.trim();
+        String state = status == null || status.isBlank() ? null : status.trim();
+        Page<AfterSale> page = afterSaleMapper.selectPage(new Page<>(1, safeLimit),
+                Wrappers.<AfterSale>lambdaQuery()
+                        .eq(AfterSale::getUserId, userId)
+                        .eq(no != null, AfterSale::getAfterSaleNo, no)
+                        .eq(orderNoValue != null, AfterSale::getOrderNo, orderNoValue)
+                        .eq(state != null, AfterSale::getStatus, state)
+                        .orderByDesc(AfterSale::getId));
+        // 最多 10 条，每条补明细与店铺名；agent 只读，不返回 PII
+        return page.getRecords().stream()
+                .map(afterSale -> view(afterSale, null, null))
+                .toList();
+    }
+
     /* ==================== 商家 ==================== */
 
     @Override

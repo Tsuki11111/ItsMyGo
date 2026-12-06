@@ -672,6 +672,12 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderView> findForAgent(Long userId, String orderNo, String status, int limit) {
+        return findForAgent(userId, orderNo, status, null, limit);
+    }
+
+    @Override
+    public List<OrderView> findForAgent(Long userId, String orderNo, String status,
+                                       String keyword, int limit) {
         int safeLimit = Math.min(Math.max(limit, 1), 10);
         if (StringUtils.hasText(orderNo)) {
             // 订单号 + userId 一起查：别人的订单一律当不存在，不泄露存在性
@@ -679,6 +685,20 @@ public class OrderServiceImpl implements OrderService {
                     .eq(Order::getOrderNo, orderNo.trim())
                     .eq(Order::getUserId, userId));
             return order == null ? List.of() : List.of(view(order));
+        }
+        if (StringUtils.hasText(keyword)) {
+            // 按商品名找自己的订单：EXISTS 子查询走 order_items.order_id 索引，
+            // keyword 作为参数绑定（LIKE 的 % 在参数里拼），不拼 SQL。
+            List<String> statuses = parseStatuses(status);
+            Page<Order> page = orderMapper.selectPage(new Page<>(1, safeLimit),
+                    Wrappers.<Order>lambdaQuery()
+                            .eq(Order::getUserId, userId)
+                            .in(!statuses.isEmpty(), Order::getStatus, statuses)
+                            .exists("SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id"
+                                            + " AND oi.product_name LIKE {0}",
+                                    "%" + keyword.trim() + "%")
+                            .orderByDesc(Order::getId));
+            return page.getRecords().stream().map(this::view).toList();
         }
         return pageForCustomer(userId, 1, safeLimit, 0, status).records();
     }

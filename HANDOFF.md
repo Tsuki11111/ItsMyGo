@@ -75,6 +75,9 @@
   退款完成另发 `AGENT_FOLLOWUP` 通知，会话每 10s 静默刷新、通知链接直达会话
   （需求 §2.19 / D57 / implementation §3.27.1）。**联合栈 E2E 已验证**
   （2026-12-06：催办 → 商家发货 / 退款 → 回访消息与通知落库 → 点通知直达会话）。
+  **AI 客服查售后（2026-12-06，D60）**：`query_after_sales` 工具按 `AS` 售后单号 / 订单号
+  查本人售后单（状态、金额、商品、进度时间）；`query_orders` 支持 `keyword` 按商品名找单。
+  内部接口 `POST /internal/agent/after-sales/query`，票据鉴权、只查本人、不返回 PII。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -1636,6 +1639,13 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-06** AI 客服查售后 + 订单商品关键词（D60）—— 顾客给 `AS` 售后单号时客服只有
+  订单查询工具，查不到只能反复要订单号。新增 `POST /internal/agent/after-sales/query`
+  （票据鉴权、只查本人；售后单号 / 订单号 / 状态 / limit，响应不含 PII）与
+  `AfterSaleService.findForAgent`；`orders/query` 加 `keyword` 按订单项商品名找单
+  （EXISTS 参数绑定）。rag_helper 加 `query_after_sales` 工具、`query_orders.keyword`，
+  `order_guard` 意图词补「售后」。**验证**：ItsMyGo 后端全量 429 条、rag_helper
+  unit+regression 303 条全绿；联合栈实测顾客问售后单号与「打印机订单」均能查到。
 - **2026-12-06** 修复售后中订单不能催退款 + 详情页按钮 —— D59 把售后订单切到
   `AFTER_SALE` 后，`AgentUrgeActionService` 的催退款校验仍只允许 `REFUNDING`，AI 客服
   出现「售后中反而不能催退款」；prepare 与执行时二次校验改为 `REFUNDING` / `AFTER_SALE`

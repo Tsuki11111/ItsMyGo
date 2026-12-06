@@ -46,6 +46,13 @@ public interface AfterSaleService {
      */
     Map<Long, OrderView.AfterSaleBrief> effectiveStatusesByOrder(Collection<Long> orderIds);
 
+    /**
+     * agent 查售后（D60）：只查当前用户的售后单；售后单号 / 订单号 / 状态都可选，
+     * 全空时返回最近的售后单。结果最多 {@code limit} 条（上限 10）。
+     */
+    List<AfterSaleView> findForAgent(Long userId, String afterSaleNo, String orderNo,
+                                     String status, int limit);
+
     /* ---------- 商家 ---------- */
 
     PageResponse<AfterSaleView> pageForMerchant(Long merchantId, int page, int size, String status);

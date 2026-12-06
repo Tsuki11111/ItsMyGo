@@ -9,6 +9,8 @@ import com.tsuk1.itsmygo.dto.OrderView;
 import com.tsuk1.itsmygo.dto.agent.AgentActionView;
 import com.tsuk1.itsmygo.dto.agent.AgentAddressEditRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentAddressView;
+import com.tsuk1.itsmygo.dto.agent.AgentAfterSaleQueryRequest;
+import com.tsuk1.itsmygo.dto.agent.AgentAfterSaleView;
 import com.tsuk1.itsmygo.dto.agent.AgentOrderDraftRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentOrderQueryRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentOrderView;
@@ -22,6 +24,7 @@ import com.tsuk1.itsmygo.dto.agent.AgentUrgeShipmentRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentWatchRequest;
 import com.tsuk1.itsmygo.dto.agent.AgentWatchView;
 import com.tsuk1.itsmygo.dto.report.ConsumptionReportView;
+import com.tsuk1.itsmygo.service.AfterSaleService;
 import com.tsuk1.itsmygo.service.AgentActionService;
 import com.tsuk1.itsmygo.service.AgentCatalogService;
 import com.tsuk1.itsmygo.service.AgentOrderWatchService;
@@ -58,6 +61,7 @@ public class AgentToolController {
     private final ShipmentService shipmentService;
     private final ConsumptionReportService reportService;
     private final AgentOrderWatchService watchService;
+    private final AfterSaleService afterSaleService;
 
     public AgentToolController(AgentToolTicketService ticketService,
                                OrderService orderService,
@@ -65,7 +69,8 @@ public class AgentToolController {
                                AgentActionService actionService,
                                ShipmentService shipmentService,
                                ConsumptionReportService reportService,
-                               AgentOrderWatchService watchService) {
+                               AgentOrderWatchService watchService,
+                               AfterSaleService afterSaleService) {
         this.ticketService = ticketService;
         this.orderService = orderService;
         this.catalogService = catalogService;
@@ -73,6 +78,7 @@ public class AgentToolController {
         this.shipmentService = shipmentService;
         this.reportService = reportService;
         this.watchService = watchService;
+        this.afterSaleService = afterSaleService;
     }
 
     @PostMapping("/orders/query")
@@ -82,8 +88,10 @@ public class AgentToolController {
         AgentToolTicketService.Identity identity = requireIdentity(ticket);
         String orderNo = request == null ? null : request.orderNo();
         String status = request == null ? null : request.status();
+        String keyword = request == null ? null : request.keyword();
         int limit = request == null || request.limit() == null ? DEFAULT_LIMIT : request.limit();
-        List<OrderView> orders = orderService.findForAgent(identity.userId(), orderNo, status, limit);
+        List<OrderView> orders = orderService.findForAgent(
+                identity.userId(), orderNo, status, keyword, limit);
         return Result.ok(orders.stream()
                 .map(order -> {
                     // 老订单没有运单：按历史发货时间懒生成
@@ -93,6 +101,23 @@ public class AgentToolController {
                     return AgentOrderView.from(order,
                             shipmentService.viewForOrder(order.order()));
                 })
+                .toList());
+    }
+
+    /** 顾客给售后单号（AS 开头）或问售后进度 / 退款到账时查售后单（D60）。 */
+    @PostMapping("/after-sales/query")
+    public Result<List<AgentAfterSaleView>> queryAfterSales(
+            @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
+            @RequestBody(required = false) AgentAfterSaleQueryRequest request) {
+        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        String afterSaleNo = request == null ? null : request.afterSaleNo();
+        String orderNo = request == null ? null : request.orderNo();
+        String status = request == null ? null : request.status();
+        int limit = request == null || request.limit() == null ? DEFAULT_LIMIT : request.limit();
+        return Result.ok(afterSaleService.findForAgent(
+                        identity.userId(), afterSaleNo, orderNo, status, limit)
+                .stream()
+                .map(AgentAfterSaleView::from)
                 .toList());
     }
 

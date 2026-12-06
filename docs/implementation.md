@@ -3957,3 +3957,36 @@ DELETE /api/agent/sessions/{sessionId}
 `scope=after-sale` → 撤销恢复 `SHIPPED`；浏览器实测 `/user/orders?tab=aftersale`
 订单 841「售后中 + 待审核」、存量订单 838「待收货 + 售后中 · 待审核」，详情页顶部
 状态「售后中」。
+
+### 3.64 AI 客服查售后与订单商品关键词（2026-12-06，D60）
+
+**问题**：顾客给售后单号 `AS20261206171555617540` 问进度，客服只有订单查询工具，
+把售后单号当订单号查不到，只能回「售后单号和订单号不在同一个查询里」并反复要订单号；
+顾客说「打印机订单」时也没有按商品名找单的能力（订单查询只按订单号或取最近 N 笔）。
+
+**实现（Java）**：
+
+- 新内部契约 `POST /internal/agent/after-sales/query`（`AgentToolController`）：
+  参数 `afterSaleNo` / `orderNo` / `status` / `limit`（默认 5，上限 10），票据鉴权、
+  只查票据用户；响应 `AgentAfterSaleView`（售后单号、状态 / 类型标签、申请 / 退款金额、
+  订单号、店铺、申请 / 审核 / 退款时间、驳回原因、退货单号、商品明细），
+  刻意不含收货人 / 电话 / 地址。
+- `AfterSaleService.findForAgent(...)` 提供查询契约，`AfterSaleServiceImpl` 用
+  `lambdaQuery` 按 userId + 可选条件过滤、id 倒序取前 N 条；agent 模块不直接访问售后表。
+- `POST /internal/agent/orders/query` 新增 `keyword`：`OrderService.findForAgent`
+  5 参重载，用 `EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id
+  AND oi.product_name LIKE {0})` 过滤当前用户订单；keyword 走参数绑定，不拼 SQL；
+  与 `orderNo` 同时传时订单号优先。
+- 4 参 `findForAgent` 保留并委托 5 参，旧调用方不受影响。
+
+**实现（rag_helper）**：
+
+- 新工具 `query_after_sales(after_sale_no, order_no, status, limit)`（`after_sale.py` +
+  `after_sale_query_service.py`），调内部接口并格式化为「售后单号 / 状态 / 类型 / 金额 /
+  商品 / 进度时间」；工具描述明确「顾客给 AS 单号、问售后进度 / 退款到账时用」。
+- `query_orders` 增加 `keyword`，传 Java `keyword`；工具描述说明「按商品名找单」。
+- `order_guard`：`query_after_sales` 计入本轮已查工具，意图词补「售后」，重试指令
+  区分订单 / 售后；`trace_labels` 加「查询售后」。
+
+**验证**：`AgentToolControllerTest` 9 条（新增按商品名只查本人、按售后单号查本人 /
+别人查不到 / 响应不含 PII），rag_helper 新增 3 条单测；全量测试见 HANDOFF。
