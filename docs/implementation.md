@@ -3328,6 +3328,10 @@ Vitest 13/13、`npm run build` 通过。
 - **V46（签到宝箱）**：`lottery_draw_records` 增加 `draw_no`，唯一键改为
   `uk_activity_user_day_no (activity_id, user_id, draw_date, draw_no)` —— 基础机会 `draw_no = 1`，
   额外次数从 2 起；同时新建 `user_lottery_chances` 存额外次数余额（见 §3.59）；
+- **V48（历史券类奖项修复）**：V44 之前的券类旧奖项迁移时统一默认 `PHYSICAL`，
+  抽中后错误生成实物领取单、要求填收货地址；按「已绑券模板」或「与平台券模板完全同名」
+  判定回填 `COUPON` 并补绑 `coupon_id`，同时给历史中奖记录补发券、清理未发货领取单
+  （已发货的实物奖项保持原样，避免同一笔中奖既发实物又补券）；
 - `lottery_prizes` / `lottery_draw_records` 的 `activity_id` 继续指向 `activities.id`；
 - `lottery_draw_records`：
   - `uk_activity_user_day_no`：同一天同一顺位只能有一条记录的最终兜底；
