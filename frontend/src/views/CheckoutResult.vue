@@ -34,9 +34,21 @@ function stopPolling() {
   polling.value = false
 }
 
+/**
+ * 逐个取订单：结算结果可能包含多个订单，个别订单不存在（404）时
+ * 保留其余订单展示，不能让一个失败打断整页（否则 mounted 钩子抛未处理异常）。
+ */
+async function loadOrders(): Promise<OrderView[]> {
+  const results = await Promise.allSettled(ids().map((id) => fetchOrder(id)))
+  return results
+    .filter((result): result is PromiseFulfilledResult<OrderView> =>
+      result.status === 'fulfilled')
+    .map((result) => result.value)
+}
+
 async function refresh() {
   try {
-    orders.value = await Promise.all(ids().map((id) => fetchOrder(id)))
+    orders.value = await loadOrders()
   } catch {
     // 轮询失败不打断页面，下一轮再试
   }
@@ -58,7 +70,7 @@ onBeforeUnmount(stopPolling)
 async function load() {
   loading.value = true
   try {
-    orders.value = await Promise.all(ids().map((id) => fetchOrder(id)))
+    orders.value = await loadOrders()
     startPolling()
   } finally {
     loading.value = false

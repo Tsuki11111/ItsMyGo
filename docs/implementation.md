@@ -1543,7 +1543,8 @@ courierName / progress），Python order-service 工具在订单文本里输出
 - rag_helper：`prepare_urge_shipment` 在 Java 返回 `SUCCEEDED` 后回复
   「已直接给商家发送催发货平台通知（无需用户确认）」并附**回访提示**；主提示要求 agent
   回访时说明已做的事、站在用户角度共情安抚、交代后续（不承诺时效 / 补偿 / 做不到的跟进），
-  用户明显生气 / 委屈时先取话术参考；批量催办合并成一段，不逐单重复安抚。
+  用户明显生气 / 委屈时先取话术参考；批量催办合并成一段，不逐单重复安抚；
+  催办失败（冷却中 / 状态不允许）只说明原因并安抚，不猜测商家处理动作。
 
 **验证**：`AgentUrgeShipmentControllerTest` 2 条（prepare 立即写通知且冷却内拒绝重复、
 非法状态 / 越权）；全量测试见 HANDOFF。
@@ -2018,6 +2019,8 @@ durable），事件体 `{orderIds, cartItemIds}`；消费者不信任事件内�
 
 **前端**：结算结果页与订单详情在 CREATING 时每秒轮询到补账结束；支付按钮只在
 PENDING_PAYMENT 出现；CREATE_FAILED 显示 `createError` 并提示重新下单。
+结算结果页按 `ids` 逐个取订单（`Promise.allSettled`），个别订单不存在（404）时保留其余订单，
+全部取不到时展示「没有找到订单」空状态，不因单个失败打断整页。
 
 **测试**：`OrderAsyncCreationTest` 6 条（降级模式立即结算/扣库存、补账幂等、创建中不可支付 /
 不可取消、失败置 CREATE_FAILED 且不可支付）；`OrderCreatedConsumerTest` 3 条（正常消费、
