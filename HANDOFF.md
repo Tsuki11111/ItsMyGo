@@ -1646,6 +1646,18 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-08** dev:joint 日志双写 + 5 个服务窗口 —— 用户反馈联合启动后 rag_helper 三个窗口全黑，
+  Spring Boot / Vite 的日志只进窗口不进文件（`.dev-logs` 里只有启动标记）。原因是 Maven 插件 fork
+  JVM、npm / Vite 的 stdout 直接写控制台，`cmd.exe` 的 `>` 重定向只覆盖 cmd 自身。新增
+  `scripts/service-runner.mjs`：`dev:joint` 用 `start "<标题>" /wait` 给每个服务开独立控制台，
+  runner 接住子进程 stdout/stderr，同时写控制台窗口与 `.dev-logs/<服务名>.log`（窗口关掉日志仍继续
+  写文件）；`processes.json` 记外层 cmd 的 PID，`dev:joint:stop` 的 `taskkill /T` 收整棵服务树。
+  **坑**：npm 的子 shell 启动时会把控制台标题改成 `C:\WINDOWS\system32\cmd.exe`，runner 在 2 / 5 /
+  10 秒时用 `process.title` 重新写回 `ItsMyGo - <服务名>`。**验证**：当前联合栈 5 个
+  `.dev-logs/*.log` 均有实时输出（backend Spring SQL、frontend `VITE v8.3.4 ready`、rag 三个
+  uvicorn / gRPC 启动日志），`dev:joint:status` 五项健康，窗口枚举到 5 个标题正确的服务窗口；标题
+  修复用同一条 npm→cmd→vite 链路（临时 5199 端口）复现确认。`dev:joint:stop` 未在本次重启后实际
+  执行（不打断正在使用的环境），PID 树（外层 cmd → runner → 服务）已核对。
 - **2026-12-06** AI 会话实时更新（D61）—— 回访由 agent 后台写入 Mongo，浏览器只能靠
   10 秒轮询，用户感觉「要点通知 / 刷新才看到」。新增 `GET /api/agent/events`（SSE，
   按用户订阅）与 `AgentSessionEventService`；`AgentOrderWatchServiceImpl.deliver` 在回访

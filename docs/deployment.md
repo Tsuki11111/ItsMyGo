@@ -127,6 +127,8 @@ npm run deploy:joint         # npm 入口
 npm run dev:joint            # dev-infra 中间件 + nginx 入口 + 两边应用一起拉起
 npm run dev:joint:status
 npm run dev:joint:stop       # 只停应用进程，中间件与 nginx 保留
+# 5 个服务各开一个控制台窗口（标题 "ItsMyGo - <服务名>"）实时显示日志，
+# 同一份输出同时写入 .dev-logs/<服务名>.log（窗口关了日志仍继续写）
 
 # 浏览器/脚本统一访问 http://localhost:9090（/ → Vite、/api 与 /internal → Java、图片 → MinIO）
 # 手动只起 nginx 入口：

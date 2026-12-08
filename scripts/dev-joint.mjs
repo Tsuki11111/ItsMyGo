@@ -7,6 +7,7 @@
  *   2. ItsMyGo 后端（mvnw spring-boot:run，端口取项目根 .env 的 SERVER_PORT，默认 8080）
  *   3. ItsMyGo 前端（Vite，5173）
  *   4. rag_helper 三个本地进程（venv：8001 导入 / 8002 chat / 8003 gRPC）
+ *   5. 每个服务在独立控制台窗口实时显示日志，同时写入 .dev-logs/*.log
  *
  * 用法：
  *   npm run dev:joint           启动（已启动会拒绝，避免端口冲突）
@@ -20,7 +21,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -166,21 +167,55 @@ function initAgentKey(ragDir, sharedKey) {
   if (result.status !== 0) fail('rag_helper 访问密钥初始化失败（检查 dev-infra 的 mongo 是否就绪）')
 }
 
-function spawnLogged(name, command, args, options) {
+/**
+ * 启动一个服务：由 service-runner 在独立控制台里拉起，
+ * 输出同时写到控制台窗口和 .dev-logs/<name>.log。
+ *
+ * Windows 用 `start /wait` 开新控制台；外层 cmd 的 PID 记进 processes.json，
+ * dev:joint:stop 的 taskkill /T 能把 cmd → runner → 服务整棵树收掉。
+ * 只把少量非敏感环境覆盖传给 runner（JAVA_HOME / ITS_MYGO_BASE_URL），
+ * 密钥类变量留在继承的进程环境里，不写进配置文件。
+ */
+function spawnService(name, command, args, options) {
   ensureLogDir()
   const logFile = join(LOG_DIR, `${name}.log`)
-  const fd = openSync(logFile, 'a')
-  writeSync(fd, `\n===== ${new Date().toISOString()} 启动 =====\n`)
-  const child = spawn(command, args, {
+  const configFile = join(LOG_DIR, `runner-${name}.json`)
+  const title = `ItsMyGo - ${name}`
+  writeFileSync(configFile, JSON.stringify({
+    logFile,
+    title,
     cwd: options.cwd,
-    env: options.env ?? process.env,
-    stdio: ['ignore', fd, fd],
-    windowsHide: true,
-    detached: true, // 父进程退出后服务继续运行（POSIX 下同时形成独立进程组，便于整组停止）
-  })
-  // 子进程已继承 fd，父进程可以关闭自己的句柄
-  child.on('spawn', () => closeSync(fd))
-  child.on('error', () => closeSync(fd))
+    command,
+    args,
+    env: options.env ?? {},
+    unsetEnv: options.unsetEnv ?? [],
+  }, null, 2))
+
+  const runner = join(ROOT, 'scripts', 'service-runner.mjs')
+  let child
+  if (IS_WIN) {
+    // 批处理里执行 start：为 runner 开独立控制台；/wait 让外层 cmd 一直活着，
+    // 这样记录下来的 pid 才是整棵服务树的句柄。
+    const starter = join(LOG_DIR, `start-${name}.cmd`)
+    writeFileSync(starter, [
+      '@echo off',
+      `start "${title}" /wait "${process.execPath}" "${runner}" "${configFile}"`,
+      '',
+    ].join('\r\n'))
+    child = spawn('cmd.exe', ['/d', '/s', '/c', starter], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      windowsHide: false,
+      detached: true,
+    })
+  } else {
+    // POSIX 下直接输出到 dev-joint 的终端（同样写日志文件）
+    child = spawn(process.execPath, [runner, configFile], {
+      cwd: ROOT,
+      stdio: ['ignore', 'inherit', 'inherit'],
+      detached: true, // 父进程退出后服务继续运行
+    })
+  }
   child.unref()
   return { pid: child.pid, logFile }
 }
@@ -191,7 +226,6 @@ function windowsShell(commandLine) {
 
 function startApps(ragDir) {
   const py = pythonPath(ragDir)
-  const envWithKeys = { ...process.env }
 
   // 项目级 JDK：先读项目根 .env 的 JAVA_HOME，再退回环境变量 / PATH，但必须 17+。
   // 不直接信任机器上的 JAVA_HOME/PATH —— 本机 PATH 上是 Java 23、用户变量可能还是 8，
@@ -202,21 +236,19 @@ function startApps(ragDir) {
       + '不要依赖用户环境变量；PATH 里的 java 也必须是 17+。')
   }
   console.log(`==> 使用 JDK：${java.home}（Java ${java.major}）`)
-  envWithKeys.JAVA_HOME = java.home
-  delete envWithKeys.JRE_HOME
 
   const started = {}
 
   console.log('==> 启动 rag_helper 三个进程（venv）')
   // 客服工具回调 Java 统一走 nginx 固定入口（PROXY_PORT），rag_helper 不感知后端真实端口；
   // 同名进程环境变量优先于它自己的 .env。
-  const ragEnv = { ...envWithKeys, ITS_MYGO_BASE_URL: `http://127.0.0.1:${PROXY_PORT}` }
+  const ragEnv = { ITS_MYGO_BASE_URL: `http://127.0.0.1:${PROXY_PORT}` }
   for (const [name, module] of [
     ['rag-import', 'app.entrypoints.import_http'],
     ['rag-chat', 'app.entrypoints.agent_http'],
     ['rag-grpc', 'app.agent.api.grpc_service'],
   ]) {
-    const { pid, logFile } = spawnLogged(name, py, ['-m', module], { cwd: ragDir, env: ragEnv })
+    const { pid, logFile } = spawnService(name, py, ['-m', module], { cwd: ragDir, env: ragEnv })
     started[name] = { pid, logFile }
   }
 
@@ -225,7 +257,11 @@ function startApps(ragDir) {
     const [cmd, args] = IS_WIN
       ? windowsShell('.\\mvnw.cmd -o spring-boot:run')
       : ['./mvnw', ['-o', 'spring-boot:run']]
-    const { pid, logFile } = spawnLogged('backend', cmd, args, { cwd: ROOT, env: envWithKeys })
+    const { pid, logFile } = spawnService('backend', cmd, args, {
+      cwd: ROOT,
+      env: { JAVA_HOME: java.home },
+      unsetEnv: ['JRE_HOME'],
+    })
     started.backend = { pid, logFile }
   }
 
@@ -234,7 +270,7 @@ function startApps(ragDir) {
     const [cmd, args] = IS_WIN
       ? windowsShell('npm --prefix frontend run dev')
       : ['npm', ['--prefix', 'frontend', 'run', 'dev']]
-    const { pid, logFile } = spawnLogged('frontend', cmd, args, { cwd: ROOT })
+    const { pid, logFile } = spawnService('frontend', cmd, args, { cwd: ROOT })
     started.frontend = { pid, logFile }
   }
 
@@ -346,7 +382,7 @@ async function commandUp() {
   console.log('  ItsMyGo 前端   http://localhost:5173（直连仅调试用）')
   console.log(`  ItsMyGo 后端   http://localhost:${BACKEND_PORT}/api/health（直连仅调试用）`)
   console.log('  rag_helper     8001 导入 / 8002 chat / 8003 gRPC')
-  console.log('  日志          .dev-logs/*.log')
+  console.log('  日志          每个服务窗口实时显示，同时写入 .dev-logs/*.log')
   console.log('停止应用进程：npm run dev:joint:stop（中间件保留）')
 }
 

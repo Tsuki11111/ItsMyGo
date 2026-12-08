@@ -279,6 +279,8 @@ docker compose --env-file .env down      # 停止（external 数据卷不会删�
 npm run dev:joint            # 首次按提示配置 .rag-helper-dir / RAG_HELPER_DIR
 npm run dev:joint:status     # 查看状态
 npm run dev:joint:stop       # 停止应用进程（中间件保留）
+# 每个服务（backend / frontend / rag-import / rag-chat / rag-grpc）各开一个控制台窗口
+# 实时显示日志，同一份日志同时写入 .dev-logs/<服务名>.log
 
 # 方式 B：手动分进程
 ./mvnw spring-boot:run
