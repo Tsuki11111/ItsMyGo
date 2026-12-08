@@ -11,7 +11,7 @@
  *
  * 用法：
  *   npm run dev:joint           启动（已启动会拒绝，避免端口冲突）
- *   npm run dev:joint:stop      停止应用进程，并 down 掉 dev-infra 容器（数据卷保留）
+ *   npm run dev:joint:stop      停止应用进程，并停掉 dev-infra 容器（只停不删）
  *   npm run dev:joint:status    查看进程与健康状态
  *
  * rag_helper 目录：RAG_HELPER_DIR 环境变量 / 仓库根 .rag-helper-dir 文件 / 默认 ../rag_helper。
@@ -156,7 +156,7 @@ function startInfra() {
   if (result.status !== 0) fail('dev-infra 启动失败（检查 Docker Desktop 与 dev-infra/.env）')
 }
 
-/** 停止 dev-infra 的全部容器（与启动时同一份 compose / profile，数据卷保留）。 */
+/** 停止 dev-infra 的全部容器（与启动时同一份 compose / profile；只停不删，容器与数据卷保留）。 */
 function stopInfra() {
   if (!dockerRunning()) {
     console.log('Docker 未运行，dev-infra 容器不需要停止。')
@@ -173,12 +173,12 @@ function stopInfra() {
       join('dev-infra', '.env'),
       '--profile',
       'proxy',
-      'down',
+      'stop',
     ],
     { cwd: ROOT, stdio: 'inherit' },
   )
   if (result.status !== 0) {
-    console.error('[dev:joint] dev-infra 停止失败，可手动执行：cd dev-infra && docker compose --env-file .env --profile proxy down')
+    console.error('[dev:joint] dev-infra 停止失败，可手动执行：cd dev-infra && docker compose --env-file .env --profile proxy stop')
   }
 }
 
@@ -409,7 +409,7 @@ async function commandUp() {
   console.log(`  ItsMyGo 后端   http://localhost:${BACKEND_PORT}/api/health（直连仅调试用）`)
   console.log('  rag_helper     8001 导入 / 8002 chat / 8003 gRPC')
   console.log('  日志          每个服务窗口实时显示，同时写入 .dev-logs/*.log')
-  console.log('停止应用进程与 dev-infra 容器：npm run dev:joint:stop（数据卷保留）')
+  console.log('停止应用进程与 dev-infra 容器：npm run dev:joint:stop（只停不删）')
 }
 
 function killTree(pid) {
@@ -432,7 +432,7 @@ function killTree(pid) {
 function commandStop() {
   const data = loadPids()
   if (!data) {
-    console.log('没有找到 .dev-logs/processes.json，可能不是 dev:joint 启动的；为免误停共用中间件，不执行 docker compose down。')
+    console.log('没有找到 .dev-logs/processes.json，可能不是 dev:joint 启动的；为免误停共用中间件，不执行 docker compose stop。')
     return
   }
   for (const [name, service] of Object.entries(data.services ?? {})) {
@@ -443,7 +443,7 @@ function commandStop() {
   }
   rmSync(PID_FILE, { force: true })
   stopInfra()
-  console.log('应用进程与 dev-infra 容器已停止（数据卷保留）。')
+  console.log('应用进程与 dev-infra 容器已停止（只停不删，数据卷保留）。')
 }
 
 async function commandStatus() {
@@ -503,7 +503,7 @@ switch (command) {
     console.log(`开发环境联合启动
 
   npm run dev:joint           启动中间件 + ItsMyGo 前后端 + rag_helper 三个进程
-  npm run dev:joint:stop      停止应用进程，并 down 掉 dev-infra 容器（数据卷保留）
+  npm run dev:joint:stop      停止应用进程，并停掉 dev-infra 容器（只停不删）
   npm run dev:joint:status    查看进程与健康状态
 
 rag_helper 目录：RAG_HELPER_DIR / 仓库根 .rag-helper-dir / 默认 ../rag_helper
