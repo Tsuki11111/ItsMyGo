@@ -7,6 +7,9 @@ import com.tsuk1.itsmygo.dto.LoginRequest;
 import com.tsuk1.itsmygo.dto.LoginResponse;
 import com.tsuk1.itsmygo.dto.PermissionView;
 import com.tsuk1.itsmygo.dto.RegisterRequest;
+import com.tsuk1.itsmygo.dto.SmsCodeRequest;
+import com.tsuk1.itsmygo.dto.SmsCodeView;
+import com.tsuk1.itsmygo.dto.SmsLoginRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AuthService;
 import com.tsuk1.itsmygo.service.RbacService;
@@ -42,6 +45,20 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return Result.ok(authService.login(request));
+    }
+
+    /** 发送短信验证码（演示模式：响应直接回显验证码，前端顶部通知展示） */
+    @RateLimit(scene = "sms-code", limit = 5, windowSeconds = 60, byIp = true)
+    @PostMapping("/sms-code")
+    public Result<SmsCodeView> sendSmsCode(@Valid @RequestBody SmsCodeRequest request) {
+        return Result.ok(authService.sendSmsCode(request));
+    }
+
+    /** 手机号 + 验证码登录；手机号未注册时自动创建顾客 */
+    @RateLimit(scene = "sms-login", limit = 10, windowSeconds = 60, byIp = true)
+    @PostMapping("/sms-login")
+    public Result<LoginResponse> smsLogin(@Valid @RequestBody SmsLoginRequest request) {
+        return Result.ok(authService.smsLogin(request));
     }
 
     /** 需要认证：回显 token 解析出的身份，用于前端校验登录态 */

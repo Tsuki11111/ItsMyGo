@@ -45,6 +45,12 @@ export interface BrandView {
   logoUrl: string
 }
 
+/** 发码响应（演示模式：直接带回验证码） */
+export interface SmsCodeResult {
+  code: string
+  expiresInSeconds: number
+}
+
 /** 登录 / 注册成功后返回：JWT + 身份信息 */
 export interface AuthResult {
   token: string

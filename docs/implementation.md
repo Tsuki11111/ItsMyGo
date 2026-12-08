@@ -4026,3 +4026,39 @@ DELETE /api/agent/sessions/{sessionId}
 `AgentOrderWatchTest` 新增「订单状态事件 → 关注投递 → SSE 帧」整链 1 条；前端
 `ChatCenter.sessionEvents.spec.ts` 3 条（跨会话弹提示 + 点击导航 / 当前会话只刷新 /
 15 秒去重）；联合栈实测见 HANDOFF。
+
+### 3.66 短信验证码登录（2026-12-08，D62）
+
+**接口**：
+
+- `POST /api/auth/sms-code`（`SmsCodeRequest{phone}` → `SmsCodeView{code, expiresInSeconds}`），
+  按 IP 限流 5 次 / 60 秒；`POST /api/auth/sms-login`（`SmsLoginRequest{phone, code}` →
+  `LoginResponse`），按 IP 限流 10 次 / 60 秒；两个路径都在 `SecurityConfig` 放行（匿名）。
+- 手机号在 DTO 上用 `@Pattern("^1[3-9]\d{9}$")` 校验，验证码用 `@Pattern("\d{6}")`；
+  校验失败走 `GlobalExceptionHandler`，返回统一 `Result`。
+
+**Redis key**（全部带 TTL，符合共用 Redis 的 `volatile-lru` 约束）：
+
+- `its-my-go:auth:sms-code:<phone>`：6 位验证码，TTL 2 分钟；
+- `its-my-go:auth:sms-cooldown:<phone>`：`SETNX` 占位 60 秒，同一手机号并发重复发码只有一次成功；
+- `its-my-go:auth:sms-fail:<phone>`：错误次数，TTL 2 分钟；发新码时删除重置。
+
+**验证码校验**：`SMS_VERIFY_SCRIPT`（Lua）一条脚本内完成「GET 比对 → 成功则删 code 与 fail →
+失败则 INCR + EXPIRE，错满 5 次删 code」。先 GET 再 DEL 会让同一个码的并发登录都通过，
+所以必须原子；失败计数与 TTL 同脚本写入，避免留下无 TTL 的计数键。
+
+**自动注册**：`findByPhone` 用 `ORDER BY id ASC LIMIT 1`（`users.phone` 没有唯一索引，
+同一手机号多条时取最早注册的一条，已知限制）；不存在则插入 username `u<phone>`、
+随机 BCrypt 密码（不可用密码登录）、昵称「手机用户XXXX」、`CUSTOMER`、状态正常。
+并发首登由 `uk_username` 唯一键兜底，`DuplicateKeyException` 后重查已有用户。
+
+**登录结果**：复用 `toResponse`，与密码登录同一个 `LoginResponse`（JWT + 用户信息）；
+禁用账号返回 403「账号已被禁用」。
+
+**前端**：`Login.vue` 的 `mode` 扩为 `login | sms | register`，顶部加「密码登录 / 验证码登录」
+Tab；SMS 表单为手机号 + 验证码 + 「获取验证码」（60 秒倒计时），发码成功后
+`ElNotification` 在顶部显示「验证码：XXXXXX，N 分钟内有效」（10 秒）；`smsLogin` 成功后走与
+密码登录相同的 `userStore.save` + redirect。组件测试 `Login.sms.spec.ts` 覆盖发码通知与登录调用。
+
+**演示注意**：验证码会随响应回显并打日志（手机号中间四位打码），仅限本项目演示；
+真实上线应接入短信通道并去掉 `SmsCodeView.code` 回显。

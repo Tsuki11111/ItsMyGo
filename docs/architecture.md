@@ -507,7 +507,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ---
 
-## 6. 决策记录（D1–D58）
+## 6. 决策记录（D1–D62）
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
@@ -572,6 +572,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 | D59 | 售后申请驱动**订单状态切换**：新增 `OrderStatus.AFTER_SALE`（售后中）。`AfterSaleServiceImpl.apply` 在订单行锁事务内把 `PAID` / `SHIPPED` / `COMPLETED` 切到 `AFTER_SALE`，并用已有的 `orders.status_before_refund` 记录申请前状态；售后单结束（退款完成 / 驳回 / 撤销）时，若该订单无其他进行中售后单则恢复原状态，整单退完仍走 `REFUNDED`。`AFTER_SALE` 期间不可发货 / 确认收货 / 评价 / 取消，订单详情页不显示「申请售后」按钮（后端对同一订单其他订单项的申请接口暂保留，前端无入口）；AI 客服催退款对 `REFUNDING` 与 `AFTER_SALE` 都开放（2026-12-06 修正：售后中可催退款，催发货仍只允许 `PAID`）。订单状态仍是单值；不新增表 / 字段；上线前存量数据不回填，由 D58 的 `scope=after-sale` 的售后单条件兼容 | 用户反馈「申请了售后订单却还是待收货」不可接受：订单只有一个状态，进入售后就必须切换过去，不能订单与售后单各说各话。原设计「售后单独立、订单状态不变」只适合作为内部记录模型，不适合对用户展示的订单状态。恢复原状态保证驳回 / 撤销后订单回到正常履约；复用 `status_before_refund` 是因为旧整单退款与新售后单互斥（新入口一律售后单），不额外加字段 | 2026-12-06 落地（implementation §3.63） |
 | D60 | AI 客服**查售后 + 订单商品关键词**：新增内部契约 `POST /internal/agent/after-sales/query`（`X-Agent-Ticket` 鉴权，只查票据用户；参数 `afterSaleNo` / `orderNo` / `status` / `limit`，最多 10 条），售后模块提供 `AfterSaleService.findForAgent(...)`，agent 模块只经契约取数；`POST /internal/agent/orders/query` 新增 `keyword`，用 `EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id AND oi.product_name LIKE ...)` 过滤本人的订单。rag_helper 新增 `query_after_sales` 工具，`query_orders` 增加 `keyword` | 顾客最常给的是 `AS` 开头的售后单号，原订单查询只认订单号，客服只能反复要单号；「打印机订单」这类自然语言没有商品关键词入口。售后单与订单分离查询符合 D16 单独立模型；EXISTS 走 `order_items.order_id` 索引、最多 10 条，不新增表 / 迁移。工具描述明确「AS 单号用售后查询」，避免模型把售后单号当订单号 | 2026-12-06 落地（implementation §3.64） |
 | D61 | AI 会话「有更新」实时推送：新增 `GET /api/agent/events`（SSE，按当前用户订阅，单实例内存 `SseEmitter` 注册表）；回访消息写入成功后 `AgentOrderWatchServiceImpl` 调 `AgentSessionEventService.notifySessionUpdated`，前端 `subscribeAgentEvents`（fetch 流，可带 Authorization）收到 `session-updated` 后刷新当前会话；更新属于**别的会话**时弹站内提示（点击直达）而不切换当前对话，同一会话 15 秒去重。只推「哪个会话有更新」，不推消息内容；断线 3 秒重连，10 秒轮询保留兜底；30 秒心跳、30 分钟连接超时 | 回访由后台异步写入 Mongo，浏览器没有推送通道，只能靠 10 秒轮询——用户感觉「要点通知 / 刷新才看到」。SSE 复用现有 fetch 流模式（与 D55 对话流同款），不引入 WebSocket；只推信号不推内容，避免两处维护消息与 PII。跨会话提示解决「关注被新会话刷新后，旧会话看不到回访」：既不能把 B 的消息塞进 A，也不能要求用户先点系统通知。单实例内存表与 D55 同口径，多实例需 Redis Pub/Sub 或 MQ | 2026-12-06 落地（implementation §3.65） |
+| D62 | 短信验证码登录：新增匿名接口 `POST /api/auth/sms-code`（6 位码存 Redis `its-my-go:auth:sms-code:<phone>`，TTL 2 分钟；同号 60 秒 SETNX 冷却 + IP 限流；**演示模式响应直接回显 code**）与 `POST /api/auth/sms-login`（Lua 脚本原子「比对 + 删除」，一次性；错 5 次作废；按 phone 查 `users`，不存在则自动建 `CUSTOMER`：username `u<phone>`、随机 BCrypt 密码、昵称「手机用户XXXX」，`uk_username` 兜并发）。复用 JWT / `LoginResponse` / `users` 表，不新增表 / 迁移 | 用户明确要求仿黑马点评且验证码直接显示在顶部提示；演示项目没有短信通道，回显是最小实现。验证码是短生命周期一次性凭证，放 Redis 而不是 session / MySQL，天然 TTL 且多实例可共享；比对与删除必须原子（Lua），否则并发重放能重复登录。自动注册沿用黑马点评体验，但本项目 `users` 的 username / password 非空，需要生成；`phone` 无唯一索引，取最早一条，记为已知限制 | 2026-12-08 落地（implementation §3.66） |
 
 **三条业务红线**（做任何功能都成立）：
 

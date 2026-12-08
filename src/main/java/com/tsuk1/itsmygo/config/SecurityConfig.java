@@ -48,7 +48,8 @@ public class SecurityConfig {
                         // 不覆盖它；不显式放行 /error 时，SSE 客户端断开会先报
                         // AuthorizationDeniedException，再报「response is already committed」
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/api/health", "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/health", "/api/auth/register", "/api/auth/login",
+                                "/api/auth/sms-code", "/api/auth/sms-login").permitAll()
                         // 顾客浏览商品、分类与店铺主页无需登录
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**",
                                 "/api/shops/**").permitAll()

@@ -499,6 +499,8 @@ Authorization: Bearer <token>
 |---|---|---|---|---|
 | POST | `/api/auth/register` | 公开 | `{username, password, nickname?}` | `LoginResponse` |
 | POST | `/api/auth/login` | 公开 | `{username, password}` | `LoginResponse` |
+| POST | `/api/auth/sms-code` | 公开 | `{phone}` | `SmsCodeView{code, expiresInSeconds}` |
+| POST | `/api/auth/sms-login` | 公开 | `{phone, code}` | `LoginResponse` |
 | GET | `/api/auth/me` | 登录 | — | `CurrentUser` |
 
 - 注册：用户名 3–32 位；密码 **8–64 位，且必须同时包含字母和数字**；昵称 ≤32；
@@ -1641,6 +1643,8 @@ prepare 返回时动作已是 `SUCCEEDED`（失败为 `FAILED`）：只有退款
 |---|---|---|---|
 | 注册 | `POST /api/auth/register` | 5 次/60s | IP |
 | 登录 | `POST /api/auth/login` | 10 次/60s | IP |
+| 发短信验证码 | `POST /api/auth/sms-code` | 5 次/60s | IP（另同号 60s 冷却） |
+| 验证码登录 | `POST /api/auth/sms-login` | 10 次/60s | IP |
 | 头像上传 | `POST /api/user/avatar` | 10 次/60s | 用户 |
 | 下单 | `POST /api/orders` | 10 次/60s | 用户 |
 | 提交评价 | `POST /api/reviews` | 5 次/60s | 用户 |

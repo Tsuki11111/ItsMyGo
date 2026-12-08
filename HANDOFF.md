@@ -21,7 +21,7 @@
    功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题。
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
-   接口契约概览、关键取舍、决策记录 D1–D26、跨仓库协作流程。
+   接口契约概览、关键取舍、决策记录 D1–D62、跨仓库协作流程。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -39,13 +39,16 @@
 ## 1. 当前状态一句话
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
-活动中心与抽奖、签到系统、数据报表导出、Docker 部署均已完成（2026-11-30）。**
-后端自动化测试 **408 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **77 条**；
+活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
+后端自动化测试 **426 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **85 条**；
 数据库 schema **v49**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
   库存与优惠券回滚；下单异步补账（M31 / D1：同步落占位单 + RabbitMQ 补账 + 扫描兜底，
   `async=false` 可退回旧同步链路）。
+- **登录**：用户名 / 密码 + 手机号验证码（D62，仿黑马点评）——6 位码 Redis 存 2 分钟、
+  同一手机号 60 秒发送冷却、验错 5 次作废、未注册手机号自动建顾客号；演示环境验证码
+  随接口响应回显，前端在顶部通知里直接显示（真实上线需删掉回显）。
 - **售后（M30，V31）**：独立售后单 —— 仅退款 / 退货退款、按订单项部分退款、原因字典、
   凭证图、商家 48h 超时自动同意 / 退货 7 天自动确认、平台介入；旧整单退款接口保留并存。
   **售后申请即切换订单状态（2026-12-06，D59）**：`PAID` / `SHIPPED` / `COMPLETED` →
@@ -1639,6 +1642,18 @@ VMware Tools 坏了。
 （改前备份为 `/etc/netplan/50-cloud-init.yaml.bak-20261201`），具体网络信息见
 [docs/deployment.md](docs/deployment.md) 的「生产（演示）部署：内网 VM」。
 
+### 5.49 ★ 测试库残留 4 份政策种子会让 `PlatformPolicyControllerTest` 唯一键冲突（2026-12-08 踩到）
+
+`application-test.yml` 里 `itsmygo.policy.seed-enabled=false`，测试用 `PlatformPolicyControllerTest`
+自己插入 `refund` 政策再断言。但如果**有人用非 test profile 连过 `its_mygo_test`**（哪怕只是临时
+起一次应用），`PlatformPolicySeeder` 会把 merchant / privacy / refund / terms 四份种子写进测试库；
+之后全量测试跑到该用例就报 `Duplicate entry 'refund' for key 'uk_platform_policy_key'`，
+而且错误只在「本机测试库」出现，CI（全新库）是绿的，很容易误判成代码问题。
+
+处理：删掉测试库里这 4 行残留（`platform_policy` + 对应 `platform_policy_section`）后单跑该用例
+即恢复；**不要**把 seeder 改成 upsert 来“兼容”这种脏数据，测试库本就不该有种子。
+跑全量前可用 `SELECT COUNT(*) FROM its_mygo_test.platform_policy` 快速自查（应为 0）。
+
 
 ## 6. 历史记录
 
@@ -1646,6 +1661,21 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-08** 短信验证码登录（D62）—— 仿黑马点评新增「手机号 + 验证码」登录：
+  `POST /api/auth/sms-code`（6 位码存 Redis `its-my-go:auth:sms-code:<phone>`，TTL 2 分钟；
+  同号 60 秒 SETNX 冷却 + IP 5 次/60s；演示模式响应回显 code）、`POST /api/auth/sms-login`
+  （Lua 原子「比对 + 删除」，一次性；错 5 次作废；按 phone 查 users，未注册自动建 CUSTOMER：
+  username `u<phone>`、随机 BCrypt 密码、昵称「手机用户XXXX」，`uk_username` 兜并发；
+  IP 10 次/60s）。前端登录页加「密码登录 / 验证码登录」Tab，发码成功后
+  `ElNotification` 顶部显示验证码（10 秒），60 秒倒计时；登录成功后与密码登录一致。
+  无新表 / 迁移。**验证**：后端 `SmsAuthControllerTest` 8 条全绿，全量 426 条全绿；前端
+  `Login.sms.spec.ts` 2 条、全量 85 条通过、type-check 通过；9090 联合栈实测：13800000001
+  发码 → 顶部通知「验证码：449288」→ 登录识别为 user00001；13900000001 首次登录自动建号；
+  同一码复用 400、60 秒内重发 429；截图确认 Tab / 通知 / 倒计时。临时账号 u13900000001
+  已删除。Apifox 已补 `Auth · sms-code` / `Auth · sms-login` 两个接口与正向 / 负向 / 边界值 /
+  安全性共 8 条用例（登录正向用例依赖 sms-code 正向用例提取的 `smsCode` 环境变量，需按顺序执行）。
+  **已知限制**：验证码回显仅演示；`users.phone` 无唯一索引，多条时取最早 id。Apifox 用例
+  未在本机执行：MCP 没有运行用例的方法，且 8082 测试环境名下的端口被 hm-dianping 占用。
 - **2026-12-08** 测试库批量造用户 —— 用户要求给平台加 5000 个用户。按「造数据只连测试库」
   约定新增 `scripts/seed-users.mjs`（`npm run seed:users [-- 数量]`）：拼
   `INSERT ... ON DUPLICATE KEY UPDATE` 经 `docker exec` 交给共用 `mysql` 容器执行，不引
