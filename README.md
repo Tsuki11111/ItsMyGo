@@ -298,6 +298,7 @@ npm run build                  # 前端生产构建 + 后端 jar（跳过测试�
 npm run type-check             # 前端 vue-tsc
 npm test                       # = ./mvnw test（后端全量）
 npm run test:web               # 前端 Vitest（纯逻辑/组件测试）
+npm run seed:users             # 测试库造 5000 个用户（user00001 / Test@123456，可重复执行）
 ```
 
 打开 `http://localhost:5173`；本地开发库演示账号 `testuser` / `123456`（仅 DEV seed，生产不创建）。

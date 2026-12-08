@@ -1646,6 +1646,16 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-08** 测试库批量造用户 —— 用户要求给平台加 5000 个用户。按「造数据只连测试库」
+  约定新增 `scripts/seed-users.mjs`（`npm run seed:users [-- 数量]`）：拼
+  `INSERT ... ON DUPLICATE KEY UPDATE` 经 `docker exec` 交给共用 `mysql` 容器执行，不引
+  Node MySQL 驱动，数据库密码只在容器内展开；账号 `user00001`–`user05000`，昵称
+  「测试用户XXXXX」、手机号 `13800000001`–`13800005000`、角色 CUSTOMER、状态正常，
+  密码统一 `Test@123456`（BCrypt 哈希写在脚本常量里，注释了明文来源）。**验证**：测试库
+  5011 个用户（新增 5000，另有 10 个试跑）、`user%` 恰好 5000 条且手机号全不重复、抽查
+  user00001 / 02500 / 05000 的 role / status / 哈希长度均正确；用 Spring
+  `BCryptPasswordEncoder.matches` 校验哈希与明文通过；脚本重跑新增 0。**未做真实登录接口
+  验证**：8082 被另一个项目 hm-dianping 占用，ItsMyGo 测试实例当前没跑。
 - **2026-12-08** dev:joint 日志双写 + 5 个服务窗口 —— 用户反馈联合启动后 rag_helper 三个窗口全黑，
   Spring Boot / Vite 的日志只进窗口不进文件（`.dev-logs` 里只有启动标记）。原因是 Maven 插件 fork
   JVM、npm / Vite 的 stdout 直接写控制台，`cmd.exe` 的 `>` 重定向只覆盖 cmd 自身。新增
