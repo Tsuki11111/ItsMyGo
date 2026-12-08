@@ -343,7 +343,7 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 
 | 环境 | 启动方式 | 停止方式 |
 |---|---|---|
-| **开发** | `npm run dev:joint`（dev-infra 中间件 + 本机 ItsMyGo 前后端 + rag_helper venv） | `npm run dev:joint:stop`；需要连中间件一起停：`cd dev-infra && docker compose --env-file .env down` |
+| **开发** | `npm run dev:joint`（dev-infra 中间件 + 本机 ItsMyGo 前后端 + rag_helper venv） | `npm run dev:joint:stop`（应用进程 + dev-infra 容器一起停，数据卷保留） |
 | **演示** | `./deploy.sh joint`（本机 Docker 全栈，8088） | `./deploy.sh joint-down`（或 `./deploy.sh down`） |
 | **生产** | VM 离线包 `~/itsmygo-offline/start.sh` | VM 上 `~/itsmygo-offline/stop.sh` |
 
@@ -1667,7 +1667,9 @@ VMware Tools 坏了。
   `.dev-logs/*.log` 均有实时输出（backend Spring SQL、frontend `VITE v8.3.4 ready`、rag 三个
   uvicorn / gRPC 启动日志），`dev:joint:status` 五项健康，窗口枚举到 5 个标题正确的服务窗口；标题
   修复用同一条 npm→cmd→vite 链路（临时 5199 端口）复现确认。`dev:joint:stop` 未在本次重启后实际
-  执行（不打断正在使用的环境），PID 树（外层 cmd → runner → 服务）已核对。
+  执行（不打断正在使用的环境），PID 树（外层 cmd → runner → 服务）已核对。**补充（同日）**：
+  `dev:joint:stop` 现在杀掉应用进程后会自动 `docker compose down` 整个 dev-infra（数据卷保留）；
+  没有 `processes.json` 时不动 Docker，避免误停共用中间件。
 - **2026-12-06** AI 会话实时更新（D61）—— 回访由 agent 后台写入 Mongo，浏览器只能靠
   10 秒轮询，用户感觉「要点通知 / 刷新才看到」。新增 `GET /api/agent/events`（SSE，
   按用户订阅）与 `AgentSessionEventService`；`AgentOrderWatchServiceImpl.deliver` 在回访

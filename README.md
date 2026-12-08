@@ -278,7 +278,7 @@ docker compose --env-file .env down      # 停止（external 数据卷不会删�
 # 方式 A：一键拉起开发环境（中间件 + ItsMyGo 前后端 + rag_helper 三进程）
 npm run dev:joint            # 首次按提示配置 .rag-helper-dir / RAG_HELPER_DIR
 npm run dev:joint:status     # 查看状态
-npm run dev:joint:stop       # 停止应用进程（中间件保留）
+npm run dev:joint:stop       # 停止应用进程，并停掉 dev-infra 容器（数据卷保留）
 # 每个服务（backend / frontend / rag-import / rag-chat / rag-grpc）各开一个控制台窗口
 # 实时显示日志，同一份日志同时写入 .dev-logs/<服务名>.log
 
@@ -293,7 +293,7 @@ cd frontend && npm run dev     # 另开终端
 npm run dev:api                # = ./mvnw spring-boot:run（Windows 自动用 mvnw.cmd）
 npm run dev                    # 另开终端，= cd frontend && npm run dev
 npm run dev:joint              # 开发环境联合启动（dev-infra + 前后端 + rag_helper venv）
-npm run dev:joint:stop         # 停止应用进程
+npm run dev:joint:stop         # 停止应用进程与 dev-infra 容器
 npm run build                  # 前端生产构建 + 后端 jar（跳过测试）
 npm run type-check             # 前端 vue-tsc
 npm test                       # = ./mvnw test（后端全量）

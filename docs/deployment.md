@@ -126,7 +126,7 @@ npm run deploy:joint         # npm 入口
 # 开发环境（本机进程，5173/8083 + rag_helper venv 8001/8002/8003）
 npm run dev:joint            # dev-infra 中间件 + nginx 入口 + 两边应用一起拉起
 npm run dev:joint:status
-npm run dev:joint:stop       # 只停应用进程，中间件与 nginx 保留
+npm run dev:joint:stop       # 停应用进程，并 down 掉 dev-infra 容器与 nginx（数据卷保留）
 # 5 个服务各开一个控制台窗口（标题 "ItsMyGo - <服务名>"）实时显示日志，
 # 同一份输出同时写入 .dev-logs/<服务名>.log（窗口关了日志仍继续写）
 
