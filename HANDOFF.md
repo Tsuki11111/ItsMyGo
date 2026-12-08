@@ -1656,6 +1656,10 @@ VMware Tools 坏了。
   user00001 / 02500 / 05000 的 role / status / 哈希长度均正确；用 Spring
   `BCryptPasswordEncoder.matches` 校验哈希与明文通过；脚本重跑新增 0。**未做真实登录接口
   验证**：8082 被另一个项目 hm-dianping 占用，ItsMyGo 测试实例当前没跑。
+  **补充（同日）**：用户明确要求把这 5000 个用户也迁到开发库，已用跨库
+  `INSERT IGNORE INTO its_mygo.users (...) SELECT ... FROM its_mygo_test.users WHERE username LIKE 'user%'`
+  复制完成（开发库共 5020 个用户，手机号全不重复，抽查 user00001 / user05000 正常）；
+  `scripts/seed-users.mjs` 本身仍只写测试库。
 - **2026-12-08** dev:joint 日志双写 + 5 个服务窗口 —— 用户反馈联合启动后 rag_helper 三个窗口全黑，
   Spring Boot / Vite 的日志只进窗口不进文件（`.dev-logs` 里只有启动标记）。原因是 Maven 插件 fork
   JVM、npm / Vite 的 stdout 直接写控制台，`cmd.exe` 的 `>` 重定向只覆盖 cmd 自身。新增
