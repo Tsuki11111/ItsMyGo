@@ -266,4 +266,4 @@ docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 ## 本地开发（不用 Docker 跑应用）
 
 复用本机已有的 `mysql` / `redis` / `minio`，后端 `./mvnw spring-boot:run`，
-前端 `cd frontend && npm run dev`。完整清单见 [start.txt](../start.txt)。
+前端 `cd frontend && npm run dev`。中间件启停与联合启动见根目录 `README.md`「本地开发」一节。

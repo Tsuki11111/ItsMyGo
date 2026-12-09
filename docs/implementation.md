@@ -1652,7 +1652,8 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
   MQ 关闭时 `@ConditionalOnProperty` 不装配拓扑 / 监听器，应用照常启动。
 - **队列参数变更**：修改 `ORDER_TIMEOUT_MINUTES` 后，已存在的延迟队列
   `x-message-ttl` 不会自动更新，声明会报 `PRECONDITION_FAILED`；需要先删除
-  延迟队列再重启（命令见 `start.txt`）。
+  延迟队列再重启（`docker exec its-my-go-rabbitmq rabbitmqctl delete_queue
+  its-my-go-order-timeout-delay-queue`）。
 - **无数据库迁移**；取消动作完全复用现有库存 / 券回滚。
 
 **验证**：新增 RabbitMQ sender 2 条、consumer 4 条、publisher 3 条、scan 3 条，

@@ -511,7 +511,7 @@ Conventional Commits，**描述用中文**（与 `rag_helper` 保持一致）：
 
 | 环境 | 适用 | 命令 |
 |---|---|---|
-| 开发 | 日常改代码 | `npm run dev:joint`（dev-infra 中间件 + ItsMyGo 前后端 + rag_helper venv，一键联合）；或手动 `cd dev-infra && docker compose --env-file .env up -d` + 本机跑应用（§4.0 / start.txt） |
+| 开发 | 日常改代码 | `npm run dev:joint`（dev-infra 中间件 + ItsMyGo 前后端 + rag_helper venv，一键联合）；或手动 `cd dev-infra && docker compose --env-file .env up -d` + 本机跑应用（§4.0） |
 | 演示（本地全栈） | 新克隆、演示 | `./deploy.sh`（8088）；联合客服用 `./deploy.sh joint` / `npm run deploy:joint` |
 | 生产（内网 VM） | 离线包部署 | `~/itsmygo-offline/start.sh`（=`install.sh`，幂等拉起两套栈）；`status.sh` / `stop.sh`；发版换镜像仍按 [docs/deployment.md](docs/deployment.md) 流程 |
 

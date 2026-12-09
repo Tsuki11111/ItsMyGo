@@ -305,7 +305,7 @@ npm run seed:users             # 测试库造 5000 个用户（user00001 / Test@
 打开 `http://localhost:5173`；本地开发库演示账号 `testuser` / `123456`（仅 DEV seed，生产不创建）。
 需要固定入口时，在 `dev-infra/` 执行 `docker compose --env-file .env --profile proxy up -d dev-nginx`，
 之后统一访问 `http://localhost:9090`（`/` 前端、`/api` 后端、图片走同源路径）。
-中间件、RabbitMQ、客服智能体、管理员开通等完整清单见 [start.txt](start.txt)；
+中间件、RabbitMQ、客服智能体、管理员开通等完整步骤见 [docs/deployment.md](docs/deployment.md)；
 根目录 npm 脚本只是转发，真正的命令仍在 `mvnw` / `frontend/package.json` / `deploy.sh`。
 
 ### 演示环境（本机 Docker 全栈，8088）
