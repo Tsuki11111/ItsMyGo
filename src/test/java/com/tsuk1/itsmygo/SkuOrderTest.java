@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.dto.AddressRequest;
-import com.tsuk1.itsmygo.dto.CartAddRequest;
-import com.tsuk1.itsmygo.dto.CategoryRequest;
-import com.tsuk1.itsmygo.dto.CreateOrderRequest;
-import com.tsuk1.itsmygo.dto.ProductRequest;
-import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.service.StockService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

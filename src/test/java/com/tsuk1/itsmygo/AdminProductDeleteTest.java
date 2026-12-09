@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.Product;
-import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

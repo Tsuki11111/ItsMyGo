@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.notification.NotificationListView;
+import com.tsuk1.itsmygo.pojo.vo.notification.NotificationListView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.NotificationService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.dto.agent.AgentPreferenceRequest;
-import com.tsuk1.itsmygo.dto.agent.AgentPreferenceView;
-import com.tsuk1.itsmygo.entity.AgentPreference;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentPreferenceRequest;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentPreferenceView;
+import com.tsuk1.itsmygo.pojo.entity.agent.AgentPreference;
 import com.tsuk1.itsmygo.mapper.AgentPreferenceMapper;
 import com.tsuk1.itsmygo.service.AgentPreferenceService;
 import org.springframework.stereotype.Service;

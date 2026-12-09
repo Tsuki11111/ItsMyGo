@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.dto.ProductCleanupReport;
-import com.tsuk1.itsmygo.entity.Product;
-import com.tsuk1.itsmygo.entity.ProductSku;
-import com.tsuk1.itsmygo.entity.User;
-import com.tsuk1.itsmygo.entity.UserFavorite;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductCleanupReport;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.entity.user.UserFavorite;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.UserFavoriteMapper;

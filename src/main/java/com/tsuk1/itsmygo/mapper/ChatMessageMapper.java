@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tsuk1.itsmygo.entity.ChatMessage;
+import com.tsuk1.itsmygo.pojo.entity.chat.ChatMessage;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

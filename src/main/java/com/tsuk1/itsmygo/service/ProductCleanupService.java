@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.ProductCleanupReport;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductCleanupReport;
 
 /** 长期下架商品：自动归档 + 无引用商品物理清理。 */
 public interface ProductCleanupService {

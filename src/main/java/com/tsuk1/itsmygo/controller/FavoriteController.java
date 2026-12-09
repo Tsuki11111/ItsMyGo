@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.FavoriteView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.favorite.FavoriteView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.FavoriteService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

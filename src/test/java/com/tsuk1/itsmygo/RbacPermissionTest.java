@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.AdminUserRole;
-import com.tsuk1.itsmygo.entity.Role;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.admin.AdminUserRole;
+import com.tsuk1.itsmygo.pojo.entity.rbac.Role;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.AdminUserRoleMapper;
 import com.tsuk1.itsmygo.mapper.RoleMapper;
 import com.tsuk1.itsmygo.service.RbacService;

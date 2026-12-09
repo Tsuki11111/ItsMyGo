@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.report;
 
-import com.tsuk1.itsmygo.dto.report.DayAmountRow;
-import com.tsuk1.itsmygo.dto.report.MerchantAmountRow;
+import com.tsuk1.itsmygo.pojo.dto.report.DayAmountRow;
+import com.tsuk1.itsmygo.pojo.dto.report.MerchantAmountRow;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

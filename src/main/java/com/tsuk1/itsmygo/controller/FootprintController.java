@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.FootprintView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.footprint.FootprintView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.FootprintService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

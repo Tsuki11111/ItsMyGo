@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

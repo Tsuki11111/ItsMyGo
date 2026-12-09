@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.controller;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.AdminAuditView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminAuditView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.service.AdminAuditService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;

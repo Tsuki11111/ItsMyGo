@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.common.chat;
 
-import com.tsuk1.itsmygo.dto.ChatMessageView;
-import com.tsuk1.itsmygo.dto.ConversationView;
+import com.tsuk1.itsmygo.pojo.vo.chat.ChatMessageView;
+import com.tsuk1.itsmygo.pojo.vo.chat.ConversationView;
 
 /** SSE 事件协议。事件名与前端 EventSource 监听保持一致。 */
 public final class ChatEvent {

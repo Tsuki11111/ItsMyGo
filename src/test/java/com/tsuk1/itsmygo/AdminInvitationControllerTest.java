@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.dto.AdminInvitationCreateRequest;
-import com.tsuk1.itsmygo.dto.AdminInvitationAcceptRequest;
-import com.tsuk1.itsmygo.dto.LoginRequest;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminInvitationCreateRequest;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminInvitationAcceptRequest;
+import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;

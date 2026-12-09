@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.tsuk1.itsmygo.entity.UserCoupon;
+import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;

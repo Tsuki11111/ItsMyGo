@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.CheckoutView;
-import com.tsuk1.itsmygo.dto.CreateOrderRequest;
-import com.tsuk1.itsmygo.dto.LogisticsView;
-import com.tsuk1.itsmygo.dto.OrderView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.ShipRequest;
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.vo.order.CheckoutView;
+import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.vo.order.LogisticsView;
+import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 
 import java.time.LocalDate;
 import java.util.List;

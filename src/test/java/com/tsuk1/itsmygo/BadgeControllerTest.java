@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Propagation;

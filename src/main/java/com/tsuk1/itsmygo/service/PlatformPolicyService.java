@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.policy.PlatformPolicyDetailView;
-import com.tsuk1.itsmygo.dto.policy.PlatformPolicySummaryView;
+import com.tsuk1.itsmygo.pojo.vo.policy.PlatformPolicyDetailView;
+import com.tsuk1.itsmygo.pojo.vo.policy.PlatformPolicySummaryView;
 
 import java.util.List;
 

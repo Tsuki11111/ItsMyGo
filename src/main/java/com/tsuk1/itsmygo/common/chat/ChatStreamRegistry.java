@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.chat;
 
-import com.tsuk1.itsmygo.entity.Merchant;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

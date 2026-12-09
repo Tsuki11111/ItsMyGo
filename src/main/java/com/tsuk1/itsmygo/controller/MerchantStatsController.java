@@ -3,7 +3,7 @@ package com.tsuk1.itsmygo.controller;
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.MerchantDashboardView;
+import com.tsuk1.itsmygo.pojo.vo.merchant.MerchantDashboardView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.MerchantStatsService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

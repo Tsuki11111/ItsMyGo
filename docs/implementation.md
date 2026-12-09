@@ -2120,7 +2120,7 @@ PENDING_PAYMENT 出现；CREATE_FAILED 显示 `createError` 并提示重新下�
 - `KnowledgeGapClient`：复用 `itsmygo.knowledge.*`（8001 + `AGENT_IMPORT_KEY`），
   `RestClient` + JDK `HttpClient`，读超时 3 分钟（草稿要调模型、周报可能算 embedding）。
   非 2xx 转 `BizException`：400/409 → BAD_REQUEST、404 → NOT_FOUND、其余 INTERNAL_ERROR。
-- DTO 在 `dto/knowledgegap/`：列表项、周报、草稿请求/响应、状态请求/响应、发布请求/响应。
+- DTO/VO 在 `pojo/{dto,vo}/knowledgegap/`：列表项、周报、草稿请求/响应、状态请求/响应、发布请求/响应。
   草稿与发布请求用 Bean Validation（缺口数、标题长度、状态枚举、草稿非空）。
 
 **前端**：

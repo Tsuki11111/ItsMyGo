@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.common;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

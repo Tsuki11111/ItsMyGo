@@ -4,16 +4,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedMqPublisher;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutPublisher;
-import com.tsuk1.itsmygo.dto.AddressRequest;
-import com.tsuk1.itsmygo.dto.CartAddRequest;
-import com.tsuk1.itsmygo.dto.CategoryRequest;
-import com.tsuk1.itsmygo.dto.CreateOrderRequest;
-import com.tsuk1.itsmygo.dto.OrderView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.ProductRequest;
-import com.tsuk1.itsmygo.dto.ShipRequest;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.Payment;
+import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
+import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Payment;
 import com.tsuk1.itsmygo.mapper.AddressMapper;
 import com.tsuk1.itsmygo.mapper.CartItemMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
@@ -297,13 +297,13 @@ class OrderControllerTest extends ApiTestBase {
     }
 
     /** 构造一个改库存用的请求体（分类沿用该商品原有的） */
-    private com.tsuk1.itsmygo.dto.ProductRequest newProductRequest(String name, String price, int stock)
+    private com.tsuk1.itsmygo.pojo.dto.product.ProductRequest newProductRequest(String name, String price, int stock)
             throws Exception {
         long categoryId = objectMapper.readTree(mockMvc.perform(get("/api/admin/products").header(
                         "Authorization", bearer(adminToken("tmp" + System.nanoTime()))))
                 .andReturn().getResponse().getContentAsString())
                 .path("data").path("records").get(0).path("categoryId").asLong();
-        return new com.tsuk1.itsmygo.dto.ProductRequest(categoryId, name, "sub", "",
+        return new com.tsuk1.itsmygo.pojo.dto.product.ProductRequest(categoryId, name, "sub", "",
                 new BigDecimal(price), stock, "", true);
     }
 

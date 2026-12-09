@@ -4,7 +4,7 @@ import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedEvent;
 import com.tsuk1.itsmygo.common.order.OrderCreatedSender;
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.service.OrderSettlementService;
 import lombok.extern.slf4j.Slf4j;

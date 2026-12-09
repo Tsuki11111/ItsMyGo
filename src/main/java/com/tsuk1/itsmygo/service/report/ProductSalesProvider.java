@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.service.report;
 
-import com.tsuk1.itsmygo.dto.report.ProductSalesRow;
-import com.tsuk1.itsmygo.dto.report.ReportData;
-import com.tsuk1.itsmygo.dto.report.ReportQuery;
-import com.tsuk1.itsmygo.dto.report.ReportScope;
-import com.tsuk1.itsmygo.dto.report.ReportType;
+import com.tsuk1.itsmygo.pojo.dto.report.ProductSalesRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportData;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
 import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import org.springframework.stereotype.Component;
 

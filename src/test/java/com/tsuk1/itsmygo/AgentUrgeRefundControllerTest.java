@@ -2,11 +2,11 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
-import com.tsuk1.itsmygo.entity.ChatMessage;
-import com.tsuk1.itsmygo.entity.Conversation;
-import com.tsuk1.itsmygo.entity.Notification;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.chat.ChatMessage;
+import com.tsuk1.itsmygo.pojo.entity.chat.Conversation;
+import com.tsuk1.itsmygo.pojo.entity.notification.Notification;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.ChatMessageMapper;
 import com.tsuk1.itsmygo.mapper.ConversationMapper;
 import com.tsuk1.itsmygo.mapper.NotificationMapper;

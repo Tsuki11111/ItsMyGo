@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.LotteryClaimAddressRequest;
-import com.tsuk1.itsmygo.dto.LotteryClaimView;
-import com.tsuk1.itsmygo.dto.LotteryDrawResponse;
-import com.tsuk1.itsmygo.dto.LotteryMyRecordView;
-import com.tsuk1.itsmygo.dto.LotteryPrizePublicView;
-import com.tsuk1.itsmygo.dto.LotteryPrizeRecordView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryClaimAddressRequest;
+import com.tsuk1.itsmygo.pojo.vo.lottery.LotteryClaimView;
+import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryDrawResponse;
+import com.tsuk1.itsmygo.pojo.vo.lottery.LotteryMyRecordView;
+import com.tsuk1.itsmygo.pojo.vo.lottery.LotteryPrizePublicView;
+import com.tsuk1.itsmygo.pojo.vo.lottery.LotteryPrizeRecordView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 
 import java.util.List;
 

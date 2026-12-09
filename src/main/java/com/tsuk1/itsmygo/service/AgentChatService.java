@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.agent.AgentConverseRequest;
-import com.tsuk1.itsmygo.dto.agent.AgentHistoryView;
-import com.tsuk1.itsmygo.dto.agent.AgentSessionView;
-import com.tsuk1.itsmygo.dto.agent.AgentStopRequest;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentConverseRequest;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentHistoryView;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentSessionView;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentStopRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 

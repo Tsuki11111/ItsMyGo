@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.MerchantView;
+import com.tsuk1.itsmygo.pojo.vo.merchant.MerchantView;
 import com.tsuk1.itsmygo.service.MerchantService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

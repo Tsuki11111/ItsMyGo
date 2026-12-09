@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.CartAddRequest;
-import com.tsuk1.itsmygo.dto.CartCountView;
-import com.tsuk1.itsmygo.dto.CartUpdateRequest;
-import com.tsuk1.itsmygo.dto.CartView;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.vo.cart.CartCountView;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartUpdateRequest;
+import com.tsuk1.itsmygo.pojo.vo.cart.CartView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.CartService;
 import jakarta.validation.Valid;

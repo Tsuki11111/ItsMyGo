@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo;
 
 import tools.jackson.databind.JsonNode;
-import com.tsuk1.itsmygo.dto.CategoryRequest;
-import com.tsuk1.itsmygo.dto.ProductRequest;
-import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.AdminInvitationAcceptRequest;
-import com.tsuk1.itsmygo.dto.ChangePasswordRequest;
-import com.tsuk1.itsmygo.dto.ProfileView;
-import com.tsuk1.itsmygo.dto.UpdateProfileRequest;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminInvitationAcceptRequest;
+import com.tsuk1.itsmygo.pojo.dto.user.ChangePasswordRequest;
+import com.tsuk1.itsmygo.pojo.vo.user.ProfileView;
+import com.tsuk1.itsmygo.pojo.dto.user.UpdateProfileRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AdminInvitationService;
 import com.tsuk1.itsmygo.service.UserService;

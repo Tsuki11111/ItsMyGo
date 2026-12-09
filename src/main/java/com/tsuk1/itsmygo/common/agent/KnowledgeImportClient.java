@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.common.agent;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeDocumentList;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeDocumentView;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeTaskStatus;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeUploadResult;
+import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeDocumentList;
+import com.tsuk1.itsmygo.pojo.vo.knowledge.KnowledgeDocumentView;
+import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeTaskStatus;
+import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeUploadResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

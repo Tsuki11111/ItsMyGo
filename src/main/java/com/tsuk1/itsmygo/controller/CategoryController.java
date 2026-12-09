@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.CategoryNode;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryNode;
 import com.tsuk1.itsmygo.service.CategoryService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

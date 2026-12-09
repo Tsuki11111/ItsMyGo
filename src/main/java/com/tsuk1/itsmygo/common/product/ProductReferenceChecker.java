@@ -1,13 +1,13 @@
 package com.tsuk1.itsmygo.common.product;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.AfterSaleItem;
-import com.tsuk1.itsmygo.entity.CartItem;
-import com.tsuk1.itsmygo.entity.OrderItem;
-import com.tsuk1.itsmygo.entity.ProductQuestion;
-import com.tsuk1.itsmygo.entity.Review;
-import com.tsuk1.itsmygo.entity.UserFavorite;
-import com.tsuk1.itsmygo.entity.UserFootprint;
+import com.tsuk1.itsmygo.pojo.entity.aftersale.AfterSaleItem;
+import com.tsuk1.itsmygo.pojo.entity.cart.CartItem;
+import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductQuestion;
+import com.tsuk1.itsmygo.pojo.entity.review.Review;
+import com.tsuk1.itsmygo.pojo.entity.user.UserFavorite;
+import com.tsuk1.itsmygo.pojo.entity.user.UserFootprint;
 import com.tsuk1.itsmygo.mapper.AfterSaleItemMapper;
 import com.tsuk1.itsmygo.mapper.CartItemMapper;
 import com.tsuk1.itsmygo.mapper.OrderItemMapper;

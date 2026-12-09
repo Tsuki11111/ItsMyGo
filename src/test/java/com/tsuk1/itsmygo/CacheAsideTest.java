@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.common.ProductBloomFilter;
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
-import com.tsuk1.itsmygo.dto.CategoryRequest;
-import com.tsuk1.itsmygo.dto.ProductRequest;
-import com.tsuk1.itsmygo.entity.Category;
-import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
+import com.tsuk1.itsmygo.pojo.entity.category.Category;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.CategoryMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.ProductMapper;

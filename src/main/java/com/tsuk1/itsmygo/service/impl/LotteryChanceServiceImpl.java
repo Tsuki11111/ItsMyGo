@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.UserLotteryChance;
+import com.tsuk1.itsmygo.pojo.entity.lottery.UserLotteryChance;
 import com.tsuk1.itsmygo.mapper.UserLotteryChanceMapper;
 import com.tsuk1.itsmygo.service.LotteryChanceService;
 import org.springframework.dao.DuplicateKeyException;

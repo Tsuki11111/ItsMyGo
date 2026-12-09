@@ -2,9 +2,9 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.Roles;
-import com.tsuk1.itsmygo.dto.SmsCodeRequest;
-import com.tsuk1.itsmygo.dto.SmsLoginRequest;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.dto.auth.SmsCodeRequest;
+import com.tsuk1.itsmygo.pojo.dto.auth.SmsLoginRequest;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;

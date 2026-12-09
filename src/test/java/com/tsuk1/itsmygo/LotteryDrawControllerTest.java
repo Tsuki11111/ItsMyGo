@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.dto.ActivityRequest;
-import com.tsuk1.itsmygo.dto.ActivityStatusRequest;
-import com.tsuk1.itsmygo.dto.LotteryPrizeRequest;
-import com.tsuk1.itsmygo.entity.LotteryDrawRecord;
-import com.tsuk1.itsmygo.entity.User;
-import com.tsuk1.itsmygo.entity.UserLotteryChance;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityRequest;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityStatusRequest;
+import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryPrizeRequest;
+import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryDrawRecord;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.entity.lottery.UserLotteryChance;
 import com.tsuk1.itsmygo.mapper.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.UserLotteryChanceMapper;
 import org.junit.jupiter.api.AfterEach;

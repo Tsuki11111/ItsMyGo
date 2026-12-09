@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.chat;
 
-import com.tsuk1.itsmygo.dto.ChatStreamTicketView;
+import com.tsuk1.itsmygo.pojo.vo.chat.ChatStreamTicketView;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;

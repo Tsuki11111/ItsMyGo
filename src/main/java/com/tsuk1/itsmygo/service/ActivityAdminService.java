@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.ActivityRequest;
-import com.tsuk1.itsmygo.dto.ActivityUpdateRequest;
-import com.tsuk1.itsmygo.dto.ActivityView;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityRequest;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityUpdateRequest;
+import com.tsuk1.itsmygo.pojo.vo.activity.ActivityView;
 
 import java.util.List;
 

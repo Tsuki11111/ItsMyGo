@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.MerchantDashboardView;
+import com.tsuk1.itsmygo.pojo.vo.merchant.MerchantDashboardView;
 
 public interface MerchantStatsService {
 

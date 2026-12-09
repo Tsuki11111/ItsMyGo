@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.service.StockService;
 import lombok.extern.slf4j.Slf4j;

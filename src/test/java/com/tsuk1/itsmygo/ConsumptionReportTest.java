@@ -2,12 +2,12 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
-import com.tsuk1.itsmygo.entity.Category;
-import com.tsuk1.itsmygo.entity.Merchant;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.OrderItem;
-import com.tsuk1.itsmygo.entity.Product;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.category.Category;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.CategoryMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.OrderItemMapper;

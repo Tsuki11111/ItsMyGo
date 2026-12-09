@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.entity.PlatformPolicy;
-import com.tsuk1.itsmygo.entity.PlatformPolicySection;
+import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicy;
+import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection;
 import com.tsuk1.itsmygo.mapper.PlatformPolicyMapper;
 import com.tsuk1.itsmygo.mapper.PlatformPolicySectionMapper;
 import org.junit.jupiter.api.Test;

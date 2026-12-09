@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
-import com.tsuk1.itsmygo.dto.BadgeView;
+import com.tsuk1.itsmygo.pojo.vo.badge.BadgeView;
 import com.tsuk1.itsmygo.service.BadgeService;
 import com.tsuk1.itsmygo.service.CartService;
 import com.tsuk1.itsmygo.service.ChatService;

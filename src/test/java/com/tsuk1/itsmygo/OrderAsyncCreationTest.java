@@ -2,12 +2,12 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
-import com.tsuk1.itsmygo.dto.AddressRequest;
-import com.tsuk1.itsmygo.dto.CartAddRequest;
-import com.tsuk1.itsmygo.dto.CreateOrderRequest;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.OrderStatus;
-import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.service.OrderSettlementService;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;

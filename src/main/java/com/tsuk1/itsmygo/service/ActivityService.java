@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.ActivityPublicView;
+import com.tsuk1.itsmygo.pojo.vo.activity.ActivityPublicView;
 
 import java.util.List;
 

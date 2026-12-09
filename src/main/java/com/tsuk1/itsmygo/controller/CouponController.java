@@ -2,9 +2,9 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.CouponView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.UserCouponView;
+import com.tsuk1.itsmygo.pojo.vo.coupon.CouponView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.coupon.UserCouponView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.CouponService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

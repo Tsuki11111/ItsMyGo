@@ -1,14 +1,14 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.AfterSaleApplyRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleReasonRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleReasonView;
-import com.tsuk1.itsmygo.dto.AfterSaleRejectRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleShipRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleStatsView;
-import com.tsuk1.itsmygo.dto.AfterSaleView;
-import com.tsuk1.itsmygo.dto.OrderView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleApplyRequest;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleReasonRequest;
+import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleReasonView;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleRejectRequest;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleShipRequest;
+import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleStatsView;
+import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
+import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 
 import java.util.Collection;
 import java.util.List;

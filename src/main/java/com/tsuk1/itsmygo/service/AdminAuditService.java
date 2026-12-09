@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.AdminAuditView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.entity.AdminAuditLog;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminAuditView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 
 import java.time.LocalDate;
 

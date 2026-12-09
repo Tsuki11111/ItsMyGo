@@ -2,11 +2,11 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.ProductAnswerRequest;
-import com.tsuk1.itsmygo.dto.ProductAnswerView;
-import com.tsuk1.itsmygo.dto.ProductQuestionRequest;
-import com.tsuk1.itsmygo.dto.ProductQuestionView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductAnswerRequest;
+import com.tsuk1.itsmygo.pojo.vo.product.ProductAnswerView;
+import com.tsuk1.itsmygo.pojo.dto.product.ProductQuestionRequest;
+import com.tsuk1.itsmygo.pojo.vo.product.ProductQuestionView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.ProductQaService;
 import jakarta.validation.Valid;

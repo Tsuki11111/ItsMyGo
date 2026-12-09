@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.service.report.export;
 
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
-import com.tsuk1.itsmygo.dto.report.ExportFormat;
-import com.tsuk1.itsmygo.dto.report.ReportData;
+import com.tsuk1.itsmygo.pojo.dto.report.ExportFormat;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportData;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;

@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.BrandView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.StockView;
-import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.pojo.vo.product.BrandView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.product.StockView;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.service.ProductService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.CheckinOverviewView;
+import com.tsuk1.itsmygo.pojo.vo.checkin.CheckinOverviewView;
 
 /** 签到：每日签到、招财树能量与宝箱领取 */
 public interface CheckinService {

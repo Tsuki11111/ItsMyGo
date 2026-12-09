@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tsuk1.itsmygo.entity.Coupon;
+import com.tsuk1.itsmygo.pojo.entity.coupon.Coupon;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 

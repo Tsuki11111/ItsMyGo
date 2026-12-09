@@ -2,12 +2,12 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.agent.AgentConverseRequest;
-import com.tsuk1.itsmygo.dto.agent.AgentHistoryView;
-import com.tsuk1.itsmygo.dto.agent.AgentPreferenceRequest;
-import com.tsuk1.itsmygo.dto.agent.AgentPreferenceView;
-import com.tsuk1.itsmygo.dto.agent.AgentSessionView;
-import com.tsuk1.itsmygo.dto.agent.AgentStopRequest;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentConverseRequest;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentHistoryView;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentPreferenceRequest;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentPreferenceView;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentSessionView;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentStopRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AgentChatService;
 import com.tsuk1.itsmygo.service.AgentPreferenceService;

@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.agent.AgentActionView;
-import com.tsuk1.itsmygo.dto.agent.AgentOrderDraftRequest;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentActionView;
+import com.tsuk1.itsmygo.pojo.dto.agent.AgentOrderDraftRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AgentActionService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

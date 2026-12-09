@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.controller;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.AdminDashboardView;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminDashboardView;
 import com.tsuk1.itsmygo.service.AdminDashboardService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

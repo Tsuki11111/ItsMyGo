@@ -2,11 +2,11 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.agent.LogisticsProperties;
-import com.tsuk1.itsmygo.dto.LogisticsView;
-import com.tsuk1.itsmygo.entity.Merchant;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.Shipment;
-import com.tsuk1.itsmygo.entity.ShipmentStatus;
+import com.tsuk1.itsmygo.pojo.vo.order.LogisticsView;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Shipment;
+import com.tsuk1.itsmygo.pojo.entity.order.ShipmentStatus;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.ShipmentMapper;
 import com.tsuk1.itsmygo.service.ShipmentService;

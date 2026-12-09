@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.AdminReviewView;
-import com.tsuk1.itsmygo.dto.MyReviewView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.ReviewRequest;
-import com.tsuk1.itsmygo.dto.ReviewSummary;
-import com.tsuk1.itsmygo.dto.ReviewView;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminReviewView;
+import com.tsuk1.itsmygo.pojo.vo.review.MyReviewView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.review.ReviewRequest;
+import com.tsuk1.itsmygo.pojo.dto.review.ReviewSummary;
+import com.tsuk1.itsmygo.pojo.vo.review.ReviewView;
 
 /** 商品评价 */
 public interface ReviewService {

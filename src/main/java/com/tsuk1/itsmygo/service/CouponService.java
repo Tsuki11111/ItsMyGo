@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.CouponRequest;
-import com.tsuk1.itsmygo.dto.CouponView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.dto.UserCouponView;
-import com.tsuk1.itsmygo.entity.Coupon;
+import com.tsuk1.itsmygo.pojo.dto.coupon.CouponRequest;
+import com.tsuk1.itsmygo.pojo.vo.coupon.CouponView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.vo.coupon.UserCouponView;
+import com.tsuk1.itsmygo.pojo.entity.coupon.Coupon;
 
 import java.math.BigDecimal;
 import java.util.List;

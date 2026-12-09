@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.ActivityPublicView;
+import com.tsuk1.itsmygo.pojo.vo.activity.ActivityPublicView;
 import com.tsuk1.itsmygo.service.ActivityService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

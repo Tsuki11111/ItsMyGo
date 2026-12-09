@@ -1,13 +1,13 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.dto.AdminDailySales;
-import com.tsuk1.itsmygo.dto.AdminDashboardView;
-import com.tsuk1.itsmygo.dto.AdminLowStockSku;
-import com.tsuk1.itsmygo.entity.Merchant;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.OrderStatus;
-import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminDailySales;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminDashboardView;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminLowStockSku;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.AdminDashboardMapper;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;

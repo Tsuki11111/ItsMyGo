@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.common.identity;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.Roles;
-import com.tsuk1.itsmygo.entity.Merchant;
-import com.tsuk1.itsmygo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.UserMapper;
 import org.springframework.stereotype.Service;

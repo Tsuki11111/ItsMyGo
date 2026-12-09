@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.AdminInvitationView;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminInvitationView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 
 import java.util.List;

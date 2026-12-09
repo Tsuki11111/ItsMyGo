@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.MerchantRequest;
-import com.tsuk1.itsmygo.dto.MerchantView;
+import com.tsuk1.itsmygo.pojo.dto.merchant.MerchantRequest;
+import com.tsuk1.itsmygo.pojo.vo.merchant.MerchantView;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.MerchantService;
 import com.tsuk1.itsmygo.service.StorageService;

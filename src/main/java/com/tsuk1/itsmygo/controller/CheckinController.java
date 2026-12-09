@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
-import com.tsuk1.itsmygo.dto.CheckinOverviewView;
+import com.tsuk1.itsmygo.pojo.vo.checkin.CheckinOverviewView;
 import com.tsuk1.itsmygo.service.CheckinService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;

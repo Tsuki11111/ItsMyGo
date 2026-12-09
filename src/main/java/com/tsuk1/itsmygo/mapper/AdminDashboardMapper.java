@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.mapper;
 
-import com.tsuk1.itsmygo.dto.AdminDailySales;
-import com.tsuk1.itsmygo.dto.AdminLowStockSku;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminDailySales;
+import com.tsuk1.itsmygo.pojo.dto.admin.AdminLowStockSku;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

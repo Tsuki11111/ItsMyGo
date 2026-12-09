@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.audit.AdminAudit;
-import com.tsuk1.itsmygo.dto.CheckinChestAdminView;
-import com.tsuk1.itsmygo.dto.CheckinChestUpdateRequest;
+import com.tsuk1.itsmygo.pojo.vo.checkin.CheckinChestAdminView;
+import com.tsuk1.itsmygo.pojo.dto.checkin.CheckinChestUpdateRequest;
 import com.tsuk1.itsmygo.service.CheckinAdminService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;

@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.entity.CheckinChest;
-import com.tsuk1.itsmygo.entity.CheckinRecord;
-import com.tsuk1.itsmygo.entity.Coupon;
-import com.tsuk1.itsmygo.entity.User;
-import com.tsuk1.itsmygo.entity.UserCoupon;
+import com.tsuk1.itsmygo.pojo.entity.checkin.CheckinChest;
+import com.tsuk1.itsmygo.pojo.entity.checkin.CheckinRecord;
+import com.tsuk1.itsmygo.pojo.entity.coupon.Coupon;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import com.tsuk1.itsmygo.mapper.CheckinChestMapper;
 import com.tsuk1.itsmygo.mapper.CheckinRecordMapper;
 import com.tsuk1.itsmygo.mapper.CouponMapper;

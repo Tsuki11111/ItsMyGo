@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.common.admin;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.Roles;
-import com.tsuk1.itsmygo.entity.User;
-import com.tsuk1.itsmygo.entity.UserStatus;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.entity.user.UserStatus;
 import com.tsuk1.itsmygo.mapper.UserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;

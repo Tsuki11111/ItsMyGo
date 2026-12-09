@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service;
 
 import com.tsuk1.itsmygo.common.order.OrderStatusChangedEvent;
-import com.tsuk1.itsmygo.dto.agent.AgentWatchView;
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentWatchView;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 
 /**
  * 订单进展关注（M32）：建立关注、订单状态变更投递、定时扫描兜底。

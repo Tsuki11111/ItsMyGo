@@ -4,7 +4,7 @@ import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.profile.UserProfileView;
+import com.tsuk1.itsmygo.pojo.vo.profile.UserProfileView;
 import com.tsuk1.itsmygo.service.UserProfileService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;

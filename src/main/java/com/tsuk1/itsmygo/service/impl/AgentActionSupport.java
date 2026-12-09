@@ -4,13 +4,13 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.AgentActionProperties;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.agent.AgentActionView;
-import com.tsuk1.itsmygo.entity.AgentAction;
-import com.tsuk1.itsmygo.entity.AgentActionStatus;
-import com.tsuk1.itsmygo.entity.Order;
-import com.tsuk1.itsmygo.entity.OrderStatus;
-import com.tsuk1.itsmygo.entity.Product;
-import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.vo.agent.AgentActionView;
+import com.tsuk1.itsmygo.pojo.entity.agent.AgentAction;
+import com.tsuk1.itsmygo.pojo.entity.agent.AgentActionStatus;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
+import com.tsuk1.itsmygo.pojo.entity.product.Product;
+import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +52,7 @@ public class AgentActionSupport {
     }
 
     public AgentAction newAction(long userId, String sessionId,
-                                 com.tsuk1.itsmygo.entity.AgentActionType type,
+                                 com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType type,
                                  Map<String, Object> payload, Map<String, Object> summary,
                                  Long targetId) {
         AgentAction action = new AgentAction();
@@ -116,7 +116,7 @@ public class AgentActionSupport {
         if (!(result instanceof Map<?, ?> map)) {
             return;
         }
-        if (com.tsuk1.itsmygo.entity.AgentActionType.CREATE_ORDER.name().equals(action.getType())) {
+        if (com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.CREATE_ORDER.name().equals(action.getType())) {
             if (map.get("orders") instanceof List<?> orders) {
                 for (Object item : orders) {
                     if (item instanceof Map<?, ?> order) {
@@ -127,9 +127,9 @@ public class AgentActionSupport {
                     }
                 }
             }
-        } else if (com.tsuk1.itsmygo.entity.AgentActionType.APPLY_REFUND.name().equals(action.getType())
-                || com.tsuk1.itsmygo.entity.AgentActionType.URGE_SHIPMENT.name().equals(action.getType())
-                || com.tsuk1.itsmygo.entity.AgentActionType.URGE_REFUND.name().equals(action.getType())) {
+        } else if (com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.APPLY_REFUND.name().equals(action.getType())
+                || com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.URGE_SHIPMENT.name().equals(action.getType())
+                || com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.URGE_REFUND.name().equals(action.getType())) {
             Long id = toLong(map.get("orderId"));
             if (id != null) {
                 orderIds.add(id);
@@ -144,7 +144,7 @@ public class AgentActionSupport {
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> map = (Map<String, Object>) raw;
-        if (com.tsuk1.itsmygo.entity.AgentActionType.CREATE_ORDER.name().equals(action.getType())) {
+        if (com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.CREATE_ORDER.name().equals(action.getType())) {
             if (map.get("orders") instanceof List<?> orders) {
                 for (Object item : orders) {
                     if (item instanceof Map<?, ?> rawOrder) {
@@ -154,9 +154,9 @@ public class AgentActionSupport {
                     }
                 }
             }
-        } else if (com.tsuk1.itsmygo.entity.AgentActionType.APPLY_REFUND.name().equals(action.getType())
-                || com.tsuk1.itsmygo.entity.AgentActionType.URGE_SHIPMENT.name().equals(action.getType())
-                || com.tsuk1.itsmygo.entity.AgentActionType.URGE_REFUND.name().equals(action.getType())) {
+        } else if (com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.APPLY_REFUND.name().equals(action.getType())
+                || com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.URGE_SHIPMENT.name().equals(action.getType())
+                || com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType.URGE_REFUND.name().equals(action.getType())) {
             applyOrderStatus(map, currentOrders.get(toLong(map.get("orderId"))));
         }
     }
@@ -235,7 +235,7 @@ public class AgentActionSupport {
         return StringUtils.hasText(sku.getSpecText()) ? "（" + sku.getSpecText() + "）" : "";
     }
 
-    public String fullAddress(com.tsuk1.itsmygo.entity.Address address) {
+    public String fullAddress(com.tsuk1.itsmygo.pojo.entity.address.Address address) {
         return nullToEmpty(address.getProvince()) + nullToEmpty(address.getCity())
                 + nullToEmpty(address.getDistrict()) + nullToEmpty(address.getDetail());
     }

@@ -2,11 +2,11 @@ package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.dto.AfterSaleApplyRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleReasonView;
-import com.tsuk1.itsmygo.dto.AfterSaleShipRequest;
-import com.tsuk1.itsmygo.dto.AfterSaleView;
-import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleApplyRequest;
+import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleReasonView;
+import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleShipRequest;
+import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.AfterSaleService;
 import com.tsuk1.itsmygo.service.StorageService;

@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.common.agent.KnowledgeGapClient;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapDraftRequest;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapDraftView;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapListView;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapPublishRequest;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapPublishView;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapReportView;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapStatusRequest;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapStatusView;
-import com.tsuk1.itsmygo.dto.knowledgegap.KnowledgeGapView;
+import com.tsuk1.itsmygo.pojo.dto.knowledgegap.KnowledgeGapDraftRequest;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapDraftView;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapListView;
+import com.tsuk1.itsmygo.pojo.dto.knowledgegap.KnowledgeGapPublishRequest;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapPublishView;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapReportView;
+import com.tsuk1.itsmygo.pojo.dto.knowledgegap.KnowledgeGapStatusRequest;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapStatusView;
+import com.tsuk1.itsmygo.pojo.vo.knowledgegap.KnowledgeGapView;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;

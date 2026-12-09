@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.order;
 
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;

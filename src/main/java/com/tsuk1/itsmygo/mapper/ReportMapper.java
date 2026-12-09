@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.mapper;
 
-import com.tsuk1.itsmygo.dto.report.ConsumptionMonthlyRow;
-import com.tsuk1.itsmygo.dto.report.ConsumptionRankRow;
-import com.tsuk1.itsmygo.dto.report.ConsumptionSummaryRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionMonthlyRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionRankRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionSummaryRow;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

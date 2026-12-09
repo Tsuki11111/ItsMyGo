@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.controller;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.dto.report.ReportExport;
-import com.tsuk1.itsmygo.dto.report.ReportQuery;
-import com.tsuk1.itsmygo.dto.report.ReportScope;
-import com.tsuk1.itsmygo.dto.report.ReportView;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportExport;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
+import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
+import com.tsuk1.itsmygo.pojo.vo.report.ReportView;
 import com.tsuk1.itsmygo.service.ReportService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.format.annotation.DateTimeFormat;

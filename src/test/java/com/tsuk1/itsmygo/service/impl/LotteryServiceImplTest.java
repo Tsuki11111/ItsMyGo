@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.entity.LotteryPrize;
+import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrize;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

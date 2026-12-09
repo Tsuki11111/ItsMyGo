@@ -2,9 +2,9 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.tsuk1.itsmygo.dto.AdminAuditView;
-import com.tsuk1.itsmygo.dto.PageResponse;
-import com.tsuk1.itsmygo.entity.AdminAuditLog;
+import com.tsuk1.itsmygo.pojo.vo.admin.AdminAuditView;
+import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
+import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 import com.tsuk1.itsmygo.mapper.AdminAuditLogMapper;
 import com.tsuk1.itsmygo.service.AdminAuditService;
 import org.springframework.stereotype.Service;

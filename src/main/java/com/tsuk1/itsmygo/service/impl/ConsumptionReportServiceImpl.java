@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.report.ConsumptionMonthlyRow;
-import com.tsuk1.itsmygo.dto.report.ConsumptionRankRow;
-import com.tsuk1.itsmygo.dto.report.ConsumptionReportView;
-import com.tsuk1.itsmygo.dto.report.ConsumptionSummaryRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionMonthlyRow;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionRankRow;
+import com.tsuk1.itsmygo.pojo.vo.report.ConsumptionReportView;
+import com.tsuk1.itsmygo.pojo.dto.report.ConsumptionSummaryRow;
 import com.tsuk1.itsmygo.mapper.ReportMapper;
 import com.tsuk1.itsmygo.service.ConsumptionReportService;
 import org.springframework.stereotype.Service;

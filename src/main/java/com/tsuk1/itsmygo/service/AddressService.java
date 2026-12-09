@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.dto.AddressRequest;
-import com.tsuk1.itsmygo.entity.Address;
+import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
+import com.tsuk1.itsmygo.pojo.entity.address.Address;
 
 import java.util.List;
 

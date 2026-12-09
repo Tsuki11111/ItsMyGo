@@ -106,8 +106,10 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 controller/  46 个   参数接收、响应包装；不写业务判断
 service/     27 个接口 + impl/   业务规则、事务、越权校验
 mapper/      32 个   MyBatis-Plus BaseMapper + 少量聚合 SQL
-entity/      35 个   表实体 + 状态枚举
-dto/                请求/响应体，按 agent / eval / knowledge 分组
+pojo/                DTO / VO / 实体，按功能模块分子包（模块名与 controller 对齐）
+  ├── dto/   101 个  请求与非视图响应体，如 pojo/dto/order/
+  ├── vo/     79 个  视图对象（类名 *View），如 pojo/vo/agent/
+  └── entity/ 57 个  表实体 + 状态枚举，如 pojo/entity/product/
 common/              Result/异常/审计/RateLimit/Agent 客户端/traceId
 security/            JWT、CurrentUser、AuthIdentityService
 config/              Security、MyBatis-Plus、MinIO、RabbitMQ、Agent

@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.common.agent.KnowledgeImportClient;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeDocumentList;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeDocumentView;
-import com.tsuk1.itsmygo.dto.knowledge.KnowledgeUploadResult;
-import com.tsuk1.itsmygo.entity.PlatformPolicy;
+import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeDocumentList;
+import com.tsuk1.itsmygo.pojo.vo.knowledge.KnowledgeDocumentView;
+import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeUploadResult;
+import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicy;
 import com.tsuk1.itsmygo.mapper.PlatformPolicyMapper;
 import com.tsuk1.itsmygo.mapper.PlatformPolicySectionMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -94,8 +94,8 @@ class AdminKnowledgeControllerTest extends ApiTestBase {
                 .eq(PlatformPolicy::getPolicyKey, "refund"));
         assertThat(policy.getTitle()).isEqualTo("退换货与售后政策（上传版）");
         assertThat(sectionMapper.selectCount(Wrappers
-                .<com.tsuk1.itsmygo.entity.PlatformPolicySection>lambdaQuery()
-                .eq(com.tsuk1.itsmygo.entity.PlatformPolicySection::getPolicyId, policy.getId())))
+                .<com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection>lambdaQuery()
+                .eq(com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection::getPolicyId, policy.getId())))
                 .isEqualTo(2);
     }
 

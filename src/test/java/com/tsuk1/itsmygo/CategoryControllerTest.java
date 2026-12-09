@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 

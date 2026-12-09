@@ -2,11 +2,11 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.dto.ChangePasswordRequest;
-import com.tsuk1.itsmygo.dto.ProfileView;
-import com.tsuk1.itsmygo.dto.UpdateProfileRequest;
-import com.tsuk1.itsmygo.entity.User;
-import com.tsuk1.itsmygo.entity.Merchant;
+import com.tsuk1.itsmygo.pojo.dto.user.ChangePasswordRequest;
+import com.tsuk1.itsmygo.pojo.vo.user.ProfileView;
+import com.tsuk1.itsmygo.pojo.dto.user.UpdateProfileRequest;
+import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.UserMapper;
 import com.tsuk1.itsmygo.service.StorageService;

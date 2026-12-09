@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.dto.ActivityRequest;
-import com.tsuk1.itsmygo.dto.ActivityStatusRequest;
-import com.tsuk1.itsmygo.dto.ActivityUpdateRequest;
-import com.tsuk1.itsmygo.dto.LotteryPrizeRequest;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityRequest;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityStatusRequest;
+import com.tsuk1.itsmygo.pojo.dto.activity.ActivityUpdateRequest;
+import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryPrizeRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.order;
 
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;

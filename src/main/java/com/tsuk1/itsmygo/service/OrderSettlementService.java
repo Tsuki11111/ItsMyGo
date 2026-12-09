@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.order.Order;
 
 import java.util.List;
 
