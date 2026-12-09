@@ -31,10 +31,13 @@ public class RedisCacheHelper {
     private static final int MAX_WAIT_ROUNDS = 10;
 
     private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
     private final ObjectMapper objectMapper;
 
-    public RedisCacheHelper(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
+    public RedisCacheHelper(StringRedisTemplate redisTemplate, RedisLock redisLock,
+                            ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
         this.objectMapper = objectMapper;
     }
 
@@ -50,10 +53,9 @@ public class RedisCacheHelper {
             }
         }
 
-        String lockKey = key + ":loading";
-        Boolean gotLock = redisTemplate.opsForValue().setIfAbsent(lockKey, "1", LOAD_LOCK_TTL);
+        RedisLock.Handle lock = redisLock.tryLock(key + ":loading", LOAD_LOCK_TTL);
 
-        if (Boolean.TRUE.equals(gotLock)) {
+        if (lock != null) {
             try {
                 // 双重检查：抢锁期间别人可能已经写好了
                 String loaded = redisTemplate.opsForValue().get(key);
@@ -66,7 +68,7 @@ public class RedisCacheHelper {
                 }
                 return value;
             } finally {
-                redisTemplate.delete(lockKey);
+                lock.unlock();
             }
         }
 

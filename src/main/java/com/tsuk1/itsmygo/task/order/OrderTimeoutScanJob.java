@@ -1,19 +1,17 @@
 package com.tsuk1.itsmygo.task.order;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.service.order.OrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -28,20 +26,16 @@ import java.util.UUID;
 public class OrderTimeoutScanJob {
 
     private static final String LOCK_KEY = RedisCacheHelper.key("order-timeout:scan-lock");
-    private static final DefaultRedisScript<Long> RELEASE_SCRIPT = new DefaultRedisScript<>(
-            "if redis.call('get', KEYS[1]) == ARGV[1] "
-                    + "then return redis.call('del', KEYS[1]) else return 0 end",
-            Long.class);
 
     private final OrderService orderService;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
     private final OrderTimeoutProperties properties;
 
     public OrderTimeoutScanJob(OrderService orderService,
-                               StringRedisTemplate redisTemplate,
+                               RedisLock redisLock,
                                OrderTimeoutProperties properties) {
         this.orderService = orderService;
-        this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
         this.properties = properties;
     }
 
@@ -57,16 +51,14 @@ public class OrderTimeoutScanJob {
     }
 
     private void doScan() {
-        String token = UUID.randomUUID().toString();
-        Boolean locked;
+        RedisLock.Handle lock;
         try {
-            locked = redisTemplate.opsForValue().setIfAbsent(
-                    LOCK_KEY, token, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+            lock = redisLock.tryLock(LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
         } catch (RuntimeException e) {
             log.warn("超时关单扫描抢锁失败，跳过本轮: {}", e.getMessage());
             return;
         }
-        if (!Boolean.TRUE.equals(locked)) {
+        if (lock == null) {
             return;
         }
 
@@ -79,15 +71,7 @@ public class OrderTimeoutScanJob {
         } catch (RuntimeException e) {
             log.warn("超时关单扫描失败: {}", e.getMessage());
         } finally {
-            release(token);
-        }
-    }
-
-    private void release(String token) {
-        try {
-            redisTemplate.execute(RELEASE_SCRIPT, List.of(LOCK_KEY), token);
-        } catch (RuntimeException e) {
-            log.warn("释放超时关单扫描锁失败（TTL 会自动过期）: {}", e.getMessage());
+            lock.unlock();
         }
     }
 }

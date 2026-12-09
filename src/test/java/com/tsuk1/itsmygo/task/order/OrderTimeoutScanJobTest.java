@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.task.order;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.service.order.OrderService;
 import com.tsuk1.itsmygo.task.order.OrderTimeoutScanJob;
@@ -59,7 +60,7 @@ class OrderTimeoutScanJobTest {
     }
 
     private OrderTimeoutScanJob job() {
-        return new OrderTimeoutScanJob(orderService, redisTemplate,
+        return new OrderTimeoutScanJob(orderService, new RedisLock(redisTemplate),
                 new OrderTimeoutProperties(30, true, true, 300_000L, 240L));
     }
 }

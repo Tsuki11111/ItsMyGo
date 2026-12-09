@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.lottery;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -48,9 +49,11 @@ public class LotteryRedisStore {
             """, Long.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
 
-    public LotteryRedisStore(StringRedisTemplate redisTemplate) {
+    public LotteryRedisStore(StringRedisTemplate redisTemplate, RedisLock redisLock) {
         this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
     }
 
     /** 标记用户今天已抽过奖；key 按天区分，跨天自动失效 */
@@ -118,13 +121,8 @@ public class LotteryRedisStore {
     }
 
     /** 初始化锁：保证同一活动的奖池只被一个请求灌入，避免并发重复 SADD */
-    public boolean tryInitLock(Long activityId, Duration ttl) {
-        return Boolean.TRUE.equals(redisTemplate.opsForValue()
-                .setIfAbsent(initLockKey(activityId), "1", ttl));
-    }
-
-    public void releaseInitLock(Long activityId) {
-        redisTemplate.delete(initLockKey(activityId));
+    public RedisLock.Handle tryInitLock(Long activityId, Duration ttl) {
+        return redisLock.tryLock(initLockKey(activityId), ttl);
     }
 
     /**

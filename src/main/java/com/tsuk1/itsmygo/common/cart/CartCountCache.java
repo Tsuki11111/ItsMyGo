@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.cart;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -64,10 +65,13 @@ public class CartCountCache {
             """, Long.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
     private final CartCountProperties properties;
 
-    public CartCountCache(StringRedisTemplate redisTemplate, CartCountProperties properties) {
+    public CartCountCache(StringRedisTemplate redisTemplate, RedisLock redisLock,
+                          CartCountProperties properties) {
         this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
         this.properties = properties;
     }
 
@@ -80,16 +84,15 @@ public class CartCountCache {
     public long count(Long userId, Supplier<CartCountSnapshot> loader) {
         String key = key(userId);
         String lockKey = key + ":loading";
-        boolean locked = false;
+        RedisLock.Handle lock = null;
         try {
             Long cached = readCount(key);
             if (cached != null) {
                 return cached;
             }
 
-            locked = Boolean.TRUE.equals(
-                    redisTemplate.opsForValue().setIfAbsent(lockKey, "1", LOAD_LOCK_TTL));
-            if (locked) {
+            lock = redisLock.tryLock(lockKey, LOAD_LOCK_TTL);
+            if (lock != null) {
                 // 双重检查：抢锁期间别人可能已经重建好了
                 Long again = readCount(key);
                 if (again != null) {
@@ -114,8 +117,8 @@ public class CartCountCache {
             log.warn("购物车角标缓存不可用，降级直查数据库: userId={} err={}", userId, e.getMessage());
             return loader.get().count();
         } finally {
-            if (locked) {
-                releaseLock(lockKey);
+            if (lock != null) {
+                lock.unlock();
             }
         }
     }
@@ -167,15 +170,6 @@ public class CartCountCache {
 
     private String key(Long userId) {
         return KEY_PREFIX + userId;
-    }
-
-    private void releaseLock(String lockKey) {
-        try {
-            redisTemplate.delete(lockKey);
-        } catch (RuntimeException e) {
-            // 锁自带 5 秒 TTL，删不掉也会自己过期
-            log.debug("释放购物车角标加载锁失败: {}", lockKey);
-        }
     }
 
     private void sleep() {

@@ -2,6 +2,7 @@ package com.tsuk1.itsmygo.service.agent.impl;
 
 import agent.v1.Event;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.AgentGateway;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
@@ -24,7 +25,6 @@ import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import com.tsuk1.itsmygo.service.order.OrderService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
@@ -59,7 +59,7 @@ public class AgentUrgeActionService {
     private final NotificationService notificationService;
     private final AgentGateway agentGateway;
     private final AgentToolTicketService ticketService;
-    private final StringRedisTemplate redis;
+    private final RedisLock redisLock;
     private final AgentActionSupport support;
     private final AgentOrderWatchService watchService;
 
@@ -70,7 +70,7 @@ public class AgentUrgeActionService {
                                   NotificationService notificationService,
                                   AgentGateway agentGateway,
                                   AgentToolTicketService ticketService,
-                                  StringRedisTemplate redis,
+                                  RedisLock redisLock,
                                   AgentActionSupport support,
                                   AgentOrderWatchService watchService) {
         this.actionMapper = actionMapper;
@@ -80,7 +80,7 @@ public class AgentUrgeActionService {
         this.notificationService = notificationService;
         this.agentGateway = agentGateway;
         this.ticketService = ticketService;
-        this.redis = redis;
+        this.redisLock = redisLock;
         this.support = support;
         this.watchService = watchService;
     }
@@ -196,9 +196,8 @@ public class AgentUrgeActionService {
                                            Map<String, Object> payload) {
         String lockKey = URGE_PREPARE_LOCK_PREFIX + kind.type.name() + ":"
                 + userId + ":" + order.getId();
-        Boolean locked = redis.opsForValue()
-                .setIfAbsent(lockKey, "1", Duration.ofSeconds(30));
-        if (!Boolean.TRUE.equals(locked)) {
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, Duration.ofSeconds(30));
+        if (lock == null) {
             throw new BizException(ResultCode.BAD_REQUEST,
                     kind.label + "正在处理，请稍后再试");
         }
@@ -213,7 +212,7 @@ public class AgentUrgeActionService {
             action.setStatus(AgentActionStatus.EXECUTING.name());
             return executeUrgeAction(userId, sessionId, action.getActionNo(), kind);
         } finally {
-            redis.delete(lockKey);
+            lock.unlock();
         }
     }
 
@@ -278,9 +277,8 @@ public class AgentUrgeActionService {
         }
 
         String lockKey = kind.lockPrefix + actionNo;
-        Boolean locked = redis.opsForValue()
-                .setIfAbsent(lockKey, "1", Duration.ofSeconds(30));
-        if (!Boolean.TRUE.equals(locked)) {
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, Duration.ofSeconds(30));
+        if (lock == null) {
             AgentAction fresh = support.requireOwned(userId, actionNo);
             if (AgentActionStatus.SUCCEEDED.name().equals(fresh.getStatus())) {
                 return support.toView(fresh);
@@ -308,7 +306,7 @@ public class AgentUrgeActionService {
             throw new BizException(ResultCode.INTERNAL_ERROR,
                     kind.label + "执行失败，请稍后重试");
         } finally {
-            redis.delete(lockKey);
+            lock.unlock();
         }
     }
 

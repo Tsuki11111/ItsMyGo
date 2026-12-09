@@ -1,19 +1,17 @@
 package com.tsuk1.itsmygo.task.aftersale;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.after_sale.AfterSaleProperties;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.service.aftersale.AfterSaleService;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -33,20 +31,16 @@ import java.util.UUID;
 public class AfterSaleScanJob {
 
     private static final String LOCK_KEY = RedisCacheHelper.key("after-sale:scan-lock");
-    private static final DefaultRedisScript<Long> RELEASE_SCRIPT = new DefaultRedisScript<>(
-            "if redis.call('get', KEYS[1]) == ARGV[1] "
-                    + "then return redis.call('del', KEYS[1]) else return 0 end",
-            Long.class);
 
     private final AfterSaleService afterSaleService;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
     private final AfterSaleProperties properties;
 
     public AfterSaleScanJob(AfterSaleService afterSaleService,
-                            StringRedisTemplate redisTemplate,
+                            RedisLock redisLock,
                             AfterSaleProperties properties) {
         this.afterSaleService = afterSaleService;
-        this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
         this.properties = properties;
     }
 
@@ -62,16 +56,14 @@ public class AfterSaleScanJob {
     }
 
     private void doScan() {
-        String token = UUID.randomUUID().toString();
-        Boolean locked;
+        RedisLock.Handle lock;
         try {
-            locked = redisTemplate.opsForValue().setIfAbsent(
-                    LOCK_KEY, token, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+            lock = redisLock.tryLock(LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
         } catch (RuntimeException e) {
             log.warn("售后超时扫描抢锁失败，跳过本轮: {}", e.getMessage());
             return;
         }
-        if (!Boolean.TRUE.equals(locked)) {
+        if (lock == null) {
             return;
         }
         try {
@@ -83,15 +75,7 @@ public class AfterSaleScanJob {
         } catch (RuntimeException e) {
             log.warn("售后超时扫描失败: {}", e.getMessage());
         } finally {
-            release(token);
-        }
-    }
-
-    private void release(String token) {
-        try {
-            redisTemplate.execute(RELEASE_SCRIPT, List.of(LOCK_KEY), token);
-        } catch (RuntimeException e) {
-            log.warn("释放售后扫描锁失败（TTL 会自动过期）: {}", e.getMessage());
+            lock.unlock();
         }
     }
 }

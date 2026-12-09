@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.service.product.impl;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.service.product.StockService;
@@ -61,10 +62,13 @@ public class StockServiceImpl implements StockService {
             """, Long.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
     private final ProductSkuMapper skuMapper;
 
-    public StockServiceImpl(StringRedisTemplate redisTemplate, ProductSkuMapper skuMapper) {
+    public StockServiceImpl(StringRedisTemplate redisTemplate, RedisLock redisLock,
+                            ProductSkuMapper skuMapper) {
         this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
         this.skuMapper = skuMapper;
     }
 
@@ -152,7 +156,7 @@ public class StockServiceImpl implements StockService {
      * 不这么做的话：热点 SKU 的库存键刚过期的那一瞬间，N 个并发请求会同时
      * 发现键不存在，然后**一起打向数据库** —— 这就是缓存击穿，
      * 而「不让请求打到数据库」恰恰是这层缓存存在的意义。
-     * {@code setIfAbsent} 只能保证写入唯一，挡不住重复查询。
+     * 裸 SETNX 只能保证写入唯一，挡不住重复查询。
      */
     private void loadIfAbsent(Long skuId, String key) {
         if (isLoaded(key)) {
@@ -161,12 +165,9 @@ public class StockServiceImpl implements StockService {
 
         String lockKey = key + ":loading";
         // SETNX + TTL 一条命令完成，别拆成 SETNX 再 EXPIRE（两步之间崩掉就是死锁）。
-        // 返回值是包装类型 Boolean：Redis 连接异常时可能是 null，
-        // 所以下面用 Boolean.TRUE.equals(...) 判断，避免自动拆箱抛空指针。
-        Boolean gotLock = redisTemplate.opsForValue()
-                .setIfAbsent(lockKey, "1", LOAD_LOCK_TTL);
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, LOAD_LOCK_TTL);
 
-        if (Boolean.TRUE.equals(gotLock)) {
+        if (lock != null) {
             try {
                 // 双重检查：抢锁这段时间里，上一个持锁者可能已经把数据写好了
                 if (isLoaded(key)) {
@@ -178,7 +179,7 @@ public class StockServiceImpl implements StockService {
                 }
             } finally {
                 // 放锁一定要在 finally 里，否则中途抛异常锁会一直留到 TTL 到期
-                redisTemplate.delete(lockKey);
+                lock.unlock();
             }
             return;
         }

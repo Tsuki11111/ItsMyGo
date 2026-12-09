@@ -1,6 +1,7 @@
 package com.tsuk1.itsmygo.task.order;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedEvent;
 import com.tsuk1.itsmygo.common.order.OrderCreatedSender;
@@ -10,7 +11,6 @@ import com.tsuk1.itsmygo.service.order.OrderSettlementService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -36,25 +36,25 @@ public class OrderCreationScanJob {
     private final OrderMapper orderMapper;
     private final OrderSettlementService settlementService;
     private final ObjectProvider<OrderCreatedSender> senderProvider;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
 
     public OrderCreationScanJob(OrderCreateProperties properties,
                                 OrderMapper orderMapper,
                                 OrderSettlementService settlementService,
                                 ObjectProvider<OrderCreatedSender> senderProvider,
-                                StringRedisTemplate redisTemplate) {
+                                RedisLock redisLock) {
         this.properties = properties;
         this.orderMapper = orderMapper;
         this.settlementService = settlementService;
         this.senderProvider = senderProvider;
-        this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
     }
 
     @Scheduled(fixedDelayString = "${itsmygo.order-create.scan-interval-ms:60000}")
     public void scan() {
-        Boolean locked = redisTemplate.opsForValue().setIfAbsent(
-                LOCK_KEY, "1", Duration.ofSeconds(properties.scanLockTtlSeconds()));
-        if (!Boolean.TRUE.equals(locked)) {
+        RedisLock.Handle lock = redisLock.tryLock(
+                LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+        if (lock == null) {
             return;
         }
         try {
@@ -66,7 +66,7 @@ public class OrderCreationScanJob {
         } catch (RuntimeException e) {
             log.warn("CREATING 订单扫描失败: {}", e.getMessage());
         } finally {
-            redisTemplate.delete(LOCK_KEY);
+            lock.unlock();
         }
     }
 

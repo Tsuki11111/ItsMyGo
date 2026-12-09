@@ -2,6 +2,7 @@ package com.tsuk1.itsmygo.service.agent.impl;
 
 import agent.v1.Event;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.AgentGateway;
 import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
@@ -23,7 +24,6 @@ import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.agent.AgentSessionEventService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.JsonNode;
@@ -68,7 +68,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     private final AgentGateway agentGateway;
     private final AgentToolTicketService ticketService;
     private final NotificationService notificationService;
-    private final StringRedisTemplate redis;
+    private final RedisLock redisLock;
     private final AgentActionSupport support;
     private final AgentSessionEventService agentSessionEventService;
 
@@ -79,7 +79,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
                                   AgentGateway agentGateway,
                                   AgentToolTicketService ticketService,
                                   NotificationService notificationService,
-                                  StringRedisTemplate redis,
+                                  RedisLock redisLock,
                                   AgentActionSupport support,
                                   AgentSessionEventService agentSessionEventService) {
         this.actionMapper = actionMapper;
@@ -89,7 +89,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         this.agentGateway = agentGateway;
         this.ticketService = ticketService;
         this.notificationService = notificationService;
-        this.redis = redis;
+        this.redisLock = redisLock;
         this.support = support;
         this.agentSessionEventService = agentSessionEventService;
     }
@@ -230,9 +230,8 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
 
     private void deliver(AgentAction watch) {
         String lockKey = WATCH_LOCK_PREFIX + watch.getActionNo();
-        Boolean locked = redis.opsForValue()
-                .setIfAbsent(lockKey, "1", DELIVERY_LOCK_TTL);
-        if (!Boolean.TRUE.equals(locked)) {
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, DELIVERY_LOCK_TTL);
+        if (lock == null) {
             return;
         }
         try {
@@ -276,7 +275,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
             log.warn("订单关注 {} 投递失败: {}", watch.getActionNo(), e.getMessage());
             handleDeliveryFailure(watch, e);
         } finally {
-            redis.delete(lockKey);
+            lock.unlock();
         }
     }
 

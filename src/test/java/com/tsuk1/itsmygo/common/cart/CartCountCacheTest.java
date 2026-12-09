@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.cart;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.redis.RedisConnectionFailureException;
@@ -16,7 +17,7 @@ class CartCountCacheTest {
 
     private final StringRedisTemplate redisTemplate = Mockito.mock(StringRedisTemplate.class);
     private final CartCountCache cache =
-            new CartCountCache(redisTemplate, new CartCountProperties());
+            new CartCountCache(redisTemplate, new RedisLock(redisTemplate), new CartCountProperties());
 
     @Test
     void redisFailureFallsBackToLoader() {

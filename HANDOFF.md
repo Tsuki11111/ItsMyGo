@@ -96,6 +96,11 @@
   管理端审计切点改为 `controller..Admin*Controller`。
   顶层 `security/` 并入 `common/security/`（`TokenIssuer`、`JwtService`、
   `JwtAuthenticationFilter` 同包，业务层仍只依赖接口）。
+- **统一 Redis 锁（2026-12-09）**：新增 `common/RedisLock`（`SET NX + TTL` 抢锁，
+  `Handle.unlock()` 用 Lua 比对 token 做 CAS 释放，可重复调用）；9 个文件十余处手写的
+  `setIfAbsent` + `delete` 全部迁移（缓存加载、库存加载、抽奖奖池、催办 / 关注投递、
+  5 个扫描任务），顺带修掉非 CAS 释放可能误删他人锁的隐患。一次性幂等键
+  （表单 `AgentFormGuard`、短信冷却、推广去重）不是锁，保持原样；`RedisLockTest` 3 条。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 

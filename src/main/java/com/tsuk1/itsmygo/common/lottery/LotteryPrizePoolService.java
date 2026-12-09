@@ -1,6 +1,7 @@
 package com.tsuk1.itsmygo.common.lottery;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.entity.activity.Activity;
@@ -55,7 +56,8 @@ public class LotteryPrizePoolService {
             return;
         }
 
-        if (!redisStore.tryInitLock(activity.getId(), INIT_LOCK_TTL)) {
+        RedisLock.Handle lock = redisStore.tryInitLock(activity.getId(), INIT_LOCK_TTL);
+        if (lock == null) {
             waitForOtherInitializer(activity, prizes);
             return;
         }
@@ -67,7 +69,7 @@ public class LotteryPrizePoolService {
                 }
             }
         } finally {
-            redisStore.releaseInitLock(activity.getId());
+            lock.unlock();
         }
     }
 

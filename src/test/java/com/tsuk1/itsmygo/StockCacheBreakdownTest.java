@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo;
 
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.pojo.entity.category.Category;
 import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
@@ -101,7 +102,8 @@ class StockCacheBreakdownTest {
             return skuMapper.selectById(invocation.getArgument(0));
         });
 
-        StockServiceImpl service = new StockServiceImpl(redisTemplate, countingMapper);
+        StockServiceImpl service =
+                new StockServiceImpl(redisTemplate, new RedisLock(redisTemplate), countingMapper);
 
         ExecutorService pool = Executors.newFixedThreadPool(CONCURRENCY);
         CountDownLatch start = new CountDownLatch(1);

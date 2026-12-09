@@ -367,7 +367,7 @@ its-my-go:cart:count:{userId}   Hash, TTL 5 分钟 ±20%
   sku:{id}   -> 该规格在购物车里的数量
 ```
 
-- 读：`HGET count` 命中即返回；未命中按用户加 `SETNX` 锁回源
+- 读：`HGET count` 命中即返回；未命中按用户用 `RedisLock` 抢锁回源
   （`SELECT sku_id, quantity`），再用 Lua 把 `DEL + HSET + EXPIRE` 原子重建——
   避免并发读到半成品，也避免崩溃留下不带 TTL 的 key。
 - **读命中不续期**：轮询 30 秒一次，如果读也续期，活跃用户的缓存永远不过期，
@@ -586,7 +586,7 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
                              ↓
    请求 1..N 同时发现 isLoaded() = false
                              ↓
-        抢 SETNX 加载锁（its-my-go:stock:sku:{id}:loading，TTL 5 秒）
+        抢 RedisLock 加载锁（its-my-go:stock:sku:{id}:loading，TTL 5 秒）
               ↓                          ↓
         抢到的 1 个                   没抢到的 N-1 个
         双重检查 → 查库 → 写回          自旋等待（50ms × 最多 10 轮）
@@ -595,14 +595,21 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
                   数据库总共只被查了 1 次
 ```
 
-**为什么必须有这把锁**：`setIfAbsent` 只能保证**写入**唯一，**挡不住重复查询** ——
+**为什么必须有这把锁**：裸 SETNX 只能保证**写入**唯一，**挡不住重复查询** ——
 键一过期，N 个并发会一起 `selectById`，而「不让请求打到数据库」恰恰是这层缓存存在的意义。
 这就是缓存击穿。
 
-细节：① 抢锁用 `setIfAbsent(key, val, ttl)` 一条命令，**别拆成 SETNX + EXPIRE**
-（两步之间崩掉就是死锁）；② 锁**必须带 TTL**；③ 拿到锁后**必须双重检查**，
-因为抢锁期间上一个持锁者可能已经写好了；④ 放锁在 `finally` 里；
+细节：① 抢锁统一走 `common/RedisLock.tryLock(key, ttl)` —— 内部一条
+`SET key token NX EX ttl`，**别拆成 SETNX + EXPIRE**（两步之间崩掉就是死锁）；
+② 锁**必须带 TTL**；③ 拿到锁后**必须双重检查**，
+因为抢锁期间上一个持锁者可能已经写好了；④ 放锁统一走 `Handle.unlock()`，在 `finally` 里调用，
+用 Lua 比对 token 后删除，**只删自己的锁**（TTL 到期后别人抢到的新锁不会被误删）；
 ⑤ 没抢到的线程**绝不能也去查库**，只能等。
+
+> **统一锁（2026-12-09）**：全项目十余处手写的「`setIfAbsent` 抢 + `delete` 放」都收敛到
+> `common/RedisLock`（约 30 行：抢锁返回 `Handle`，`unlock()` 做 Lua CAS 删除、可重复调用；
+> Redis 异常在抢锁时直接抛出，由调用方决定跳过还是降级）。一次性消费的幂等键
+> （表单 `AgentFormGuard`、短信冷却、推广去重）**不是锁**，仍直接用 SETNX。
 
 **实测对比**（`StockCacheBreakdownTest`，20 并发 + 故意 200ms 慢查询）：
 
@@ -611,7 +618,7 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
 | 有互斥锁 | **1** |
 | 去掉互斥锁（临时改代码跑过一次） | **20** ← 这就是击穿 |
 
-键不存在时从数据库加载，用 `setIfAbsent` 避免并发加载互相覆盖。
+键不存在时从数据库加载，用互斥锁避免并发加载互相覆盖。
 
 **第二层 · 数据库条件更新** —— **这才是防超卖的最终真相**：
 
@@ -1638,8 +1645,8 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
   查询用 `created_at <= NOW() - N 分钟` —— MQ 的 TTL 到期时刻可能正好等于阈值，
   用 `<` 会因几毫秒误差漏关。数据库等临时异常抛
   `AmqpRejectAndDontRequeueException`，不无限重投，由扫描兜底。
-- **兜底扫描**：`@Scheduled(fixedDelay)` + Redis `SETNX` 锁
-  `its-my-go:order-timeout:scan-lock`（TTL 240s，Lua 比对 token 释放）；
+- **兜底扫描**：`@Scheduled(fixedDelay)` + `RedisLock` 锁
+  `its-my-go:order-timeout:scan-lock`（TTL 240s，释放走 Lua 比对 token）；
   多实例只跑一个，Redis 故障时跳过本轮。测试 profile 关闭扫描。
 - **开关**：`ORDER_TIMEOUT_MQ_ENABLED`、`ORDER_TIMEOUT_SCAN_ENABLED`；
   MQ 关闭时 `@ConditionalOnProperty` 不装配拓扑 / 监听器，应用照常启动。
@@ -1738,7 +1745,7 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
   fallbackExecution=true)` 监听，再丢进 `agentWatchExecutor`
   （core 1 / max 2 / 有界队列 200）：订单事务没提交不发消息，
   也不让 gRPC 长调用占住订单请求线程；队列满时关注仍 `PENDING`，由扫描兜底。
-- `AgentOrderWatchService.deliver`：Redis SETNX 锁
+- `AgentOrderWatchService.deliver`：Redis 锁（`RedisLock`）
   `its-my-go:agent:watch:{actionNo}`（30s）→ CAS `PENDING → EXECUTING` →
   重新查订单与会话 → 拼事实 payload（订单号、商品名、物流单号、退款金额等）→
   gRPC 内部事件 `order-watch-fired` → `finishExecution`。

@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.task.agent;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -26,18 +26,18 @@ public class AgentOrderWatchScanJob {
     private static final Duration LOCK_TTL = Duration.ofSeconds(55);
 
     private final AgentOrderWatchService watchService;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisLock redisLock;
 
     public AgentOrderWatchScanJob(AgentOrderWatchService watchService,
-                                  StringRedisTemplate redisTemplate) {
+                                  RedisLock redisLock) {
         this.watchService = watchService;
-        this.redisTemplate = redisTemplate;
+        this.redisLock = redisLock;
     }
 
     @Scheduled(fixedDelayString = "${itsmygo.agent.watch-scan-interval-ms:60000}")
     public void scan() {
-        Boolean locked = redisTemplate.opsForValue().setIfAbsent(LOCK_KEY, "1", LOCK_TTL);
-        if (!Boolean.TRUE.equals(locked)) {
+        RedisLock.Handle lock = redisLock.tryLock(LOCK_KEY, LOCK_TTL);
+        if (lock == null) {
             return;
         }
         try {
@@ -45,7 +45,7 @@ public class AgentOrderWatchScanJob {
         } catch (RuntimeException e) {
             log.warn("订单关注扫描失败: {}", e.getMessage());
         } finally {
-            redisTemplate.delete(LOCK_KEY);
+            lock.unlock();
         }
     }
 }
