@@ -21,7 +21,7 @@ public interface AgentSessionMapper extends BaseMapper<AgentSession> {
             """)
     AgentSession selectOwned(@Param("sessionId") String sessionId, @Param("userId") Long userId);
 
-    /** 用户最近活跃的客服会话；推广消息优先写进这里，保持对话连贯 */
+    /** 用户最近活跃的客服会话 */
     @Select("""
             SELECT * FROM agent_sessions
             WHERE user_id = #{userId}

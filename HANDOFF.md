@@ -133,6 +133,8 @@ RBAC P2.1。
   ProductCommunity 844、ProductDetail 814、ProductList 794、OrderDetail 752、admin/Knowledge 742、
   Lottery 710 —— 改动这些文件时优先抽子组件，不要再往里加逻辑；商家后台 8 个页面没有测试账号，
   审计未覆盖。
+  智能推广遗留（2026-12-09 清理提示词时发现）：`ProductPricePeak` 与
+  `AgentSessionMapper.selectLatestByUser` 已无调用方，可后续删除；本次只清相关注释，未删代码。
 
 ⚠️ **四个对接约定**（细节见 implementation §4.3）：
 响应拦截器按 **body 的 `code`** 判断而不是 HTTP 状态码；库存走独立接口；

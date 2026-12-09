@@ -67,7 +67,7 @@ const expandedTraces = ref<Record<string, boolean>>({})
 /** 智能下单确认后生成、仍未支付的订单；用轻提示条给「去支付」入口（不占用位卡片） */
 const unpaidOrders = ref<Order[]>([])
 
-/** 客服设置弹窗：默认值与后端一致（推广关 / 联网开 / 流式关），打开时再拉真实值 */
+/** 客服设置弹窗：默认值与后端一致（联网开 / 流式关），打开时再拉真实值 */
 const settingsVisible = ref(false)
 const settingsLoading = ref(false)
 const settingsSaving = ref(false)
@@ -349,7 +349,7 @@ async function openSettings() {
   }
 }
 
-/** 保存设置：三个开关全量覆盖；成功后下一轮对话才生效 */
+/** 保存设置：两个开关全量覆盖；成功后下一轮对话才生效 */
 async function saveSettings() {
   settingsSaving.value = true
   try {

@@ -168,12 +168,12 @@ export function fetchAgentActions(sessionId: string): Promise<AgentActionView[]>
   return get<AgentActionView[]>('/agent/actions', { sessionId })
 }
 
-/** 客服设置：没保存过时后端返回默认值（推广关 / 联网开 / 流式关） */
+/** 客服设置：没保存过时后端返回默认值（联网开 / 流式关） */
 export function fetchAgentPreferences(): Promise<AgentPreferences> {
   return get<AgentPreferences>('/agent/preferences')
 }
 
-/** 客服设置：三个开关全量覆盖 */
+/** 客服设置：两个开关全量覆盖 */
 export function saveAgentPreferences(prefs: AgentPreferences): Promise<AgentPreferences> {
   return put<AgentPreferences>('/agent/preferences', prefs)
 }
