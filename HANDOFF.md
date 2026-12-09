@@ -94,6 +94,8 @@
   `controller` / `mapper` / `service`（含 impl）同样按功能模块分子包：
   `controller/<module>`、`mapper/<module>`、`service/<module>/impl`；
   管理端审计切点改为 `controller..Admin*Controller`。
+  顶层 `security/` 并入 `common/security/`（`TokenIssuer`、`JwtService`、
+  `JwtAuthenticationFilter` 同包，业务层仍只依赖接口）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -169,12 +171,12 @@ src/main/java/com/tsuk1/itsmygo/
 │   ├── ratelimit/               # @RateLimit + AOP + Redis 固定窗口
 │   ├── audit/                   # @AdminAudit + 切面（管理端审计）
 │   ├── agent/                   # gRPC 客户端、票据、评测 / 知识库导入代理
+│   ├── identity/                # CurrentUser / AuthIdentityService（授权快照）
+│   ├── security/                # TokenIssuer（端口）/ JwtService / JwtAuthenticationFilter
 │   ├── chat/ · order/ · admin/  # 各模块复用的辅助类型
 │   └── logging/                 # RequestIdFilter（traceId）
 ├── config/                      # SecurityConfig / MyBatisPlusConfig / MinioConfig /
 │                                # AgentExecutorConfig / OrderTimeoutRabbitConfig
-├── security/                    # CurrentUser(id+username+role+merchantId) / JwtService /
-│                                # JwtAuthenticationFilter / AuthIdentityService
 ├── controller/  59 个           # 按功能模块分子包（controller/<module>），按端分组见下表
 ├── service/     46 个接口
 │   └── <module>/impl/           # 实现：…ServiceImpl（@Service 标在这层，Controller 注入接口）

@@ -3290,6 +3290,9 @@ query 清除、再点同一条可重开；历史通知（订单号 2026110817102
 定时任务与 MQ 消费者移到 `task.*`，审计切面移到 `audit`，登录促销触发移到 `service.promotion`，
 切断 common ↔ service 循环。依赖方向变为 security → common、service → common、
 task/audit → common + service。
+（2026-12-09 更新：`JwtService` / `JwtAuthenticationFilter` 已并入 `common.security`，
+顶层 `security` 包不再存在；`TokenIssuer` 端口与实现同包，业务层仍只依赖接口，
+依赖方向变为 service → common、task/audit → common + service。）
 
 **R1 订单创建拆分**：`OrderServiceImpl.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /

@@ -110,8 +110,7 @@ pojo/                DTO / VO / 实体，按功能模块分子包（模块名与
   ├── dto/   101 个  请求与非视图响应体，如 pojo/dto/order/
   ├── vo/     79 个  视图对象（类名 *View），如 pojo/vo/agent/
   └── entity/ 57 个  表实体 + 状态枚举，如 pojo/entity/product/
-common/              Result/异常/审计/RateLimit/Agent 客户端/traceId
-security/            JWT、CurrentUser、AuthIdentityService
+common/              Result/异常/审计/RateLimit/Agent 客户端/traceId/身份快照/JWT
 config/              Security、MyBatis-Plus、MinIO、RabbitMQ、Agent
 ```
 

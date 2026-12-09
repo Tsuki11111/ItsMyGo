@@ -1,4 +1,4 @@
-package com.tsuk1.itsmygo.security;
+package com.tsuk1.itsmygo.common.security;
 
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.common.security.TokenIssuer;

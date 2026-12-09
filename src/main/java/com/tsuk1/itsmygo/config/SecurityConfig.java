@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.config;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.security.JwtAuthenticationFilter;
+import com.tsuk1.itsmygo.common.security.JwtAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;

@@ -1,4 +1,4 @@
-package com.tsuk1.itsmygo.security;
+package com.tsuk1.itsmygo.common.security;
 
 import io.jsonwebtoken.JwtException;
 import com.tsuk1.itsmygo.common.Roles;
