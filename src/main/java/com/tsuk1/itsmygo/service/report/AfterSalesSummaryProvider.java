@@ -7,7 +7,7 @@ import com.tsuk1.itsmygo.pojo.dto.report.ReportData;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
-import com.tsuk1.itsmygo.mapper.DataReportMapper;
+import com.tsuk1.itsmygo.mapper.report.DataReportMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;

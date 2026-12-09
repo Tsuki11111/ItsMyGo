@@ -5,7 +5,7 @@ import com.tsuk1.itsmygo.common.audit.AdminAudit;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
-import com.tsuk1.itsmygo.service.AdminAuditService;
+import com.tsuk1.itsmygo.service.admin.AdminAuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -47,7 +47,7 @@ public class AdminAuditAspect {
         this.auditService = auditService;
     }
 
-    @Around("execution(public * com.tsuk1.itsmygo.controller.Admin*Controller.*(..))")
+    @Around("execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
         ServletRequestAttributes attributes =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();

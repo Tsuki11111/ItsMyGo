@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.common.policy;
 
 import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicy;
 import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection;
-import com.tsuk1.itsmygo.mapper.PlatformPolicyMapper;
-import com.tsuk1.itsmygo.mapper.PlatformPolicySectionMapper;
+import com.tsuk1.itsmygo.mapper.policy.PlatformPolicyMapper;
+import com.tsuk1.itsmygo.mapper.policy.PlatformPolicySectionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

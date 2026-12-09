@@ -3,7 +3,7 @@ package com.tsuk1.itsmygo.task.order;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutRabbitTopology;
-import com.tsuk1.itsmygo.service.OrderService;
+import com.tsuk1.itsmygo.service.order.OrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;

@@ -8,13 +8,13 @@ import com.tsuk1.itsmygo.pojo.entity.product.ProductQuestion;
 import com.tsuk1.itsmygo.pojo.entity.review.Review;
 import com.tsuk1.itsmygo.pojo.entity.user.UserFavorite;
 import com.tsuk1.itsmygo.pojo.entity.user.UserFootprint;
-import com.tsuk1.itsmygo.mapper.AfterSaleItemMapper;
-import com.tsuk1.itsmygo.mapper.CartItemMapper;
-import com.tsuk1.itsmygo.mapper.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.ProductQuestionMapper;
-import com.tsuk1.itsmygo.mapper.ReviewMapper;
-import com.tsuk1.itsmygo.mapper.UserFavoriteMapper;
-import com.tsuk1.itsmygo.mapper.UserFootprintMapper;
+import com.tsuk1.itsmygo.mapper.aftersale.AfterSaleItemMapper;
+import com.tsuk1.itsmygo.mapper.cart.CartItemMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductQuestionMapper;
+import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
+import com.tsuk1.itsmygo.mapper.favorite.UserFavoriteMapper;
+import com.tsuk1.itsmygo.mapper.footprint.UserFootprintMapper;
 import org.springframework.stereotype.Component;
 
 /**

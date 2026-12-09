@@ -6,10 +6,10 @@ import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.pojo.entity.user.UserFavorite;
-import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
-import com.tsuk1.itsmygo.mapper.UserFavoriteMapper;
-import com.tsuk1.itsmygo.service.ProductCleanupService;
+import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
+import com.tsuk1.itsmygo.mapper.favorite.UserFavoriteMapper;
+import com.tsuk1.itsmygo.service.product.ProductCleanupService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

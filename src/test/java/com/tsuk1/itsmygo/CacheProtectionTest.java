@@ -5,12 +5,12 @@ import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.entity.category.Category;
 import com.tsuk1.itsmygo.pojo.entity.product.Product;
-import com.tsuk1.itsmygo.mapper.CategoryMapper;
-import com.tsuk1.itsmygo.mapper.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.service.ProductSkuService;
-import com.tsuk1.itsmygo.service.StockService;
-import com.tsuk1.itsmygo.service.impl.ProductServiceImpl;
+import com.tsuk1.itsmygo.mapper.category.CategoryMapper;
+import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.service.product.ProductSkuService;
+import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.service.product.impl.ProductServiceImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -71,11 +71,11 @@ class CacheProtectionTest {
         });
 
         ProductServiceImpl service = new ProductServiceImpl(countingMapper,
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSkuMapper.class), bloomFilter,
                 cacheHelper, stockService, productSkuService, merchantMapper,
-                Mockito.mock(com.tsuk1.itsmygo.service.StorageService.class),
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
+                Mockito.mock(com.tsuk1.itsmygo.service.common.StorageService.class),
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecMapper.class),
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecValueMapper.class),
                 Mockito.mock(com.tsuk1.itsmygo.common.product.ProductReferenceChecker.class));
 
         long ghostId = 999_999_999L;
@@ -104,11 +104,11 @@ class CacheProtectionTest {
         });
 
         ProductServiceImpl service = new ProductServiceImpl(countingMapper,
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSkuMapper.class), bloomFilter,
                 cacheHelper, stockService, productSkuService, merchantMapper,
-                Mockito.mock(com.tsuk1.itsmygo.service.StorageService.class),
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
-                Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
+                Mockito.mock(com.tsuk1.itsmygo.service.common.StorageService.class),
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecMapper.class),
+                Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecValueMapper.class),
                 Mockito.mock(com.tsuk1.itsmygo.common.product.ProductReferenceChecker.class));
         assertThat(service.detailForCustomer(createdProductId).getId()).isEqualTo(createdProductId);
         assertThat(dbQueries.get()).isEqualTo(1);

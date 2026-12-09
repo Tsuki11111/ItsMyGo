@@ -4,8 +4,8 @@ import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.UserMapper;
+import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;

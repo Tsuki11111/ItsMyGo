@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
 import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
-import com.tsuk1.itsmygo.mapper.UserCouponMapper;
+import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

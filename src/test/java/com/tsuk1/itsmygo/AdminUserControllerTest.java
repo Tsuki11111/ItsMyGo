@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.service.AdminUserService;
+import com.tsuk1.itsmygo.service.admin.AdminUserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

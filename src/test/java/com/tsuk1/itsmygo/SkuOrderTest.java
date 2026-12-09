@@ -7,7 +7,7 @@ import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
 import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
 import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
-import com.tsuk1.itsmygo.service.StockService;
+import com.tsuk1.itsmygo.service.product.StockService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

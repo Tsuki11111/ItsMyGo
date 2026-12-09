@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.config;
 
 import com.tsuk1.itsmygo.task.order.OrderCreatedConsumer;
 import com.tsuk1.itsmygo.common.order.OrderCreatedRabbitTopology;
-import com.tsuk1.itsmygo.service.OrderSettlementService;
+import com.tsuk1.itsmygo.service.order.OrderSettlementService;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;

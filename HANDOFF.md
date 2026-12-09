@@ -91,6 +91,9 @@
 - **包结构（2026-12-09）**：`dto/`、`entity/` 统一归入 `pojo/`；所有 `*View` 移入
   `pojo/vo/<module>`，请求/非视图响应留在 `pojo/dto/<module>`，实体在
   `pojo/entity/<module>`，模块名与 controller 对齐（如 `pojo/dto/agent`）。
+  `controller` / `mapper` / `service`（含 impl）同样按功能模块分子包：
+  `controller/<module>`、`mapper/<module>`、`service/<module>/impl`；
+  管理端审计切点改为 `controller..Admin*Controller`。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -172,17 +175,17 @@ src/main/java/com/tsuk1/itsmygo/
 │                                # AgentExecutorConfig / OrderTimeoutRabbitConfig
 ├── security/                    # CurrentUser(id+username+role+merchantId) / JwtService /
 │                                # JwtAuthenticationFilter / AuthIdentityService
-├── controller/  46 个           # 按端分组，见下表
-├── service/     27 个接口
-│   └── impl/                    # 实现：…ServiceImpl（@Service 标在这层，Controller 注入接口）
-├── mapper/      32 个           # MyBatis-Plus BaseMapper + 少数自定义聚合 Mapper
+├── controller/  59 个           # 按功能模块分子包（controller/<module>），按端分组见下表
+├── service/     46 个接口
+│   └── <module>/impl/           # 实现：…ServiceImpl（@Service 标在这层，Controller 注入接口）
+├── mapper/      52 个           # MyBatis-Plus BaseMapper + 少数自定义聚合 Mapper，mapper/<module>
 ├── pojo/                        # DTO / VO / 实体，按功能模块分子包（模块名与 controller 对齐）
 │   ├── dto/     101 个          # 请求与非视图响应体，如 pojo/dto/order/
 │   ├── vo/       79 个          # 视图对象（类名 *View），如 pojo/vo/agent/
 │   └── entity/   57 个          # 实体 + 枚举（OrderStatus / ShipmentStatus / AgentActionType…）
 ```
 
-**controller 分组**（46 个）：
+**controller 分组**（59 个，代码里按功能模块分子包）：
 
 | 端 | 控制器 |
 |---|---|

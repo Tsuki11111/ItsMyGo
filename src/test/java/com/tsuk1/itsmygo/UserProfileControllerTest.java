@@ -3,7 +3,7 @@ package com.tsuk1.itsmygo;
 import com.tsuk1.itsmygo.pojo.dto.user.ChangePasswordRequest;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
 import com.tsuk1.itsmygo.pojo.dto.user.UpdateProfileRequest;
-import com.tsuk1.itsmygo.service.StorageService;
+import com.tsuk1.itsmygo.service.common.StorageService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.MediaType;

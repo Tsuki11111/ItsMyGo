@@ -103,9 +103,9 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 ### 2. 代码分层
 
 ```
-controller/  46 个   参数接收、响应包装；不写业务判断
-service/     27 个接口 + impl/   业务规则、事务、越权校验
-mapper/      32 个   MyBatis-Plus BaseMapper + 少量聚合 SQL
+controller/  59 个   参数接收、响应包装；按功能模块分子包，不写业务判断
+service/     46 个接口 + 50 个实现   业务规则、事务、越权校验；service/<module>/impl/
+mapper/      52 个   MyBatis-Plus BaseMapper + 少量聚合 SQL；按功能模块分子包
 pojo/                DTO / VO / 实体，按功能模块分子包（模块名与 controller 对齐）
   ├── dto/   101 个  请求与非视图响应体，如 pojo/dto/order/
   ├── vo/     79 个  视图对象（类名 *View），如 pojo/vo/agent/

@@ -7,8 +7,8 @@ import com.tsuk1.itsmygo.pojo.entity.activity.Activity;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryDrawRecord;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryDrawResult;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrize;
-import com.tsuk1.itsmygo.mapper.LotteryDrawRecordMapper;
-import com.tsuk1.itsmygo.mapper.LotteryPrizeMapper;
+import com.tsuk1.itsmygo.mapper.lottery.LotteryDrawRecordMapper;
+import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;

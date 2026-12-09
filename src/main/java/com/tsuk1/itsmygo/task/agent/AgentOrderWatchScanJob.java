@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.task.agent;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
-import com.tsuk1.itsmygo.service.AgentOrderWatchService;
+import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;

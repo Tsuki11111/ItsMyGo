@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.mapper.OrderMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.service.StorageService;
+import com.tsuk1.itsmygo.service.common.StorageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;

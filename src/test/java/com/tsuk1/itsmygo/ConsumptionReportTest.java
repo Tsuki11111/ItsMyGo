@@ -8,11 +8,11 @@ import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
 import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.CategoryMapper;
-import com.tsuk1.itsmygo.mapper.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.OrderMapper;
-import com.tsuk1.itsmygo.mapper.ProductMapper;
+import com.tsuk1.itsmygo.mapper.category.CategoryMapper;
+import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

@@ -6,7 +6,7 @@ import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
 import com.tsuk1.itsmygo.pojo.entity.agent.AgentAction;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.AgentActionMapper;
+import com.tsuk1.itsmygo.mapper.agent.AgentActionMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.pojo.entity.user.UserStatus;
-import com.tsuk1.itsmygo.mapper.UserMapper;
+import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;

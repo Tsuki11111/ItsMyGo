@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo;
 
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.UserMapper;
+import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

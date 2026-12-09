@@ -3,7 +3,7 @@ package com.tsuk1.itsmygo;
 import com.tsuk1.itsmygo.common.admin.AdminBootstrapRunner;
 import com.tsuk1.itsmygo.common.admin.AdminGovernanceProperties;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.UserMapper;
+import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;

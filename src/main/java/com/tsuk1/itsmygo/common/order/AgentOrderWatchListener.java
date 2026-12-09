@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.order;
 
-import com.tsuk1.itsmygo.service.AgentOrderWatchService;
+import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;

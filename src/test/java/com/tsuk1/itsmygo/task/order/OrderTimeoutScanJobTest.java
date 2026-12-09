@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.task.order;
 
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
-import com.tsuk1.itsmygo.service.OrderService;
+import com.tsuk1.itsmygo.service.order.OrderService;
 import com.tsuk1.itsmygo.task.order.OrderTimeoutScanJob;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;

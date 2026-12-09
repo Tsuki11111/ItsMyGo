@@ -5,7 +5,7 @@ import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutRabbitTopology;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutSender;
 import com.tsuk1.itsmygo.common.order.RabbitMqOrderTimeoutSender;
-import com.tsuk1.itsmygo.service.OrderService;
+import com.tsuk1.itsmygo.service.order.OrderService;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;

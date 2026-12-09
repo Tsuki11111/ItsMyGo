@@ -6,14 +6,14 @@ import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
 import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
 import com.tsuk1.itsmygo.pojo.entity.category.Category;
 import com.tsuk1.itsmygo.pojo.entity.product.Product;
-import com.tsuk1.itsmygo.mapper.CategoryMapper;
-import com.tsuk1.itsmygo.mapper.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.service.CategoryService;
-import com.tsuk1.itsmygo.service.ProductService;
-import com.tsuk1.itsmygo.service.ProductSkuService;
-import com.tsuk1.itsmygo.service.StockService;
-import com.tsuk1.itsmygo.service.impl.ProductServiceImpl;
+import com.tsuk1.itsmygo.mapper.category.CategoryMapper;
+import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.service.category.CategoryService;
+import com.tsuk1.itsmygo.service.product.ProductService;
+import com.tsuk1.itsmygo.service.product.ProductSkuService;
+import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.service.product.impl.ProductServiceImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -80,11 +80,11 @@ class CacheAsideTest {
         // 只把 Mapper 换成计数版，缓存用的还是真实那一个
         ProductServiceImpl countingService =
                 new ProductServiceImpl(countingMapper,
-                        Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
+                        Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSkuMapper.class), bloomFilter,
                         cacheHelper, stockService, productSkuService, merchantMapper,
-                        Mockito.mock(com.tsuk1.itsmygo.service.StorageService.class),
-                        Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
-                        Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
+                        Mockito.mock(com.tsuk1.itsmygo.service.common.StorageService.class),
+                        Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecMapper.class),
+                        Mockito.mock(com.tsuk1.itsmygo.mapper.product.ProductSpecValueMapper.class),
                         Mockito.mock(com.tsuk1.itsmygo.common.product.ProductReferenceChecker.class));
 
         countingService.detailForCustomer(createdProductId);

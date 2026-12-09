@@ -14,21 +14,21 @@ import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
 import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.Payment;
-import com.tsuk1.itsmygo.mapper.AddressMapper;
-import com.tsuk1.itsmygo.mapper.CartItemMapper;
-import com.tsuk1.itsmygo.mapper.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.OrderMapper;
-import com.tsuk1.itsmygo.mapper.PaymentMapper;
-import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.mapper.ReviewMapper;
-import com.tsuk1.itsmygo.mapper.UserCouponMapper;
-import com.tsuk1.itsmygo.service.ChatService;
-import com.tsuk1.itsmygo.service.OrderService;
-import com.tsuk1.itsmygo.service.OrderSettlementService;
-import com.tsuk1.itsmygo.service.ShipmentService;
-import com.tsuk1.itsmygo.service.StockService;
-import com.tsuk1.itsmygo.service.impl.OrderServiceImpl;
+import com.tsuk1.itsmygo.mapper.address.AddressMapper;
+import com.tsuk1.itsmygo.mapper.cart.CartItemMapper;
+import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
+import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
+import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
+import com.tsuk1.itsmygo.service.chat.ChatService;
+import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.service.order.OrderSettlementService;
+import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.service.order.impl.OrderServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -666,9 +666,9 @@ class OrderControllerTest extends ApiTestBase {
                 Mockito.mock(OrderCreatedMqPublisher.class),
                 Mockito.mock(OrderSettlementService.class),
                 Mockito.mock(ChatService.class),
-                Mockito.mock(com.tsuk1.itsmygo.service.NotificationService.class),
+                Mockito.mock(com.tsuk1.itsmygo.service.notification.NotificationService.class),
                 Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
-                Mockito.mock(com.tsuk1.itsmygo.service.AfterSaleService.class));
+                Mockito.mock(com.tsuk1.itsmygo.service.aftersale.AfterSaleService.class));
 
         PageResponse<OrderView> result = service.pageForCustomer(
                 currentUserId(token), 1, 10, 3);
