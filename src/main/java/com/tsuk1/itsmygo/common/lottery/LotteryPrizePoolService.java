@@ -112,11 +112,7 @@ public class LotteryPrizePoolService {
             for (int seq = oldStock + 1; seq <= newStock; seq++) {
                 codes.add(prizeCode(prize.getId(), seq));
             }
-            for (int from = 0; from < codes.size(); from += SEED_BATCH_SIZE) {
-                int to = Math.min(from + SEED_BATCH_SIZE, codes.size());
-                redisStore.seedPrizeCodes(activity.getId(), prize.getId(),
-                        codes.subList(from, to), ttlSeconds);
-            }
+            seedInBatches(activity, prize, codes, ttlSeconds);
         } else {
             redisStore.takePrizes(activity.getId(), prize.getId(), oldStock - newStock);
         }
@@ -151,13 +147,19 @@ public class LotteryPrizePoolService {
                 codes.add(code);
             }
         }
+        seedInBatches(activity, prize, codes, ttlSeconds);
+
+        redisStore.markPrizePoolInitialized(activity.getId(), prize.getId(), ttlSeconds);
+    }
+
+    /** 分批把奖券码写进奖池，避免一次 SADD 参数过多 */
+    private void seedInBatches(Activity activity, LotteryPrize prize,
+                               List<String> codes, long ttlSeconds) {
         for (int from = 0; from < codes.size(); from += SEED_BATCH_SIZE) {
             int to = Math.min(from + SEED_BATCH_SIZE, codes.size());
             redisStore.seedPrizeCodes(activity.getId(), prize.getId(),
                     codes.subList(from, to), ttlSeconds);
         }
-
-        redisStore.markPrizePoolInitialized(activity.getId(), prize.getId(), ttlSeconds);
     }
 
     private boolean allInitialized(Activity activity, List<LotteryPrize> prizes) {
