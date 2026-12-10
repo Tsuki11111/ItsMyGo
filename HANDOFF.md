@@ -108,10 +108,16 @@
   （`OrderTokenService` / `OrderCreationService` / `OrderQueryService` / `OrderPaymentService` /
   `OrderRefundService` / `OrderCancelService` / `OrderShipService` / `OrderStateService` /
   `OrderNoGenerator`），对外接口 `OrderService` 不变；顺手去掉未使用的 `OrderTimeoutPublisher` 注入。
+- **售后类拆分（2026-12-10）**：`AfterSaleServiceImpl` 由 1,126 行拆成门面 + 6 个职责类
+  （`AfterSaleApplyService` / `AfterSaleQueryService` / `AfterSaleReviewService` /
+  `AfterSaleReasonService` / `AfterSalePricingService` / `AfterSaleStateService`），
+  对外接口 `AfterSaleService` 不变；`executeRefund` 的库存 / 券补偿与自动扫描的
+  「每笔单独事务」原样保留。
 - **可读性简化（2026-12-10）**：按苍穹外卖 / 黑马点评的直白风格分块改写，**机制不变、只改写法与注释**。
   已完成：Redis 组件（Lua 全部加中文注释、`readCache`、`bitOffset`、锁去旧兼容分支）、
   营销 Lua（签到 / 限流 / 抽奖注释、奖池灌入抽 `seedInBatches`）、订单核心
-  （`common/TransactionCallbacks` 统一 9 处事务回调样板）。AI 客服 / 售后本就按小方法拆分，未动结构。
+  （`common/TransactionCallbacks` 统一 9 处事务回调样板）。AI 客服按小方法拆分，未动结构；
+  售后随后按订单同样方式拆分（见上）。
 - **环境分层（2026-11-07）**：开发 = `dev-infra/` + 本机应用（5173 / 8080）；演示 =
   `./deploy.sh`（8088）；生产 = 内网 VM 离线包。三者不能同时启动（§4.0.0）。
 
@@ -1770,7 +1776,7 @@ VMware Tools 坏了。
   「联系卖家」，订单 840（已完成）仍有「申请售后」。
 - **2026-12-06** 售后申请切换订单状态（D59）—— 用户否定了「售后只挂单、订单状态不变」的
   初版（D58），要求订单状态本身切到「售后中」。`OrderStatus` 新增 `AFTER_SALE`；
-  `AfterSaleServiceImpl.apply` 用 `compareAndSetStatus` CAS 切状态并把原状态写入
+  `AfterSaleApplyService.apply` 用 `compareAndSetStatus` CAS 切状态并把原状态写入
   `status_before_refund`（复用旧整单退款同一列，互斥不冲突）；撤销 / 驳回 / 退款结束后
   `restoreOrderStatusAfterSale`：还有进行中售后单就保持，否则整单退完走 `REFUNDED`、
   未退完恢复原状态；统计口径「已支付订单」SQL 全部加入 `AFTER_SALE`。存量单不回填，

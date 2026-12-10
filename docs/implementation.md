@@ -1750,7 +1750,7 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 **事件与投递**：
 
 - `OrderStateService.transition` 每次状态流转后发布 `OrderStatusChangedEvent`；
-  售后整单退款走 `AfterSaleServiceImpl.executeRefund`，那里也发布同一事件。
+  售后整单退款走 `AfterSaleReviewService.executeRefund`，那里也发布同一事件。
 - `AgentOrderWatchListener` 用 `@TransactionalEventListener(AFTER_COMMIT,
   fallbackExecution=true)` 监听，再丢进 `agentWatchExecutor`
   （core 1 / max 2 / 有界队列 200）：订单事务没提交不发消息，
@@ -2021,11 +2021,17 @@ PENDING_REVIEW ─同意(仅退款)──────────> REFUNDED
       └──买家撤销──> CANCELLED
 ```
 
-- 所有流转走 `AfterSaleMapper.compareAndSetStatus`（`WHERE id=? AND status=?`），
-  并发重复点「同意」只有一次成功；申请时 `OrderMapper.selectByIdForUpdate` 锁订单行，
+- 所有流转走 `AfterSaleMapper.compareAndSetStatus`（`WHERE id=? AND status=?`，入口统一为
+  `AfterSaleStateService.cas`），并发重复点「同意」只有一次成功；申请时 `OrderMapper.selectByIdForUpdate` 锁订单行，
   防止同一订单项被并发超量退。
 
-**金额口径**（`AfterSaleServiceImpl.plan`）：
+**类结构**（2026-12-10）：`AfterSaleServiceImpl` 是门面（对外接口不变），实现按职责拆到
+`AfterSaleApplyService`（申请 / 撤销 / 寄回）、`AfterSaleQueryService`（三端查询 / 视图 / 归属校验）、
+`AfterSaleReviewService`（商家与平台审核 / 执行退款 / 超时自动处理 / 结果通知）、
+`AfterSaleReasonService`（原因字典）、`AfterSalePricingService`（金额计算）、
+`AfterSaleStateService`（售后单 CAS + 订单「售后中」状态联动）。
+
+**金额口径**（`AfterSalePricingService.plan`）：
 
 1. 项金额 = 订单项单价 × 退款数量；
 2. 优惠按订单维度**等比分摊**：比例 = `totalAmount / originalAmount`；
@@ -3103,9 +3109,9 @@ PROMOTION 类型与渲染已移除。
   - `OrderPaymentService.notifyMerchantAfterPaid`（支付 afterCommit）→ `ORDER_PAID`；
   - `OrderShipService.notifyBuyerAfterShipped`（发货 afterCommit）→ `ORDER_SHIPPED`，
     接收人 `order.userId`，link `/order/{id}`，bizKey `order-shipped:{orderNo}`；
-  - `AfterSaleServiceImpl`：`apply` → `AFTER_SALE_APPLIED`；商家同意/驳回/确认收货、
-    平台 `approveForAdmin` / `rejectForAdmin` / `confirmReceivedForAdmin` 与超时自动处理
-    → `AFTER_SALE_RESULT` 同时通知店铺负责人与**售后申请顾客**；买家 link
+  - `AfterSaleApplyService.apply` → `AFTER_SALE_APPLIED`；`AfterSaleReviewService` 的
+    商家同意/驳回/确认收货、平台 `approveForAdmin` / `rejectForAdmin` / `confirmReceivedForAdmin`
+    与超时自动处理 → `AFTER_SALE_RESULT` 同时通知店铺负责人与**售后申请顾客**；买家 link
     `/after-sale/{id}`，bizKey 带状态与 `:buyer`，避免同一售后多次处理被幂等吞掉；
   - `MerchantServiceImpl` 入驻申请/重新提交 → `MERCHANT_APPLY`（通知全部管理员）；
   - `AdminAgentEvalController.job` 观察到终态 → `AGENT_EVAL_DONE`（按 job+状态幂等）；
@@ -3246,7 +3252,7 @@ PROMOTION 类型与渲染已移除。
   `/admin/merchants?merchantId=<id>`；低库存 → `/admin/products?lowStock=1&productId=<id>`；
   聚合卡片 → 带 `status` 筛选的列表。
 - 通知 link 由后端直接带主键：订单 `?orderId=`、售后 `?afterSaleId=`、商家 `?merchantId=`、
-  评测 `?jobId=`（`OrderServiceImpl` / `AfterSaleServiceImpl` / `MerchantServiceImpl` /
+  评测 `?jobId=`（`OrderServiceImpl` / `AfterSaleReviewService` / `MerchantServiceImpl` /
   `AdminAgentEvalController`）。
 - 列表页读取 query 后自动打开现有详情：订单抽屉（管理端 + 商家端）、售后抽屉（两端）、
   商户经营详情、商品编辑弹窗、评测任务视图。
@@ -3315,7 +3321,8 @@ task/audit → common + service。
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /
 `selectedCartItemIds` / `persistOrders`（订单 + 明细快照） / `finishCheckout`（MQ 或同步结算）；
 事务回补、错误文案与返回结构不变。
-（2026-12-10 更新：`OrderServiceImpl` 进一步按职责拆成 9 个类，见 §3.7）
+（2026-12-10 更新：`OrderServiceImpl` 进一步按职责拆成 9 个类，见 §3.7；
+`AfterSaleServiceImpl` 同样拆成门面 + 6 个职责类，见 §3.35）
 
 **R2 智能体动作拆分**：`AgentActionServiceImpl` 从 1,208 行降到约 376 行，只保留
 prepare/update/reprepare/confirm/cancel/list；抽出 `AgentActionSupport`（视图/幂等/JSON/地址）、
@@ -3929,9 +3936,9 @@ DELETE /api/agent/sessions/{sessionId}
   （售后全部结束但未整单退款，恢复申请前状态）。
 - 旧整单退款 `REFUNDING` 不动：它与新售后互斥（新入口一律走售后单）。
 
-**实现**（`AfterSaleServiceImpl`，未新增表 / 字段）：
+**实现**（`AfterSaleApplyService` / `AfterSaleStateService` / `AfterSaleReviewService`，未新增表 / 字段）：
 
-- `apply`：校验从 `isRefundableStatus(status)` 放宽为 `canApplyAfterSale`（原状态或
+- `apply`：校验从 `OrderStatusValue.isRefundable(status)` 放宽为 `canApplyAfterSale`（原状态或
   `AFTER_SALE`，售后中可对其他订单项继续申请）；退货退款的「已发货」校验同样接受
   `AFTER_SALE`。插入售后单前调用 `markOrderAfterSale(order)`：
   - `compareAndSetStatus(id, 当前状态, AFTER_SALE)` 乐观锁 CAS，失败说明状态已被改，
@@ -3992,7 +3999,7 @@ DELETE /api/agent/sessions/{sessionId}
   只查票据用户；响应 `AgentAfterSaleView`（售后单号、状态 / 类型标签、申请 / 退款金额、
   订单号、店铺、申请 / 审核 / 退款时间、驳回原因、退货单号、商品明细），
   刻意不含收货人 / 电话 / 地址。
-- `AfterSaleService.findForAgent(...)` 提供查询契约，`AfterSaleServiceImpl` 用
+- `AfterSaleService.findForAgent(...)` 提供查询契约，`AfterSaleQueryService.findForAgent` 用
   `lambdaQuery` 按 userId + 可选条件过滤、id 倒序取前 N 条；agent 模块不直接访问售后表。
 - `POST /internal/agent/orders/query` 新增 `keyword`：`OrderService.findForAgent`
   5 参重载，用 `EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id
