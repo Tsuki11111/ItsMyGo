@@ -393,7 +393,13 @@ its-my-go:cart:count:{userId}   Hash, TTL 5 分钟 ±20%
 **角标只用于计数，不设计任何过期 / 自动清零**：未读数只随新消息与已读动作变化。
 未登录时前端只刷新可领券数量（领券中心匿名可看）；各域自己的接口保留给明细页。
 
-### 3.7 订单与状态机（`OrderServiceImpl` / `OrderStatus`）
+### 3.7 订单与状态机（`OrderServiceImpl` 门面 + `OrderStateService` + `OrderStatus`）
+
+**类结构（2026-12-10 拆分）**：`OrderServiceImpl` 只做门面转发，对外接口 `OrderService` 不变；
+实现按职责在同包拆分：`OrderTokenService`（提交令牌）、`OrderCreationService`（拆单 / 算钱 /
+预扣 / 占位单）、`OrderQueryService`（三端查询 + 视图组装 + 归属校验）、`OrderPaymentService`、
+`OrderRefundService`、`OrderCancelService`、`OrderShipService`、`OrderStateService`
+（状态机 + 库存 / 券回滚）、`OrderNoGenerator`（订单号 / 支付号）。
 
 **状态机集中在一个枚举里**（`OrderStatus.canTransitionTo`），不允许散落到各个 Service 里 `if`：
 
@@ -407,7 +413,7 @@ its-my-go:cart:count:{userId}   Hash, TTL 5 分钟 ±20%
 接口 `status` 不变，老订单无需迁移。顾客端订单 Tab 按 `PAID` / `SHIPPED` 拆成
 「待发货」「待收货」。
 
-所有状态变更都走同一个 `transition(order, target, stampSetter)`：先问状态机准不准，
+所有状态变更都走同一个 `OrderStateService.transition(order, target, stampSetter)`：先问状态机准不准，
 不准就抛「订单当前是「待支付」，不能变成「待收货」」，然后才改状态和时间戳。
 **非法流转在这一处被挡住**，而不是在每个接口里各写一遍校验。
 
@@ -976,7 +982,7 @@ WHERE user_id = ? AND id NOT IN (
 隐藏后商品详情不显示，但「我的评价」里仍能看到并标记「已隐藏」。
 
 **订单页「已评价」标记**：`OrderItem` 有 `@TableField(exist=false) Boolean reviewed`，
-`OrderServiceImpl` **只注入 `ReviewMapper`**（不注入 `ReviewService`，避免 Service 循环依赖），
+`OrderQueryService` **只注入 `ReviewMapper`**（不注入 `ReviewService`，避免 Service 循环依赖），
 在 `pageForCustomer` 里对已完成订单收集本页全部 itemIds、**一次** `IN` 查询后回填；
 `view(order)` 同理。非已完成订单不返回该字段（`@JsonInclude(NON_NULL)`）。
 
@@ -1038,7 +1044,7 @@ WHERE user_id = ? AND id NOT IN (
 **查询 SQL 里**用 `CASE WHEN valid_to < NOW() THEN 'EXPIRED' ELSE status END`
 计算展示状态，筛选也走 SQL。不用 JVM 的 `now()`（见 HANDOFF §5.14 时区教训）。
 
-**下单抵扣**（`OrderServiceImpl.doCreate`）：
+**下单抵扣**（`OrderCreationService.doCreate`）：
 
 1. `CreateOrderRequest.couponId` 是**用户券 id**，不是模板 id
 2. 校验券属于本人、`UNUSED`、`threshold_amount <= 商品总额`；别人的券一律 404
@@ -1303,7 +1309,7 @@ Python 的 ErrorEvent 只给用户通用文案，原始 message 记日志。
 返回 `Result<List<AgentOrderView>>`，**刻意不含收货人 / 电话 / 地址**，
 只给订单号、状态、店铺、金额、物流单号、时间和商品行。
 
-**归属**：`OrderServiceImpl.findForAgent` 按 `orderNo + userId` 或
+**归属**：`OrderQueryService.findForAgent` 按 `orderNo + userId` 或
 `userId + status` 查；别人的订单返回空列表，不泄露存在性。
 
 **Python 工具**：`query_orders(order_no="", status="", limit=5)` 用 httpx 调 Java；
@@ -1463,7 +1469,7 @@ DashScope embedding 生成向量，内存余弦排序；缓存 TTL 300 秒。关
 **表 `shipments`（V22）**：`order_id` 唯一、`tracking_no`、`carrier`、`courier_name`、
 `courier_phone`、`origin_name/lng/lat`、`status`、`shipped_at`、`eta`、`delivered_at`。
 
-- 发货（`OrderServiceImpl.doShip`）后 `ShipmentService.createForOrder` 生成运单；
+- 发货（`OrderShipService.doShip`）后 `ShipmentService.createForOrder` 生成运单；
 - 快递公司 / 快递员从固定池按 orderId 取；
 - 发货仓优先用商家的发货坐标（V23）：有坐标时 `origin_name = <店铺名>发货仓`，
   没有坐标时回退固定转运中心池；
@@ -1743,7 +1749,7 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 
 **事件与投递**：
 
-- `OrderServiceImpl.transition` 每次状态流转后发布 `OrderStatusChangedEvent`；
+- `OrderStateService.transition` 每次状态流转后发布 `OrderStatusChangedEvent`；
   售后整单退款走 `AfterSaleServiceImpl.executeRefund`，那里也发布同一事件。
 - `AgentOrderWatchListener` 用 `@TransactionalEventListener(AFTER_COMMIT,
   fallbackExecution=true)` 监听，再丢进 `agentWatchExecutor`
@@ -2845,7 +2851,7 @@ MyBatis-Plus 的 `delete(null)` 生成的是 `DELETE FROM orders`。
 
 **链路**（复用现有聊天通道，不新增表 / 不新增 MQ）：
 
-1. `OrderServiceImpl.pay` 在状态机转 `PAID`、写支付流水后，注册
+1. `OrderPaymentService.pay` 在状态机转 `PAID`、写支付流水后，注册
    `TransactionSynchronization.afterCommit` 回调 —— 只有支付事务**真正提交**才通知；
    回调里 try/catch 包住，通知失败只记 WARN，**绝不影响支付结果**。
 2. `ChatService.notifyOrderPaid(order)`：
@@ -2872,7 +2878,7 @@ mutation 2/2 抓住（不调通知 / 通知不发消息）。通知用真实 SSE
 
 **后端**：
 
-- `OrderServiceImpl.pay` 事务 `afterCommit`：先 `notifyOrderPaid`（通知商家发货，§3.39），
+- `OrderPaymentService.pay` 事务 `afterCommit`：先 `notifyOrderPaid`（通知商家发货，§3.39），
   再 `ChatService.sendOrderConfirmRequest` —— 各自 try/catch，失败只记 WARN，不影响支付。
 - `ChatServiceImpl.sendOrderConfirmRequest`：`insertIgnore` 顾客—店铺会话，以
   `sender_type=MERCHANT`（平台自营店取管理员兜底）插入 `contentType=ORDER_CONFIRM`
@@ -3094,8 +3100,8 @@ PROMOTION 类型与渲染已移除。
 - `NotificationController`：`GET /api/notifications?limit=20`、`GET /api/notifications/unread-count`、
   `POST /api/notifications/{id}/read`、`POST /api/notifications/read-all`；登录用户只能读写自己的通知。
 - 事件挂钩（通知失败只记日志，不影响主流程）：
-  - `OrderServiceImpl.notifyMerchantAfterPaid`（支付 afterCommit）→ `ORDER_PAID`；
-  - `OrderServiceImpl.notifyBuyerAfterShipped`（发货 afterCommit）→ `ORDER_SHIPPED`，
+  - `OrderPaymentService.notifyMerchantAfterPaid`（支付 afterCommit）→ `ORDER_PAID`；
+  - `OrderShipService.notifyBuyerAfterShipped`（发货 afterCommit）→ `ORDER_SHIPPED`，
     接收人 `order.userId`，link `/order/{id}`，bizKey `order-shipped:{orderNo}`；
   - `AfterSaleServiceImpl`：`apply` → `AFTER_SALE_APPLIED`；商家同意/驳回/确认收货、
     平台 `approveForAdmin` / `rejectForAdmin` / `confirmReceivedForAdmin` 与超时自动处理
@@ -3193,7 +3199,7 @@ PROMOTION 类型与渲染已移除。
 
 **1. 已支付订单禁止取消**
 - `OrderStatus.cancellable()` 只保留 `PENDING_PAYMENT`；
-- `OrderServiceImpl.cancel()` 先查 `paid_at`，非空 → `BAD_REQUEST`「已支付订单请申请退款/售后」（防绕过状态机）；
+- `OrderCancelService.cancel()` 先查 `paid_at`，非空 → `BAD_REQUEST`「已支付订单请申请退款/售后」（防绕过状态机）；
 - 前端 `OrderDetail`：`cancelable` 只认待支付；已支付显示「申请退款」，复用
   `AfterSaleApplyDialog`（`REFUND_ONLY`）；
 - 测试：`OrderControllerTest#paidOrderCannotBeCancelled`（支付后取消 400、订单仍 PAID）。
@@ -3305,10 +3311,11 @@ task/audit → common + service。
 顶层 `security` 包不再存在；`TokenIssuer` 端口与实现同包，业务层仍只依赖接口，
 依赖方向变为 service → common、task/audit → common + service。）
 
-**R1 订单创建拆分**：`OrderServiceImpl.doCreate` 保留编排，拆出
+**R1 订单创建拆分**：`OrderCreationService.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /
 `selectedCartItemIds` / `persistOrders`（订单 + 明细快照） / `finishCheckout`（MQ 或同步结算）；
 事务回补、错误文案与返回结构不变。
+（2026-12-10 更新：`OrderServiceImpl` 进一步按职责拆成 9 个类，见 §3.7）
 
 **R2 智能体动作拆分**：`AgentActionServiceImpl` 从 1,208 行降到约 376 行，只保留
 prepare/update/reprepare/confirm/cancel/list；抽出 `AgentActionSupport`（视图/幂等/JSON/地址）、

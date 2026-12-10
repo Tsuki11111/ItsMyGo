@@ -104,6 +104,10 @@
 - **锁可重入（2026-12-10）**：`RedisLock` 由 String 值改为 Hash（field = 实例 id + 线程 id，
   value = 重入次数）：同一线程重复 `tryLock` 计数 +1 并刷新 TTL，每次 `unlock()` 递减，
   归零才删；不同线程 / 实例互斥，调用方 API 不变。
+- **订单类拆分（2026-12-10）**：`OrderServiceImpl` 由 1,381 行拆成门面 + 9 个职责类
+  （`OrderTokenService` / `OrderCreationService` / `OrderQueryService` / `OrderPaymentService` /
+  `OrderRefundService` / `OrderCancelService` / `OrderShipService` / `OrderStateService` /
+  `OrderNoGenerator`），对外接口 `OrderService` 不变；顺手去掉未使用的 `OrderTimeoutPublisher` 注入。
 - **可读性简化（2026-12-10）**：按苍穹外卖 / 黑马点评的直白风格分块改写，**机制不变、只改写法与注释**。
   已完成：Redis 组件（Lua 全部加中文注释、`readCache`、`bitOffset`、锁去旧兼容分支）、
   营销 Lua（签到 / 限流 / 抽奖注释、奖池灌入抽 `seedInBatches`）、订单核心
@@ -1109,7 +1113,7 @@ catch 并转 400「该优惠券已领取」；否则用户看到的是服务器�
 否则每次浏览都要扫一遍该用户的所有足迹。
 
 **⑤ 订单列表回填「已评价」不能 N+1，也不能循环依赖。**
-`OrderServiceImpl` 只注入 `ReviewMapper`（不要再注入 `ReviewService`，会形成 Service 环）；
+`OrderQueryService` 只注入 `ReviewMapper`（不要再注入 `ReviewService`，会形成 Service 环）；
 `pageForCustomer` 先把本页所有已完成订单的 itemIds 收集起来、一次 `IN` 查询，
 再回填 `reviewed`。`previewLimit` 截断必须在回填之后。
 
@@ -1783,7 +1787,7 @@ VMware Tools 坏了。
   （待收货 + 售后单待审核）出现在「退款/售后」并标注「售后中 · 待审核」。
 - **2026-12-06** M32 订单进展主动回访**已实现** —— 用户要求智能体自主追踪订单，
   商家发货 / 退款后及时告知。复用 `agent_actions` 新增 `ORDER_WATCH`（`PENDING`，7 天），
-  催办成功自动建关注；`watch_order` 工具供用户显式「发货了告诉我」；`OrderServiceImpl`
+  催办成功自动建关注；`watch_order` 工具供用户显式「发货了告诉我」；`OrderStateService`
   / 售后整单退款发布 `OrderStatusChangedEvent`，`AFTER_COMMIT` 监听后丢进
   `agentWatchExecutor`，经内部事件 `order-watch-fired` 让 agent 按订单快照模板写
   assistant 历史（`chat_message.watch_action_no` 幂等）；发货复用 `ORDER_SHIPPED`，

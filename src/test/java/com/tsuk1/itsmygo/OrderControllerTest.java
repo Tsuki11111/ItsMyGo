@@ -1,9 +1,6 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
-import com.tsuk1.itsmygo.common.order.OrderCreatedMqPublisher;
-import com.tsuk1.itsmygo.common.order.OrderTimeoutPublisher;
 import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
 import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
 import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
@@ -23,12 +20,10 @@ import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
-import com.tsuk1.itsmygo.service.chat.ChatService;
 import com.tsuk1.itsmygo.service.order.OrderService;
-import com.tsuk1.itsmygo.service.order.OrderSettlementService;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
 import com.tsuk1.itsmygo.service.product.StockService;
-import com.tsuk1.itsmygo.service.order.impl.OrderServiceImpl;
+import com.tsuk1.itsmygo.service.order.impl.OrderQueryService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -658,20 +653,13 @@ class OrderControllerTest extends ApiTestBase {
         });
 
         // 只把 orderItemMapper 换成计数版，其余依赖用容器里的真货
-        OrderServiceImpl service = new OrderServiceImpl(orderMapper, countingMapper, cartItemMapper,
-                productMapper, productSkuMapper, addressMapper, paymentMapper, stockService,
-                redisTemplate, reviewMapper, userCouponMapper, merchantMapper,
-                Mockito.mock(ShipmentService.class), Mockito.mock(OrderTimeoutPublisher.class),
-                new OrderCreateProperties(false, false, 120, 60_000L, 240, 3),
-                Mockito.mock(OrderCreatedMqPublisher.class),
-                Mockito.mock(OrderSettlementService.class),
-                Mockito.mock(ChatService.class),
-                Mockito.mock(com.tsuk1.itsmygo.service.notification.NotificationService.class),
-                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
+        OrderQueryService service = new OrderQueryService(orderMapper, countingMapper,
+                productMapper, productSkuMapper, merchantMapper, reviewMapper,
+                Mockito.mock(ShipmentService.class),
                 Mockito.mock(com.tsuk1.itsmygo.service.aftersale.AfterSaleService.class));
 
         PageResponse<OrderView> result = service.pageForCustomer(
-                currentUserId(token), 1, 10, 3);
+                currentUserId(token), 1, 10, 3, null, null);
 
         assertThat(result.total()).isEqualTo(3);
         assertThat(result.records()).hasSize(3);
