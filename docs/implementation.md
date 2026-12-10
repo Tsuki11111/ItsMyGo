@@ -1119,8 +1119,9 @@ WHERE used_order_id = ? AND status = 'USED'
 后端 `@NotNull` 报「优惠券不能为空」（见 HANDOFF §5.46）。
 
 **事务回补**：整个拆单在一个 `@Transactional` 里。Redis 预扣与提交令牌归还除了业务 catch，
-还注册 `TransactionSynchronization.afterCompletion(ROLLED_BACK)` —— 提交阶段失败也能回补；
-用 `AtomicBoolean` 防止业务 catch 与事务回调重复回补。每个子订单独立支付、
+还通过 `common/TransactionCallbacks.afterRollback` 挂事务回滚回调（内部即
+`TransactionSynchronization.afterCompletion`，提交后执行的场景用同名类的 `afterCommit`）
+—— 提交阶段失败也能回补；用 `AtomicBoolean` 防止业务 catch 与事务回调重复回补。每个子订单独立支付、
 取消、确认收货、退款；`payments.uk_order_id` 因此不用改。
 
 **商家订单**：`/api/merchant/orders/**` 的列表/详情/发货/退款审核全部按 token merchantId 过滤，

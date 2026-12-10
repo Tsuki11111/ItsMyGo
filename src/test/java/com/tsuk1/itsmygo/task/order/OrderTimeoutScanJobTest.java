@@ -3,16 +3,12 @@ package com.tsuk1.itsmygo.task.order;
 import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.service.order.OrderService;
-import com.tsuk1.itsmygo.task.order.OrderTimeoutScanJob;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
-
-import java.time.Duration;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,14 +19,10 @@ class OrderTimeoutScanJobTest {
     private final OrderService orderService = mock(OrderService.class);
     private final StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
 
-    @SuppressWarnings("unchecked")
-    private final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
-
     @Test
     void scansOnlyWhenLockAcquired() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
-                .thenReturn(true);
+        // 抢锁脚本返回 1 表示抢到
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
 
         job().scan();
 
@@ -39,9 +31,7 @@ class OrderTimeoutScanJobTest {
 
     @Test
     void skipsWhenAnotherInstanceHoldsLock() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
-                .thenReturn(false);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         job().scan();
 
@@ -50,8 +40,7 @@ class OrderTimeoutScanJobTest {
 
     @Test
     void skipsWhenRedisIsUnavailable() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+        when(redisTemplate.execute(any(), anyList(), any(), any()))
                 .thenThrow(new RuntimeException("redis down"));
 
         job().scan();

@@ -3,6 +3,7 @@ package com.tsuk1.itsmygo.service.admin.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.ResultCode;
+import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.admin.AdminGovernanceProperties;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
@@ -23,8 +24,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -208,17 +207,10 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
 
         // 旧 JWT 里的 role 还是 CUSTOMER，必须重新登录；这里先把授权快照清掉
         authIdentityService.evict(user.id());
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    authIdentityService.evict(user.id());
-                    recordAcceptAudit(user, invitation);
-                }
-            });
-        } else {
+        TransactionCallbacks.afterCommit(() -> {
+            authIdentityService.evict(user.id());
             recordAcceptAudit(user, invitation);
-        }
+        });
     }
 
     private AdminInvitation require(Long id) {

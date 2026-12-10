@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.Roles;
+import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.vo.admin.AdminUserView;
 import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
@@ -14,8 +15,6 @@ import com.tsuk1.itsmygo.common.identity.AuthIdentityService;
 import com.tsuk1.itsmygo.service.admin.AdminUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -96,13 +95,6 @@ public class AdminUserServiceImpl implements AdminUserService {
 
         // 立即失效 + 提交后再次失效：避免提交前并发请求把旧快照写回缓存
         authIdentityService.evict(userId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    authIdentityService.evict(userId);
-                }
-            });
-        }
+        TransactionCallbacks.afterCommit(() -> authIdentityService.evict(userId));
     }
 }

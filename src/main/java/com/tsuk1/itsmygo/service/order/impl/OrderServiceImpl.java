@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
+import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedMqPublisher;
@@ -48,8 +49,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -197,16 +196,7 @@ public class OrderServiceImpl implements OrderService {
 
         // 提交阶段失败（业务方法已返回、代理提交时才报错）不会进下面的 catch，
         // 所以令牌归还也挂到事务回滚回调上；restoreToken 是幂等的。
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    if (status != TransactionSynchronization.STATUS_COMMITTED) {
-                        restoreToken(userId, request.token());
-                    }
-                }
-            });
-        }
+        TransactionCallbacks.afterRollback(() -> restoreToken(userId, request.token()));
 
         try {
             return doCreate(userId, request);
@@ -244,16 +234,7 @@ public class OrderServiceImpl implements OrderService {
         };
         // 事务最终回滚时，把上面预扣的库存还回去。
         // 为什么不能只靠下面的 catch：方法返回后的提交阶段失败不会进入 catch。
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    if (status != TransactionSynchronization.STATUS_COMMITTED) {
-                        releaseReserved.run();
-                    }
-                }
-            });
-        }
+        TransactionCallbacks.afterRollback(releaseReserved);
 
         try {
             reserveStock(plan, reserved);
@@ -524,7 +505,9 @@ public class OrderServiceImpl implements OrderService {
 
     /** 下单的商品行 —— 购物车来的和「立即购买」来的，后面走同一套流程 */
     private record OrderLine(Long productId, Long skuId, int quantity) {
-    }    private List<OrderLine> selectedCartLines(Long userId) {
+    }
+
+    private List<OrderLine> selectedCartLines(Long userId) {
         List<CartItem> cartItems = cartItemMapper.selectList(Wrappers.<CartItem>lambdaQuery()
                 .eq(CartItem::getUserId, userId)
                 .eq(CartItem::getSelected, 1));
@@ -736,7 +719,7 @@ public class OrderServiceImpl implements OrderService {
 
     /** 提交后通知商家 + 给顾客发订单确认卡；失败只记日志、不影响支付 */
     private void notifyMerchantAfterPaid(Order order) {
-        Runnable action = () -> {
+        TransactionCallbacks.afterCommit(() -> {
             try {
                 chatService.notifyOrderPaid(order);
             } catch (Exception e) {
@@ -760,17 +743,7 @@ public class OrderServiceImpl implements OrderService {
                 log.warn("订单 {} 支付成功但写通知失败（不影响支付）：{}",
                         order.getOrderNo(), e.getMessage(), e);
             }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
+        });
     }
 
     @Override
@@ -802,19 +775,14 @@ public class OrderServiceImpl implements OrderService {
         orderMapper.updateById(order);
         Order updated = orderMapper.selectById(orderId);
         // 提交后再通知商家（失败不影响改地址本身）
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    try {
-                        chatService.notifyOrderAddressChanged(updated);
-                    } catch (Exception e) {
-                        log.warn("订单 {} 地址已改但通知商家失败：{}",
-                                updated.getOrderNo(), e.getMessage(), e);
-                    }
-                }
-            });
-        }
+        TransactionCallbacks.afterCommit(() -> {
+            try {
+                chatService.notifyOrderAddressChanged(updated);
+            } catch (Exception e) {
+                log.warn("订单 {} 地址已改但通知商家失败：{}",
+                        updated.getOrderNo(), e.getMessage(), e);
+            }
+        });
         return view(updated);
     }
 
@@ -1122,7 +1090,7 @@ public class OrderServiceImpl implements OrderService {
 
     /** 发货成功后通知下单顾客；事务提交后再发，失败只记日志、不影响发货 */
     private void notifyBuyerAfterShipped(Order order) {
-        Runnable action = () -> {
+        TransactionCallbacks.afterCommit(() -> {
             try {
                 notificationService.notifyUser(order.getUserId(), "ORDER_SHIPPED", "订单已发货",
                         String.format("订单 %s 已发货，物流单号 %s。",
@@ -1133,17 +1101,7 @@ public class OrderServiceImpl implements OrderService {
                 log.warn("订单 {} 发货成功但通知买家失败（不影响发货）：{}",
                         order.getOrderNo(), e.getMessage(), e);
             }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
+        });
     }
 
     /** 取消时把库存和销量都退回去 —— SKU 行、Redis 计数器、商品汇总三处都要动 */

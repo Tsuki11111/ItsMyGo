@@ -1,11 +1,10 @@
 package com.tsuk1.itsmygo.common.order;
 
+import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
@@ -29,7 +28,7 @@ public class OrderTimeoutPublisher {
         if (orders == null || orders.isEmpty()) {
             return;
         }
-        Runnable publish = () -> {
+        TransactionCallbacks.afterCommit(() -> {
             OrderTimeoutSender sender = senderProvider.getIfAvailable();
             if (sender == null) {
                 log.debug("超时关单 MQ 未启用，跳过发送: orders={}", orders.size());
@@ -44,17 +43,6 @@ public class OrderTimeoutPublisher {
                             order.getOrderNo(), e.getMessage());
                 }
             }
-        };
-
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    publish.run();
-                }
-            });
-        } else {
-            publish.run();
-        }
+        });
     }
 }

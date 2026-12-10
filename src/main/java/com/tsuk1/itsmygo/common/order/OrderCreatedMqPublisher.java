@@ -1,9 +1,8 @@
 package com.tsuk1.itsmygo.common.order;
 
+import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
@@ -24,16 +23,6 @@ public class OrderCreatedMqPublisher {
         }
         OrderCreatedEvent event = new OrderCreatedEvent(List.copyOf(orderIds),
                 cartItemIds == null ? List.of() : List.copyOf(cartItemIds));
-        Runnable publish = () -> sender.send(event);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    publish.run();
-                }
-            });
-        } else {
-            publish.run();
-        }
+        TransactionCallbacks.afterCommit(() -> sender.send(event));
     }
 }
