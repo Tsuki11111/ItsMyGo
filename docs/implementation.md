@@ -610,7 +610,7 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
 > 都收敛到 `common/RedisLock`：锁用 Hash 存「持有者 → 重入次数」（持有者 = JVM 实例 id + 线程 id），
 > 同一线程重复 `tryLock` 累加计数并刷新 TTL，每次 `tryLock` 对应一次 `Handle.unlock()`，
 > 计数归零才真正删除；释放走 Lua 按持有者比对，不会误删别人的锁。
-> Redis 异常在抢锁时直接抛出，由调用方决定跳过还是降级；升级时会自动清理旧 String 格式的锁 key。
+> Redis 异常在抢锁时直接抛出，由调用方决定跳过还是降级。
 > 一次性消费的幂等键（表单 `AgentFormGuard`、短信冷却、推广去重）**不是锁**，仍直接用 SETNX。
 
 **实测对比**（`StockCacheBreakdownTest`，20 并发 + 故意 200ms 慢查询）：

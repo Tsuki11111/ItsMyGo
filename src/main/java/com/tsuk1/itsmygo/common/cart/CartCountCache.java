@@ -53,10 +53,12 @@ public class CartCountCache {
      * <p>ARGV[1]=count，ARGV[2]=builtAt，ARGV[3..n-1]=成对的 field/value，ARGV[n]=TTL 秒。</p>
      */
     private static final RedisScript<Long> REBUILD_SCRIPT = new DefaultRedisScript<>("""
+            -- 整份重建：先删旧 key，再写入 count、builtAt、各 sku 的数量，最后设置过期时间
             local key = KEYS[1]
             redis.call('DEL', key)
             redis.call('HSET', key, 'count', ARGV[1])
             redis.call('HSET', key, 'builtAt', ARGV[2])
+            -- ARGV[3] 开始是成对的 field/value（sku:1=数量），最后一位是 TTL 秒
             for i = 3, #ARGV - 1, 2 do
                 redis.call('HSET', key, ARGV[i], ARGV[i + 1])
             end
@@ -149,6 +151,8 @@ public class CartCountCache {
     }
 
     private void rebuild(String key, CartCountSnapshot snapshot) {
+        // 参数顺序要和上面 REBUILD_SCRIPT 的约定一致：
+        // count、builtAt、成对的 sku:field/value、最后一位 TTL 秒
         List<String> args = new ArrayList<>(3 + snapshot.skuQuantities().size() * 2);
         args.add(String.valueOf(snapshot.count()));
         args.add(String.valueOf(System.currentTimeMillis()));

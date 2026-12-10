@@ -46,6 +46,7 @@ public class ProductBloomFilter implements ApplicationRunner {
 
     /** 一次往返把 6 个 bit 全写上并续期，避免 6 次网络调用。ARGV[1] 是 TTL，其后是各位的偏移 */
     private static final RedisScript<List> ADD_SCRIPT = new DefaultRedisScript<>("""
+            -- 先续期，再把每个偏移位置的 bit 置 1
             redis.call('EXPIRE', KEYS[1], ARGV[1])
             for i = 2, #ARGV do
                 redis.call('SETBIT', KEYS[1], ARGV[i], 1)
@@ -54,11 +55,13 @@ public class ProductBloomFilter implements ApplicationRunner {
             """, List.class);
 
     private static final RedisScript<List> MIGHT_CONTAIN_SCRIPT = new DefaultRedisScript<>("""
+            -- 只要有一个 bit 是 0，就说明「一定没加过」
             for i = 1, #ARGV do
                 if redis.call('GETBIT', KEYS[1], ARGV[i]) == 0 then
                     return {0}
                 end
             end
+            -- 所有 bit 都是 1：可能加过（布隆过滤器允许小概率误判）
             return {1}
             """, List.class);
 
@@ -107,7 +110,7 @@ public class ProductBloomFilter implements ApplicationRunner {
         }
         List<String> values = new ArrayList<>(HASH_COUNT);
         for (int i = 0; i < HASH_COUNT; i++) {
-            values.add(String.valueOf(index(productId, i)));
+            values.add(String.valueOf(bitOffset(productId, i)));
         }
         List<?> result = redisTemplate.execute(MIGHT_CONTAIN_SCRIPT, List.of(KEY), values.toArray());
         return result != null && !result.isEmpty() && "1".equals(String.valueOf(result.get(0)));
@@ -156,7 +159,7 @@ public class ProductBloomFilter implements ApplicationRunner {
         List<String> values = new ArrayList<>(HASH_COUNT + 1);
         values.add(String.valueOf(TTL.toSeconds()));
         for (int i = 0; i < HASH_COUNT; i++) {
-            values.add(String.valueOf(index(productId, i)));
+            values.add(String.valueOf(bitOffset(productId, i)));
         }
         redisTemplate.execute(ADD_SCRIPT, List.of(key), values.toArray());
     }
@@ -177,8 +180,16 @@ public class ProductBloomFilter implements ApplicationRunner {
         }
     }
 
-    /** 双重哈希：h(i) = mix(id + i × 大素数)，全部落在 [0, BIT_SIZE) */
-    private long index(Long productId, int seed) {
+    /**
+     * 把商品 ID 映射到 bitmap 上的第几个 bit。
+     *
+     * <p>同一个 ID + 同一个 seed 每次算出来都一样，所以「加过」的 ID 一定能被查出来。
+     * 不同 seed 得到不同位置，一个 ID 占 6 个 bit。</p>
+     *
+     * <p>下面的位运算是 MurmurHash3 的混合函数，作用只是**把相邻的商品 ID 尽量打散**，
+     * 避免它们落在相近的位置上。不需要推导细节，可以当成一个「打散数字」的黑盒。</p>
+     */
+    private long bitOffset(Long productId, int seed) {
         long h = productId + (long) seed * 0x9E3779B97F4A7C15L;
         h ^= (h >>> 33);
         h *= 0xff51afd7ed558ccdL;
