@@ -162,6 +162,10 @@ RBAC P2.1。
   审计未覆盖。
   智能推广遗留（2026-12-09 清理提示词时发现）：`ProductPricePeak` 与
   `AgentSessionMapper.selectLatestByUser` 已无调用方，可后续删除；本次只清相关注释，未删代码。
+  **技术栈版本（2026-12-11 用户决定）**：维持 Boot 4.1.1，不因 Redisson 等第三方库的兼容性
+  回退 Boot 3（3.5 已过 OSS 支持期，回退等于半年后再升级一次）。确需 Redisson 时先验证
+  starter 是否支持 Boot 4；不适配则手写 `RedissonClient` Bean（参照 `MinioConfig` /
+  `AgentGrpcClient` 的先例），不降版本。
 
 ⚠️ **四个对接约定**（细节见 implementation §4.3）：
 响应拦截器按 **body 的 `code`** 判断而不是 HTTP 状态码；库存走独立接口；
