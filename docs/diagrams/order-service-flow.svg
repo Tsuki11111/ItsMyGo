@@ -1,0 +1,376 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1570" viewBox="0 0 1800 1570" font-family="'Microsoft YaHei UI','Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="m-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b6fd6"/>
+    </marker>
+    <marker id="m-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6a4fd8"/>
+    </marker>
+    <marker id="m-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f9d6a"/>
+    </marker>
+    <marker id="m-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e07a35"/>
+    </marker>
+    <marker id="m-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d9534f"/>
+    </marker>
+    <marker id="m-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9aa3b2"/>
+    </marker>
+    <filter id="soft" x="-8%" y="-12%" width="116%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#243b6b" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- 背景与泳道底色 -->
+  <rect width="1800" height="1570" fill="#ffffff"/>
+  <rect x="340" y="128" width="300" height="1254" fill="#fbfcfe"/>
+  <rect x="1160" y="128" width="230" height="1254" fill="#fdfcfb"/>
+  <rect x="1590" y="128" width="190" height="1254" fill="#fbfdfc"/>
+
+  <!-- 标题 -->
+  <text x="900" y="34" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2937" letter-spacing="1">一次买够 · 订单服务主流程</text>
+  <text x="900" y="55" text-anchor="middle" font-size="11" fill="#667085">下单（令牌 → 拆单 → 预扣 → 占位单 → 异步补账）· 支付 · 履约 · 取消 / 超时 · 售后入口；机制不变，职责按类拆开</text>
+
+  <!-- 泳道表头 -->
+  <g>
+    <circle cx="52" cy="90" r="7" fill="none" stroke="#3b6fd6" stroke-width="1.8"/>
+    <path d="M40,112 c0,-8 5.4,-12 12,-12 s12,4 12,12" fill="none" stroke="#3b6fd6" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="82" y="94" font-size="14" font-weight="700" fill="#1f2937">顾客 / 前端</text>
+    <text x="82" y="112" font-size="9.5" fill="#6b7280">Vue SPA · 订单 / 结算页</text>
+  </g>
+  <g>
+    <rect x="368" y="84" width="26" height="20" rx="5" fill="none" stroke="#3b6fd6" stroke-width="1.8"/>
+    <line x1="376" y1="89" x2="386" y2="89" stroke="#3b6fd6" stroke-width="1.5"/>
+    <line x1="376" y1="94" x2="386" y2="94" stroke="#3b6fd6" stroke-width="1.5"/>
+    <line x1="376" y1="99" x2="386" y2="99" stroke="#3b6fd6" stroke-width="1.5"/>
+    <text x="406" y="94" font-size="14" font-weight="700" fill="#1f2937">订单 Controller</text>
+    <text x="406" y="112" font-size="9.5" fill="#6b7280">REST · JWT · 统一 Result</text>
+  </g>
+  <g>
+    <rect x="664" y="82" width="28" height="24" rx="6" fill="none" stroke="#6a4fd8" stroke-width="1.8"/>
+    <line x1="672" y1="91" x2="684" y2="91" stroke="#6a4fd8" stroke-width="1.5"/>
+    <line x1="672" y1="97" x2="684" y2="97" stroke="#6a4fd8" stroke-width="1.5"/>
+    <text x="704" y="94" font-size="14" font-weight="700" fill="#1f2937">订单服务 · 门面 + 职责类</text>
+    <text x="704" y="112" font-size="9.5" fill="#6b7280">OrderServiceImpl 门面 → 9 个职责类（下单 / 补账 / 支付 / 发货 / 取消 / 查询 / 退款 / 状态 / 令牌）</text>
+  </g>
+  <g>
+    <ellipse cx="1180" cy="86" rx="11" ry="4" fill="none" stroke="#e07a35" stroke-width="1.8"/>
+    <path d="M1169,86 v14 c0,2.4 4.9,4 11,4 s11,-1.6 11,-4 v-14" fill="none" stroke="#e07a35" stroke-width="1.8"/>
+    <path d="M1169,93 c0,2.4 4.9,4 11,4 s11,-1.6 11,-4" fill="none" stroke="#e07a35" stroke-width="1.4"/>
+    <text x="1202" y="94" font-size="14" font-weight="700" fill="#1f2937">Redis</text>
+    <text x="1202" y="112" font-size="9.5" fill="#6b7280">令牌 · 库存预扣 · 锁</text>
+  </g>
+  <g>
+    <rect x="1414" y="84" width="26" height="20" rx="5" fill="none" stroke="#1f9d6a" stroke-width="1.8"/>
+    <line x1="1420" y1="90" x2="1434" y2="90" stroke="#1f9d6a" stroke-width="1.4"/>
+    <line x1="1420" y1="95" x2="1434" y2="95" stroke="#1f9d6a" stroke-width="1.4"/>
+    <line x1="1420" y1="100" x2="1434" y2="100" stroke="#1f9d6a" stroke-width="1.4"/>
+    <text x="1452" y="94" font-size="14" font-weight="700" fill="#1f2937">RabbitMQ</text>
+    <text x="1452" y="112" font-size="9.5" fill="#6b7280">补账事件 · 超时关单</text>
+  </g>
+  <g>
+    <ellipse cx="1616" cy="86" rx="12" ry="4.5" fill="none" stroke="#1f9d6a" stroke-width="1.8"/>
+    <path d="M1604,86 v14 c0,2.5 5.4,4.5 12,4.5 s12,-2 12,-4.5 v-14" fill="none" stroke="#1f9d6a" stroke-width="1.8"/>
+    <path d="M1604,93 c0,2.5 5.4,4.5 12,4.5 s12,-2 12,-4.5" fill="none" stroke="#1f9d6a" stroke-width="1.4"/>
+    <text x="1638" y="94" font-size="14" font-weight="700" fill="#1f2937">MySQL</text>
+    <text x="1638" y="112" font-size="9.5" fill="#6b7280">订单 / 库存 / 券 / 支付</text>
+  </g>
+
+  <line x1="20" y1="128" x2="1780" y2="128" stroke="#d9e0ea" stroke-width="1.2"/>
+  <g stroke="#e3e8f0" stroke-width="1">
+    <line x1="340" y1="128" x2="340" y2="1382"/>
+    <line x1="640" y1="128" x2="640" y2="1382"/>
+    <line x1="1160" y1="128" x2="1160" y2="1382"/>
+    <line x1="1390" y1="128" x2="1390" y2="1382"/>
+    <line x1="1590" y1="128" x2="1590" y2="1382"/>
+  </g>
+
+  <!-- ============ 连线（先画，节点压在上面） ============ -->
+  <!-- ① 下单 -->
+  <path d="M300,226 H354" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <text x="327" y="217" text-anchor="middle" font-size="9" fill="#3b6fd6">提交</text>
+  <path d="M600,232 H654" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M1130,220 H1170" fill="none" stroke="#e07a35" stroke-width="1.8" marker-end="url(#m-orange)"/>
+  <text x="1149" y="211" text-anchor="middle" font-size="8.6" fill="#e07a35">令牌 / 预扣</text>
+  <path d="M1130,330 H1594" fill="none" stroke="#1f9d6a" stroke-width="1.8" marker-end="url(#m-green)"/>
+  <text x="1362" y="322" text-anchor="middle" font-size="9.5" fill="#1f9d6a">INSERT 占位单 + 明细快照</text>
+
+  <!-- ② 异步补账 -->
+  <path d="M1000,378 V400 H1495 V426" fill="none" stroke="#6a4fd8" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#m-purple)"/>
+  <text x="1218" y="392" text-anchor="middle" font-size="9.2" fill="#6a4fd8">afterCommit 发送 OrderCreatedEvent</text>
+  <path d="M1410,480 H1132" fill="none" stroke="#6a4fd8" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#m-purple)"/>
+  <text x="1274" y="472" text-anchor="middle" font-size="9" fill="#6a4fd8">监听</text>
+  <path d="M940,475 H916" fill="none" stroke="#6a4fd8" stroke-width="1.8" marker-end="url(#m-purple)"/>
+  <path d="M910,540 H1594" fill="none" stroke="#1f9d6a" stroke-width="1.8" marker-end="url(#m-green)"/>
+  <text x="1252" y="532" text-anchor="middle" font-size="9.5" fill="#1f9d6a">扣库存 / 占券 / 清购物车（同一事务）</text>
+  <path d="M895,651 V660" fill="none" stroke="#d9534f" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#m-red)"/>
+
+  <!-- ③ 支付 -->
+  <path d="M300,795 H354" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M600,791 H654" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M1130,800 H1594" fill="none" stroke="#1f9d6a" stroke-width="1.8" marker-end="url(#m-green)"/>
+  <text x="1362" y="792" text-anchor="middle" font-size="9.5" fill="#1f9d6a">CAS + INSERT 支付流水</text>
+
+  <!-- ④ 履约 -->
+  <path d="M300,960 H354" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M600,956 H654" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M1130,970 H1594" fill="none" stroke="#1f9d6a" stroke-width="1.8" marker-end="url(#m-green)"/>
+  <text x="1362" y="962" text-anchor="middle" font-size="9.5" fill="#1f9d6a">CAS 状态 + 物流单号</text>
+
+  <!-- ⑤ 取消 / 超时 -->
+  <path d="M300,1142 H354" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M600,1138 H654" fill="none" stroke="#3b6fd6" stroke-width="1.8" marker-end="url(#m-blue)"/>
+  <path d="M1495,1180 V1206 H1134" fill="none" stroke="#6a4fd8" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#m-purple)"/>
+  <text x="1300" y="1198" text-anchor="middle" font-size="9" fill="#6a4fd8">到期消息</text>
+  <path d="M785,1238 V1284" fill="none" stroke="#1f9d6a" stroke-width="1.6"/>
+  <path d="M1030,1258 V1284" fill="none" stroke="#1f9d6a" stroke-width="1.6"/>
+  <path d="M785,1284 H1685 V1274" fill="none" stroke="#1f9d6a" stroke-width="1.7" marker-end="url(#m-green)"/>
+  <text x="1250" y="1276" text-anchor="middle" font-size="9.5" fill="#1f9d6a">回补库存 / 券</text>
+
+  <!-- ============ 节点 ============ -->
+  <!-- ① 下单 -->
+  <g filter="url(#soft)">
+    <rect x="40" y="176" width="260" height="120" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="56" y="201" font-size="13.5" font-weight="700" fill="#1f2937">提交订单（结算页）</text>
+    <text x="56" y="226" font-size="10.5" fill="#334155">GET /api/orders/token 领令牌</text>
+    <text x="56" y="245" font-size="10.5" fill="#334155">POST /api/orders 提交订单</text>
+    <text x="56" y="264" font-size="10.5" fill="#334155">地址 · 优惠券 · 勾选商品</text>
+    <text x="56" y="283" font-size="9.5" fill="#7a8496">连点两次只成功一次</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="360" y="182" width="240" height="100" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="376" y="207" font-size="13.5" font-weight="700" fill="#1f2937">OrderController</text>
+    <text x="376" y="231" font-size="10.5" fill="#334155">JWT → userId</text>
+    <text x="376" y="250" font-size="10.5" fill="#334155">create / pay / cancel / confirm</text>
+    <text x="376" y="269" font-size="9.5" fill="#7a8496">统一 Result&lt;T&gt;；异常交全局处理</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="660" y="168" width="470" height="210" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.7"/>
+    <text x="676" y="193" font-size="13.5" font-weight="700" fill="#1f2937">OrderCreationService.create（@Transactional）</text>
+    <text x="676" y="211" font-size="9.4" fill="#7a8496">门面 OrderServiceImpl 只做转发；令牌与预扣都由本类编排</text>
+    <text x="676" y="235" font-size="10.4" fill="#334155">① 消费令牌：DEL 原子，防重复提交</text>
+    <text x="676" y="256" font-size="10.4" fill="#334155">② 校验地址归属、商品上架、SKU 与店铺状态</text>
+    <text x="676" y="277" font-size="10.4" fill="#334155">③ 按商户拆单，验券 / 门槛 → 算优惠金额</text>
+    <text x="676" y="298" font-size="10.4" fill="#334155">④ Redis 预扣：按 skuId 排序，Lua 原子扣减</text>
+    <text x="676" y="319" font-size="10.4" fill="#334155">⑤ 落占位单 CREATING + 明细快照（价格 / 地址）</text>
+    <text x="676" y="342" font-size="9.8" fill="#b45309">回滚：事务回调归还令牌 + release 已预扣库存</text>
+    <text x="676" y="361" font-size="9.4" fill="#7a8496">同步段不碰数据库库存，下单请求不用等 SKU 行更新</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1176" y="168" width="200" height="110" rx="10" fill="#fff8f0" stroke="#e07a35" stroke-width="1.6"/>
+    <text x="1192" y="193" font-size="13.5" font-weight="700" fill="#1f2937">Redis</text>
+    <text x="1192" y="217" font-size="10.2" fill="#334155">order-token:{userId}:{token}</text>
+    <text x="1192" y="236" font-size="10.2" fill="#334155">TTL 10 分钟</text>
+    <text x="1192" y="255" font-size="10.2" fill="#334155">预扣 Lua：stock ≥ n 才扣</text>
+    <text x="1192" y="272" font-size="9.5" fill="#9a6a3a">扣减失败 → 库存不足</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1600" y="286" width="170" height="92" rx="10" fill="#f2faf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1614" y="310" font-size="13" font-weight="700" fill="#1f2937">orders 占位单</text>
+    <text x="1614" y="333" font-size="10.2" fill="#334155">status = CREATING</text>
+    <text x="1614" y="352" font-size="10.2" fill="#334155">order_items 明细快照</text>
+  </g>
+
+  <!-- ② 异步补账 -->
+  <g filter="url(#soft)">
+    <rect x="660" y="425" width="250" height="226" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.7"/>
+    <text x="676" y="449" font-size="13.5" font-weight="700" fill="#1f2937">OrderSettlementService.settle</text>
+    <text x="676" y="466" font-size="9.4" fill="#7a8496">@Transactional · 补账成功才可支付</text>
+    <text x="676" y="490" font-size="10.3" fill="#334155">① CAS CREATING → PENDING_PAYMENT</text>
+    <text x="676" y="509" font-size="10.3" fill="#334155">② DB 条件扣库存 deductStock</text>
+    <text x="676" y="528" font-size="10.3" fill="#334155">③ 商品销量 applyDeducted</text>
+    <text x="676" y="547" font-size="10.3" fill="#334155">④ 占用优惠券 markUsed</text>
+    <text x="676" y="566" font-size="10.3" fill="#334155">⑤ 清购物车（按快照 ID 删）</text>
+    <text x="676" y="585" font-size="10.3" fill="#334155">⑥ afterCommit 发超时关单消息</text>
+    <text x="676" y="608" font-size="9.4" fill="#7a8496">重复消费：CAS 抢不到整笔跳过</text>
+    <text x="676" y="627" font-size="9.4" fill="#7a8496">扣库存 / 占券 / 清购物车同一事务</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="940" y="432" width="190" height="86" rx="10" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.5"/>
+    <text x="956" y="456" font-size="12.4" font-weight="700" fill="#1f2937">OrderCreatedConsumer</text>
+    <text x="956" y="479" font-size="10.3" fill="#334155">MQ 监听 → settle()</text>
+    <text x="956" y="498" font-size="9.5" fill="#7a8496">失败 → failCreation</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1410" y="432" width="170" height="96" rx="10" fill="#f4fbf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1426" y="456" font-size="12.4" font-weight="700" fill="#1f2937">OrderCreatedEvent</text>
+    <text x="1426" y="478" font-size="10.1" fill="#334155">orderIds + cartItemIds</text>
+    <text x="1426" y="497" font-size="9.5" fill="#7a8496">事务提交后发送</text>
+    <text x="1426" y="514" font-size="9.5" fill="#7a8496">接口先返回，补账在后台</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1600" y="425" width="170" height="226" rx="10" fill="#f2faf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1614" y="449" font-size="13" font-weight="700" fill="#1f2937">补账落库</text>
+    <text x="1614" y="474" font-size="9.8" fill="#334155">status = PENDING_PAYMENT</text>
+    <text x="1614" y="493" font-size="9.8" fill="#334155">product_skus.stock -= n</text>
+    <text x="1614" y="512" font-size="9.8" fill="#334155">products.sales += n</text>
+    <text x="1614" y="531" font-size="9.8" fill="#334155">user_coupons → USED</text>
+    <text x="1614" y="550" font-size="9.8" fill="#334155">cart_items 删除</text>
+    <text x="1614" y="574" font-size="9.2" fill="#7a8496">条件更新：库存不足整笔回滚</text>
+    <text x="1614" y="597" font-size="9.2" fill="#7a8496">afterCommit 发 30 分钟</text>
+    <text x="1614" y="614" font-size="9.2" fill="#7a8496">超时关单消息</text>
+  </g>
+  <g>
+    <rect x="660" y="666" width="470" height="58" rx="9" fill="#fff5f5" stroke="#d9534f" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="676" y="688" font-size="11.6" font-weight="700" fill="#b03a36">补账失败 → failCreation</text>
+    <text x="676" y="708" font-size="10.2" fill="#7a4a48">CAS → CREATE_FAILED，回补 Redis 预扣 / 券后 ack；不无限重投</text>
+  </g>
+
+  <!-- ③ 支付 -->
+  <g filter="url(#soft)">
+    <rect x="40" y="750" width="260" height="90" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="56" y="775" font-size="13.5" font-weight="700" fill="#1f2937">去支付</text>
+    <text x="56" y="799" font-size="10.3" fill="#334155">POST /api/orders/{id}/pay</text>
+    <text x="56" y="818" font-size="10.3" fill="#334155">模拟支付（MOCK）</text>
+    <text x="56" y="835" font-size="9.5" fill="#7a8496">支付成功 → 等待商家发货</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="360" y="756" width="240" height="70" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="376" y="781" font-size="13.2" font-weight="700" fill="#1f2937">OrderController.pay</text>
+    <text x="376" y="804" font-size="10.3" fill="#334155">JWT → userId</text>
+    <text x="376" y="820" font-size="9.5" fill="#7a8496">创建中 / 创建失败不可支付</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="660" y="744" width="470" height="140" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.7"/>
+    <text x="676" y="768" font-size="13.5" font-weight="700" fill="#1f2937">OrderPaymentService.pay（@Transactional）</text>
+    <text x="676" y="792" font-size="10.4" fill="#334155">状态机 transition：PENDING_PAYMENT → PAID</text>
+    <text x="676" y="811" font-size="10.4" fill="#334155">插入 payments（uk_order_id 唯一兜底）</text>
+    <text x="676" y="830" font-size="10.4" fill="#334155">afterCommit：通知商家 + 客服订单确认卡</text>
+    <text x="676" y="851" font-size="9.5" fill="#7a8496">并发支付：CAS 只成功一次，第二条撞唯一索引</text>
+    <text x="676" y="868" font-size="9.5" fill="#7a8496">通知失败只记日志，不影响支付结果</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1600" y="750" width="170" height="110" rx="10" fill="#f2faf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1614" y="774" font-size="13" font-weight="700" fill="#1f2937">支付落库</text>
+    <text x="1614" y="798" font-size="10.1" fill="#334155">orders.status = PAID</text>
+    <text x="1614" y="817" font-size="10.1" fill="#334155">payments 一条成功流水</text>
+    <text x="1614" y="839" font-size="9.4" fill="#7a8496">金额 = total_amount</text>
+    <text x="1614" y="854" font-size="9.4" fill="#7a8496">method = MOCK</text>
+  </g>
+
+  <!-- ④ 履约 -->
+  <g filter="url(#soft)">
+    <rect x="40" y="920" width="260" height="92" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="56" y="945" font-size="13.5" font-weight="700" fill="#1f2937">商家发货 / 买家收货</text>
+    <text x="56" y="968" font-size="10.1" fill="#334155">POST /merchant/orders/{id}/ship</text>
+    <text x="56" y="986" font-size="10.1" fill="#334155">POST /api/orders/{id}/confirm</text>
+    <text x="56" y="1002" font-size="9.3" fill="#7a8496">物流单号由商家填写</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="360" y="926" width="240" height="70" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="376" y="951" font-size="12.6" font-weight="700" fill="#1f2937">Merchant / OrderController</text>
+    <text x="376" y="974" font-size="10.1" fill="#334155">发货 / 确认收货</text>
+    <text x="376" y="990" font-size="9.3" fill="#7a8496">归属校验：只能操作自己的订单</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="660" y="912" width="470" height="140" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.7"/>
+    <text x="676" y="936" font-size="13.5" font-weight="700" fill="#1f2937">OrderShipService</text>
+    <text x="676" y="960" font-size="10.4" fill="#334155">发货：CAS PAID → SHIPPED，记物流单号</text>
+    <text x="676" y="979" font-size="10.4" fill="#334155">确认收货：CAS SHIPPED → COMPLETED</text>
+    <text x="676" y="998" font-size="10.4" fill="#334155">发货 afterCommit 通知买家（站内信 + SSE）</text>
+    <text x="676" y="1019" font-size="9.5" fill="#7a8496">管理端只代发平台自营店，第三方店铺由商家自己发</text>
+    <text x="676" y="1036" font-size="9.5" fill="#7a8496">已发货不能再取消，只能退款 / 售后</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1600" y="920" width="170" height="100" rx="10" fill="#f2faf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1614" y="944" font-size="13" font-weight="700" fill="#1f2937">履约落库</text>
+    <text x="1614" y="968" font-size="10.1" fill="#334155">status = SHIPPED</text>
+    <text x="1614" y="987" font-size="10.1" fill="#334155">或 COMPLETED</text>
+    <text x="1614" y="1009" font-size="9.4" fill="#7a8496">tracking_no / shipped_at</text>
+  </g>
+
+  <!-- ⑤ 取消 / 超时 -->
+  <g filter="url(#soft)">
+    <rect x="40" y="1092" width="260" height="100" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="56" y="1117" font-size="13.5" font-weight="700" fill="#1f2937">取消与超时</text>
+    <text x="56" y="1141" font-size="10.2" fill="#334155">用户主动取消（未支付）</text>
+    <text x="56" y="1160" font-size="10.2" fill="#334155">待支付超时：默认 30 分钟</text>
+    <text x="56" y="1179" font-size="9.4" fill="#7a8496">MQ 延迟消息 + 扫描兜底</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="360" y="1098" width="240" height="70" rx="10" fill="#f5f8ff" stroke="#3b6fd6" stroke-width="1.6"/>
+    <text x="376" y="1123" font-size="12.6" font-weight="700" fill="#1f2937">POST /orders/{id}/cancel</text>
+    <text x="376" y="1146" font-size="10.2" fill="#334155">OrderCancelService.cancel</text>
+    <text x="376" y="1162" font-size="9.4" fill="#7a8496">已支付请走退款 / 售后</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="660" y="1088" width="250" height="150" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.7"/>
+    <text x="676" y="1112" font-size="13.5" font-weight="700" fill="#1f2937">OrderCancelService</text>
+    <text x="676" y="1136" font-size="10.2" fill="#334155">cancel：仅 PENDING_PAYMENT 可取消</text>
+    <text x="676" y="1155" font-size="10.2" fill="#334155">transition → CANCELLED</text>
+    <text x="676" y="1174" font-size="10.2" fill="#334155">restoreStock：DB + Redis + 销量</text>
+    <text x="676" y="1193" font-size="10.2" fill="#334155">restoreCoupon：未过期恢复 UNUSED</text>
+    <text x="676" y="1213" font-size="9.5" fill="#7a8496">CAS 失败 = 已被支付，安全退出</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="930" y="1088" width="200" height="170" rx="11" fill="#f8f5ff" stroke="#6a4fd8" stroke-width="1.5"/>
+    <text x="946" y="1112" font-size="13.2" font-weight="700" fill="#1f2937">超时关单</text>
+    <text x="946" y="1135" font-size="9.9" fill="#334155">MQ：30 分钟延迟消息</text>
+    <text x="946" y="1154" font-size="9.9" fill="#334155">OrderTimeoutConsumer</text>
+    <text x="946" y="1173" font-size="9.9" fill="#334155">扫描兜底：ScanJob + RedisLock</text>
+    <text x="946" y="1192" font-size="9.9" fill="#334155">cancelIfExpired：CAS 幂等</text>
+    <text x="946" y="1214" font-size="9.2" fill="#7a8496">未到期 / 已支付：正常 ack</text>
+    <text x="946" y="1232" font-size="9.2" fill="#7a8496">DB 故障 reject → 扫描兜底</text>
+    <text x="946" y="1250" font-size="9.2" fill="#7a8496">时间基准：数据库 NOW()</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1176" y="1092" width="200" height="92" rx="10" fill="#fff8f0" stroke="#e07a35" stroke-width="1.5"/>
+    <text x="1192" y="1116" font-size="13.2" font-weight="700" fill="#1f2937">Redis</text>
+    <text x="1192" y="1137" font-size="9.9" fill="#334155">扫描锁（RedisLock，TTL）</text>
+    <text x="1192" y="1153" font-size="9.9" fill="#334155">预扣回补：release Lua</text>
+    <text x="1192" y="1169" font-size="9.2" fill="#9a6a3a">扫描锁过期后下一轮重新抢</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1410" y="1092" width="170" height="88" rx="10" fill="#f4fbf7" stroke="#1f9d6a" stroke-width="1.5"/>
+    <text x="1426" y="1116" font-size="13.2" font-weight="700" fill="#1f2937">RabbitMQ</text>
+    <text x="1426" y="1138" font-size="9.9" fill="#334155">order.timeout 队列</text>
+    <text x="1426" y="1156" font-size="9.9" fill="#334155">到期 → 消费者</text>
+    <text x="1426" y="1173" font-size="9.2" fill="#7a8496">失败不重投</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="1600" y="1160" width="170" height="110" rx="10" fill="#f2faf7" stroke="#1f9d6a" stroke-width="1.6"/>
+    <text x="1614" y="1184" font-size="13" font-weight="700" fill="#1f2937">回补落库</text>
+    <text x="1614" y="1208" font-size="9.9" fill="#334155">stock / sales 加回</text>
+    <text x="1614" y="1227" font-size="9.9" fill="#334155">user_coupons → UNUSED</text>
+    <text x="1614" y="1246" font-size="9.9" fill="#334155">status = CANCELLED</text>
+    <text x="1614" y="1264" font-size="9.2" fill="#7a8496">全部在取消事务内</text>
+  </g>
+
+  <!-- ⑥ 售后入口 -->
+  <g>
+    <rect x="660" y="1322" width="470" height="44" rx="9" fill="#fffaf0" stroke="#e07a35" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="676" y="1340" font-size="10.8" fill="#7a4a1a">申请售后 → AfterSaleApplyService.apply：订单进入 AFTER_SALE</text>
+    <text x="676" y="1357" font-size="9.6" fill="#9a6a3a">售后全部结束恢复原状态；整单退完 → REFUNDED（详见售后流程图）</text>
+  </g>
+
+  <text x="1180" y="1368" font-size="9.5" fill="#9aa3b2">实线 = 同步调用 · 紫色虚线 = 异步消息 · 红色虚线 = 失败 / 取消</text>
+
+  <line x1="20" y1="1382" x2="1780" y2="1382" stroke="#d9e0ea" stroke-width="1.2"/>
+
+  <!-- ============ 订单状态机 ============ -->
+  <rect x="20" y="1398" width="1760" height="158" rx="12" fill="#f6f8fb" stroke="#ccd5e3" stroke-width="1.4"/>
+  <text x="40" y="1422" font-size="13" font-weight="700" fill="#1f2937">订单状态机 · OrderStatus（合法流转只在枚举里判断）</text>
+
+  <g>
+    <rect x="40" y="1436" width="140" height="32" rx="16" fill="#ffffff" stroke="#9aa3b2" stroke-width="1.4"/>
+    <text x="110" y="1457" text-anchor="middle" font-size="10.6" fill="#334155">CREATING 创建中</text>
+    <path d="M184,1452 H198" fill="none" stroke="#3b6fd6" stroke-width="1.6" marker-end="url(#m-blue)"/>
+    <rect x="202" y="1436" width="160" height="32" rx="16" fill="#ffffff" stroke="#3b6fd6" stroke-width="1.4"/>
+    <text x="282" y="1457" text-anchor="middle" font-size="10.6" fill="#334155">PENDING_PAYMENT 待支付</text>
+    <path d="M366,1452 H380" fill="none" stroke="#3b6fd6" stroke-width="1.6" marker-end="url(#m-blue)"/>
+    <rect x="384" y="1436" width="120" height="32" rx="16" fill="#ffffff" stroke="#1f9d6a" stroke-width="1.4"/>
+    <text x="444" y="1457" text-anchor="middle" font-size="10.6" fill="#334155">PAID 待发货</text>
+    <path d="M508,1452 H522" fill="none" stroke="#3b6fd6" stroke-width="1.6" marker-end="url(#m-blue)"/>
+    <rect x="526" y="1436" width="120" height="32" rx="16" fill="#ffffff" stroke="#1f9d6a" stroke-width="1.4"/>
+    <text x="586" y="1457" text-anchor="middle" font-size="10.6" fill="#334155">SHIPPED 待收货</text>
+    <path d="M650,1452 H664" fill="none" stroke="#3b6fd6" stroke-width="1.6" marker-end="url(#m-blue)"/>
+    <rect x="668" y="1436" width="124" height="32" rx="16" fill="#ffffff" stroke="#1f9d6a" stroke-width="1.4"/>
+    <text x="730" y="1457" text-anchor="middle" font-size="10.6" fill="#334155">COMPLETED 已完成</text>
+  </g>
+
+  <text x="40" y="1498" font-size="10.6" fill="#334155">CREATING → CREATE_FAILED（补账失败，可重新下单）　|　PENDING_PAYMENT → CANCELLED（主动取消 / 超时）</text>
+  <text x="40" y="1520" font-size="10.6" fill="#334155">PAID / SHIPPED / COMPLETED → REFUNDING → REFUNDED（旧整单退款）　|　→ AFTER_SALE → 恢复原状态 或 REFUNDED（售后退完）</text>
+  <text x="40" y="1542" font-size="9.8" fill="#7a8496">所有流转走 compareAndSetStatus 条件更新（WHERE id=? AND status=?）；订单状态始终单值，售后全部结束才恢复。</text>
+</svg>
