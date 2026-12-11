@@ -81,10 +81,7 @@ public interface OrderService {
      */
     OrderView updateShippingAddress(Long userId, Long orderId, Long addressId);
 
-    /** 申请退款：待发货 / 待收货 / 已完成 的订单可申请 */
-    OrderView applyRefund(Long userId, Long orderId);
-
-    /** 带退款原因；原因为空时按未填写处理 */
+    /** 申请退款：待发货 / 待收货 / 已完成 的订单可申请；原因为空时按未填写处理 */
     OrderView applyRefund(Long userId, Long orderId, String reason);
 
     // ── 管理端 ──

@@ -120,11 +120,6 @@ public class OrderServiceImpl implements OrderService {
     // ── 退款 ──
 
     @Override
-    public OrderView applyRefund(Long userId, Long orderId) {
-        return refundService.applyRefund(userId, orderId);
-    }
-
-    @Override
     public OrderView applyRefund(Long userId, Long orderId, String reason) {
         return refundService.applyRefund(userId, orderId, reason);
     }

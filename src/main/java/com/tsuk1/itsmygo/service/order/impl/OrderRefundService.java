@@ -38,11 +38,6 @@ public class OrderRefundService {
     }
 
     @Transactional
-    public OrderView applyRefund(Long userId, Long orderId) {
-        return applyRefund(userId, orderId, "");
-    }
-
-    @Transactional
     public OrderView applyRefund(Long userId, Long orderId, String reason) {
         Order order = queryService.requireOwned(userId, orderId);
         OrderStatus current = OrderStatus.valueOf(order.getStatus());
