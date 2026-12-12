@@ -1,4 +1,4 @@
-import { get, post, postForm } from './http'
+import { get, getSilent, post, postForm } from './http'
 import type {
   ChatMessage,
   ChatMessagePage,
@@ -39,8 +39,9 @@ export function markConversationRead(id: number, lastMessageId: number): Promise
   return post<number>(`/chat/conversations/${id}/read`, { lastMessageId })
 }
 
+/** 未读数：被 badge store 每 10 秒轮询，失败必须静默，由下一轮自动恢复 */
 export function fetchChatUnread(): Promise<ChatUnreadView> {
-  return get<ChatUnreadView>('/chat/unread-count')
+  return getSilent<ChatUnreadView>('/chat/unread-count')
 }
 
 /** EventSource 不能带 Authorization，先换一个 60 秒一次性票据 */

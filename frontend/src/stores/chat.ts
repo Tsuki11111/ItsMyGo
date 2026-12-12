@@ -195,11 +195,12 @@ export const useChatStore = defineStore('chat', () => {
   async function refreshUnread() {
     if (!canConnect()) return
     try {
+      // 被 badge store 每 10 秒轮询，接口内部 silent 失败，保持旧值
       const unread = await fetchChatUnread()
       customerUnread.value = unread.customerUnread
       merchantUnread.value = unread.merchantUnread
     } catch {
-      // 未登录/网络异常时保持旧值，拦截器已提示
+      // 未登录/网络异常时保持旧值
     }
   }
 

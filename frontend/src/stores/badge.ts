@@ -25,9 +25,10 @@ export const useBadgeStore = defineStore('badge', () => {
 
   async function refreshCoupons() {
     try {
-      syncCoupons(await fetchCouponCenter())
+      // 轮询调用，失败静默（silent）；保留上一次的值，下一轮自动恢复
+      syncCoupons(await fetchCouponCenter(true))
     } catch {
-      // 拦截器已提示；保留上一次的值
+      // 保留上一次的值
     }
   }
 
@@ -65,7 +66,7 @@ export const useBadgeStore = defineStore('badge', () => {
   /**
    * 一轮刷新：登录用户走聚合接口 `/api/badges` 一次拿齐三个角标；
    * 未登录只刷新可领券数量（领券中心匿名可看），购物车与消息保持 0。
-   * 失败时保留上一次的值，拦截器已提示过。
+   * 轮询接口都是静默失败，保留上一次的值，下一轮再试。
    */
   async function refreshAll() {
     const user = useUserStore()

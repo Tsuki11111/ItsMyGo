@@ -29,9 +29,10 @@ function onResize() {
 
 async function refreshUnread() {
   try {
+    // 轮询接口静默失败（getSilent），保留旧值，下一轮自动恢复
     unread.value = await fetchNotificationUnreadCount()
   } catch {
-    // 拦截器已提示；保留旧值
+    // 保留旧值
   }
 }
 

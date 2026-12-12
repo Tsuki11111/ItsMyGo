@@ -62,7 +62,8 @@ async function poll() {
     return
   }
   try {
-    const view = await fetchNotifications(50)
+    // 每 10 秒轮询一次，失败静默（silent），保留当前提示等下一轮
+    const view = await fetchNotifications(50, true)
     // 当前提示已被别处读掉（或不再返回）就收起
     if (notice.value) {
       const current = view.items.find((item) => item.id === notice.value?.id)
@@ -81,7 +82,7 @@ async function poll() {
     if (latest.id <= lastShownId) return
     showNotice(latest)
   } catch {
-    // 拦截器已提示；保留当前提示，等下一轮
+    // 轮询静默失败；保留当前提示，等下一轮
   }
 }
 

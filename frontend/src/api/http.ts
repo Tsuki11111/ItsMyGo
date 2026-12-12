@@ -61,6 +61,31 @@ export function fallbackErrorMessage(status?: number): string {
   return '网络异常，请稍后重试'
 }
 
+/**
+ * 同一句错误文案在这个窗口内只弹一次。
+ * 首屏会并发好几个请求，后端一挂它们会一起失败；不去重的话
+ * 用户会看到一摞一模一样的「网络异常」。
+ */
+const TOAST_DEDUPE_MS = 4_000
+let lastToastMessage = ''
+let lastToastAt = 0
+
+/** 是否该弹这条提示；导出便于用显式时间做单测 */
+export function shouldToast(message: string, now = Date.now()): boolean {
+  if (message === lastToastMessage && now - lastToastAt < TOAST_DEDUPE_MS) {
+    return false
+  }
+  lastToastMessage = message
+  lastToastAt = now
+  return true
+}
+
+function toastError(message: string, silent?: boolean): void {
+  if (!silent && shouldToast(message)) {
+    ElMessage.error(message)
+  }
+}
+
 const instance = axios.create({
   // 走 Vite 的 proxy 转发到后端，开发时不需要后端配 CORS
   baseURL: '/api',
@@ -83,6 +108,7 @@ instance.interceptors.response.use(
     //    而 400（参数错）、404（不存在）、429（限流）只体现在 body 的 code 里，HTTP 仍然是 200。
     //    所以下面 success 分支按 body.code 判断，这里只兜「HTTP 层就失败」的情况。
     const body = error.response?.data as Result<unknown> | undefined
+    const silent = (error.config as RequestOptions | undefined)?.silent
 
     if (error.response?.status === 401) {
       // token 过期或无效：直接清掉登录态，别让用户卡在"看起来已登录、但什么都做不了"
@@ -90,19 +116,26 @@ instance.interceptors.response.use(
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
 
-    ElMessage.error(body?.message || fallbackErrorMessage(error.response?.status))
+    toastError(body?.message || fallbackErrorMessage(error.response?.status), silent)
     return Promise.reject(error)
   },
 )
 
+/** 请求级选项：silent = 失败时不弹全局提示（后台轮询用） */
+interface RequestOptions {
+  silent?: boolean
+}
+
 /** 发请求并**剥掉外层包装**，调用方直接拿 data */
-async function request<T>(config: Parameters<typeof instance.request>[0]): Promise<T> {
+async function request<T>(
+  config: Parameters<typeof instance.request>[0] & RequestOptions,
+): Promise<T> {
   const response = await instance.request<Result<T>>(config)
   const result = response.data
 
   if (result.code !== 200) {
     // 业务失败（400 / 404 / 429 都走这里）
-    ElMessage.error(result.message || '请求失败')
+    toastError(result.message || '请求失败', config.silent)
     throw new Error(result.message)
   }
   return result.data
@@ -114,6 +147,19 @@ export function get<T>(
   timeout = 15000,
 ): Promise<T> {
   return request<T>({ url, method: 'GET', params, timeout })
+}
+
+/**
+ * 后台轮询专用的 GET：失败时不弹全局错误提示。
+ * 轮询每 10~30 秒一次，网络抖一下、后端重启都会失败；
+ * 这类失败应当静默保留上一次的值，等下一轮自动恢复，而不是打扰用户。
+ */
+export function getSilent<T>(
+  url: string,
+  params?: Record<string, unknown>,
+  timeout = 15000,
+): Promise<T> {
+  return request<T>({ url, method: 'GET', params, timeout, silent: true })
 }
 
 export function post<T>(url: string, data?: unknown, timeout = 15000): Promise<T> {
