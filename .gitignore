@@ -52,3 +52,8 @@ frontend/e2e-*.log
 
 # 本地验收/截图产物（不入库）
 .qa/
+
+### JMeter 运行产物（计划与种子数据入库，结果不入库）###
+jmeter/report/
+jmeter/result.jtl
+jmeter/jmeter.log

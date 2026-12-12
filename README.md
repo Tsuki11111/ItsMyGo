@@ -300,6 +300,8 @@ npm run type-check             # 前端 vue-tsc
 npm test                       # = ./mvnw test（后端全量）
 npm run test:web               # 前端 Vitest（纯逻辑/组件测试）
 npm run seed:users             # 测试库造 5000 个用户（user00001 / Test@123456，可重复执行）
+jmeter -n -t jmeter/its-mygo-core.jmx -l jmeter/result.jtl -e -o jmeter/report
+                               # 核心业务接口压测（只对测试库；前置与参数见 jmeter/README.md）
 ```
 
 打开 `http://localhost:5173`；本地开发库演示账号 `testuser` / `123456`（仅 DEV seed，生产不创建）。

@@ -619,6 +619,10 @@ Java 侧用 `RAG_AGENT_GRPC_TARGET=rag-agent:8003`、`RAG_AGENT_IMPORT_URL=http:
    Redis 的 `its-my-go:stock:sku:*` 与 `its-my-go:order-token:*` 要清。
 4. 本轮测试数据全部清理，订单 34 / 订单项 36 / 支付 20 与压测前一致。
 
+**可复现计划（2026-12-12）**：核心业务接口的 JMeter 计划在
+[jmeter/its-mygo-core.jmx](jmeter/its-mygo-core.jmx)，覆盖公开浏览 / 登录读 / 购物车 /
+下单支付，前置条件、限流约束与清理 SQL 见 [jmeter/README.md](jmeter/README.md)。
+
 ### 4.9 新功能开发流程（文档先行 + 自动推送，2026-11-05 定）
 
 **总原则**：**先读需求再动手；需求由用户敲定后才落文档；文档先行、代码其后；改完自动提交推送。**
@@ -1722,6 +1726,19 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-12** JMeter 核心业务接口测试计划 —— 新增 `jmeter/its-mygo-core.jmx` 与
+  `jmeter/README.md`：TG 公开浏览（分类 / 列表 / 详情 / 库存 / 品牌 / 领券）、TG 登录读链路
+  （profile / badges / cart / orders / notifications / coupons / favorites / footprints）、
+  TG 购物车增改删、TG 下单支付闭环（token → 下单 → 查单 → 支付），全局断言 HTTP 200 +
+  `$.code=200`，商品与 token 全部动态提取。配套 `jmeter/data/seed-test.sql`（只写
+  `its_mygo_test`，固定 id 幂等）与 3 份账号 CSV。**验证（2026-12-12）**：测试实例
+  8082（`its_mygo_test` + Redis db1，`ORDER_CREATE_ASYNC=false`）实测 537 个请求 0 失败，
+  3 张订单创建并支付成功、`payments` 3 条、SKU 900002 库存 DB/Redis 一致（99994），
+  购物车清空；HTML 报告见运行产物。**踩坑**：`spring-boot:run` 的
+  `-Dspring-boot.run.useTestClasspath=true` 在 Boot 4 下不生效，必须用
+  `SPRING_DATASOURCE_URL` / `SPRING_DATA_REDIS_DATABASE` 显式指向测试库（见 jmeter/README）；
+  JMX 手工编写注意 Simple Controller 的 testclass 是 `GenericController`、
+  IfController 表达式模式必须写 `${__jexl3(...)}`、裸 body 的 POST 要显式全局 JSON 头。
 - **2026-12-08** 短信验证码登录（D62）—— 仿黑马点评新增「手机号 + 验证码」登录：
   `POST /api/auth/sms-code`（6 位码存 Redis `its-my-go:auth:sms-code:<phone>`，TTL 2 分钟；
   同号 60 秒 SETNX 冷却 + IP 5 次/60s；演示模式响应回显 code）、`POST /api/auth/sms-login`
