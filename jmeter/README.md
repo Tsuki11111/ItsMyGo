@@ -79,6 +79,64 @@ CSV 与 JMX 的相对路径以 JMX 所在目录为基准；`result.jtl` / `repor
   这是预期行为；等补账完成后再压一轮即可覆盖支付。
 - 支付是模拟支付：只改状态 + 写 `payments` 流水，不依赖外部渠道。
 
+## 抢购场景（500 人抢 10 件）
+
+独立计划 [`its-mygo-flash-sale.jmx`](its-mygo-flash-sale.jmx)，专门验证**防超卖**：
+500 个账号各自登录、建地址、领下单令牌，在 JMeter 同步定时器（集合点）处对齐，
+然后同一瞬间对同一 SKU 下单。预期：恰好 **10 单成功（WON）**、**490 单「库存不足」（STOCK_OUT）**，
+数据库与 Redis 库存都归零。
+
+### 与核心计划的区别
+
+- **必须关闭限流**：500 个账号同一 IP 登录，登录限流是 10 次/分钟/IP —— 不关的话只有前 10 个能登进来。
+  启动测试实例时加 `ITSMYGO_RATELIMIT_ENABLED=false`。
+- 建议连接池调大（见 HANDOFF §4.8）：`SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`。
+- 只适合同步建单实例（`ORDER_CREATE_ASYNC=false`）：Redis 预扣与 MySQL 条件扣减在同一次请求内完成；
+  异步实例要等补账结束后再对账。
+- 500 线程需要约 1GB JMeter 堆；客户端与服务端同机会互相抢 CPU，结果偏保守。
+
+### 步骤
+
+1. **重置数据**（清 500 个账号的交易数据 + 把 SKU 库存恢复为 10）：
+   ```bash
+   docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 \
+     -utsuk1 -p"$MYSQL_PASSWORD" its_mygo_test' < jmeter/data/reset-flash-sale.sql
+   ```
+2. **删 Redis 库存键**（不删会继续读到上一轮扣剩的值）：
+   ```bash
+   docker exec redis redis-cli -n 1 del its-my-go:stock:sku:900001 its-my-go:stock:sku:900001:loading
+   ```
+3. **运行**：
+   ```bash
+   jmeter -n -t jmeter/its-mygo-flash-sale.jmx -l jmeter/flash-sale.jtl -e -o jmeter/flash-sale-report
+   # 冒烟（50 人）：-Jthreads.flash=50 -Jramp.flash=3，集合点自动按实际线程数对齐
+   ```
+4. **看结果分布**（JTL 的 `responseMessage` 列）：
+   ```bash
+   python - <<'EOF'
+   import csv, collections
+   rows = list(csv.DictReader(open('jmeter/flash-sale.jtl', encoding='utf-8')))
+   print(collections.Counter(r['responseMessage'] for r in rows if 'orders' in r['label']))
+   EOF
+   ```
+   期望 `WON: 10`、`STOCK_OUT: 490`、无 `UNEXPECTED`。
+5. **数据库与 Redis 对账**：
+   ```bash
+   docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 \
+     -utsuk1 -p"$MYSQL_PASSWORD" its_mygo_test' < jmeter/data/check-flash-sale.sql
+   docker exec redis redis-cli -n 1 get its-my-go:stock:sku:900001   # 期望 0
+   ```
+
+### 说明
+
+- 500 个账号的默认收货地址由重置 SQL **预置**，计划里只调 `GET /api/addresses` 读取。
+  不在计划里并发创建地址：并发创建「默认地址」会先 UPDATE 再 INSERT，空区间的间隙锁会互相死锁，
+  这是地址写入的并发特性，与抢购/库存验证无关，准备数据时绕开。
+- JMeter 断言把「400 + 库存不足」视为**预期结果**，所以 HTML 报告里 500 个样本全部显示成功 ——
+  不代表 500 单都成交；成交数看 `responseMessage=WON` 的计数和数据库对账。
+- 集合点 `groupSize=0` 表示等待线程组内全部线程，用 `-Jthreads.flash` 改线程数不用改计划。
+- 每次重跑前都要执行步骤 1–2，否则库存为 0、整轮全是 STOCK_OUT。
+
 ## 数据清理（只对测试库执行）
 
 ```sql

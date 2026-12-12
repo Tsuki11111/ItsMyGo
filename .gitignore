@@ -57,3 +57,6 @@ frontend/e2e-*.log
 jmeter/report/
 jmeter/result.jtl
 jmeter/jmeter.log
+jmeter/flash-sale-report/
+jmeter/flash-sale.jtl
+jmeter/flash-sale.log

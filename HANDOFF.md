@@ -1726,6 +1726,16 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-12** 500 人抢 10 件并发抢购测试 —— 新增 `jmeter/its-mygo-flash-sale.jmx`、
+  `jmeter/data/users-flash.csv`（500 账号）与 reset / check SQL：每个线程先登录、读预置地址、
+  领下单令牌，再用 JMeter 同步定时器（`groupSize=0` = 全部线程）集合，同一瞬间对
+  SKU 900001 下单；JSR223 断言只接受 `200`（记 WON）与 `400 + 库存不足`（记 STOCK_OUT），
+  其他任何 code 判失败。**验证（2026-12-12）**：8082 测试实例（`ITSMYGO_RATELIMIT_ENABLED=false`、
+  Hikari 50、同步建单）500 线程实测 2000 个样本 0 失败，订单结果恰好 **WON 10 / STOCK_OUT 490**；
+  数据库订单 10、订单项 10、订单号无重复，SKU 库存 0、商品汇总库存/销量 0/10，Redis 库存 0。
+  **坑**：① 500 账号同 IP 登录必须关闭限流（登录 10 次/分钟/IP），否则只有前 10 个能登录；
+  ② 并发创建「默认地址」会先 UPDATE 空区间再 INSERT，触发 InnoDB 间隙锁死锁 —— 地址改为
+  重置 SQL 预置、计划只调 `GET /api/addresses` 读取，与抢购机制无关的竞态不混进测试。
 - **2026-12-12** JMeter 核心业务接口测试计划 —— 新增 `jmeter/its-mygo-core.jmx` 与
   `jmeter/README.md`：TG 公开浏览（分类 / 列表 / 详情 / 库存 / 品牌 / 领券）、TG 登录读链路
   （profile / badges / cart / orders / notifications / coupons / favorites / footprints）、
