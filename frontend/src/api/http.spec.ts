@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearAuth,
+  fallbackErrorMessage,
   getStoredUser,
   getToken,
   setStoredUser,
@@ -50,5 +51,18 @@ describe('auth storage', () => {
     clearAuth()
     expect(getToken()).toBeNull()
     expect(getStoredUser()).toBeNull()
+  })
+})
+
+describe('gateway error message', () => {
+  it('says service unavailable for gateway errors', () => {
+    expect(fallbackErrorMessage(502)).toBe('服务暂时不可用，请稍后重试')
+    expect(fallbackErrorMessage(503)).toBe('服务暂时不可用，请稍后重试')
+    expect(fallbackErrorMessage(504)).toBe('服务暂时不可用，请稍后重试')
+  })
+
+  it('keeps the network message for timeouts and other errors', () => {
+    expect(fallbackErrorMessage(undefined)).toBe('网络异常，请稍后重试')
+    expect(fallbackErrorMessage(500)).toBe('网络异常，请稍后重试')
   })
 })

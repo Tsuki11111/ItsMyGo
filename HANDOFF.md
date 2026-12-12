@@ -1692,6 +1692,29 @@ VMware Tools 坏了。
 即恢复；**不要**把 seeder 改成 upsert 来“兼容”这种脏数据，测试库本就不该有种子。
 跑全量前可用 `SELECT COUNT(*) FROM its_mygo_test.platform_policy` 快速自查（应为 0）。
 
+### 5.50 ★ dev-nginx 把 `host.docker.internal` 解析出 IPv6，Docker Desktop 下不可达（2026-12-12 踩到）
+
+**症状**：前端偶发「网络异常，请稍后重试」。nginx 日志里每个 `/api` 请求都先出现
+`connect() to [fdc4:...]:8083 failed (101: Network unreachable)` +
+`upstream server temporarily disabled`；后端重启窗口里 IPv4 / IPv6 同时被判不可用，
+直接 `no live upstreams` 返回 **502**（响应体是 nginx 的 HTML，前端拿不到 message，
+只能显示兜底文案）。
+
+**原因**：`dev-infra` 的 dev-nginx 用 `proxy_pass http://host.docker.internal:${JAVA_PORT}`，
+启动时解析出 AAAA + A；Docker Desktop 的 IPv6 网关不可达，平时每次请求先失败一次再回退 IPv4，
+只留日志噪音；后端一重启（8083 拒连）两条路都断，就放大成用户可见的 502。
+
+**处理**：`dev-infra/docker-compose.yml` 的 dev-nginx 加
+`sysctls: net.ipv6.conf.all.disable_ipv6=1` 与 `net.ipv6.conf.default.disable_ipv6=1`，
+容器内只走 IPv4；改完需重建：
+`cd dev-infra && docker compose --env-file .env --profile proxy up -d dev-nginx`。
+前端同时把 502/503/504 的兜底文案改为「服务暂时不可用，请稍后重试」（`frontend/src/api/http.ts`
+的 `fallbackErrorMessage`），与真正的断网区分开。
+
+**验证**：重建后 `docker exec its-my-go-dev-nginx cat /proc/sys/net/ipv6/conf/all/disable_ipv6`
+为 `1`；`http://localhost:9090/api/health` 等接口 200；nginx 日志不再出现 IPv6 地址与
+`upstream server temporarily disabled`。
+
 
 ## 6. 历史记录
 

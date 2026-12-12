@@ -49,6 +49,18 @@ export function clearAuth(): void {
   window.localStorage.removeItem(USER_KEY)
 }
 
+/**
+ * HTTP 层失败时的兜底文案。
+ * 502/503/504 是网关层错误（后端重启、nginx 连不上上游），响应体是 HTML，
+ * 没有 message 字段；和真正的断网分开提示，别让用户以为是自己网络的问题。
+ */
+export function fallbackErrorMessage(status?: number): string {
+  if (status === 502 || status === 503 || status === 504) {
+    return '服务暂时不可用，请稍后重试'
+  }
+  return '网络异常，请稍后重试'
+}
+
 const instance = axios.create({
   // 走 Vite 的 proxy 转发到后端，开发时不需要后端配 CORS
   baseURL: '/api',
@@ -78,7 +90,7 @@ instance.interceptors.response.use(
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }
 
-    ElMessage.error(body?.message || '网络异常，请稍后重试')
+    ElMessage.error(body?.message || fallbackErrorMessage(error.response?.status))
     return Promise.reject(error)
   },
 )

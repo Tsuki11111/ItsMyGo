@@ -195,6 +195,12 @@ services:
       - ./nginx/templates:/etc/nginx/templates:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # host.docker.internal 同时解析出 IPv6，但 Docker Desktop 的 IPv6 网关不可达：
+    # nginx 每个请求都会先试 IPv6、失败后回退 IPv4（日志里的 Network unreachable +
+    # upstream temporarily disabled）。容器内直接禁用 IPv6，只走 IPv4。
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+      - net.ipv6.conf.default.disable_ipv6=1
 
   # ── 可选：知识图谱（默认不启动，避免无谓占用内存）──
   # 需要时：docker compose --env-file .env --profile kg up -d neo4j
