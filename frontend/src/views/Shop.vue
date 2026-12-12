@@ -6,6 +6,7 @@ import { fetchShop } from '@/api/shop'
 import { fetchProducts } from '@/api/product'
 import { startConversation } from '@/api/chat'
 import { useUserStore } from '@/stores/user'
+import { productTags } from '@/utils/productTags'
 import type { MerchantView, Product } from '@/api/types'
 
 const route = useRoute()
@@ -131,6 +132,14 @@ onMounted(load)
             </div>
             <p class="p-name">{{ item.name }}</p>
             <p v-if="item.subtitle" class="p-sub">{{ item.subtitle }}</p>
+            <div class="tags">
+              <span
+                v-for="tag in productTags(item)"
+                :key="tag.key"
+                class="tag"
+                :class="`tag--${tag.tone}`"
+              >{{ tag.label }}</span>
+            </div>
             <p class="price">
               <span class="price-symbol">¥</span>
               <span class="price-num">{{ item.price.toFixed(2) }}</span>
@@ -269,6 +278,36 @@ onMounted(load)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 与首页商品卡同一套标签样式，逻辑见 utils/productTags */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.tag {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.tag--pink {
+  color: var(--c-pink);
+}
+
+.tag--warn {
+  color: #d46b08;
+}
+
+.tag--muted {
+  color: var(--c-text-3);
+  border-color: var(--c-border);
 }
 
 .price {

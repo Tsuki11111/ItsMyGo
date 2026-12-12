@@ -15,6 +15,7 @@ import { fetchBrands, fetchCategoryTree, fetchProducts } from '@/api/product'
 import type { ActivityView, BrandView, CategoryNode, Product } from '@/api/types'
 import { ongoingActivities } from '@/utils/activity'
 import { usePrefersReducedMotion } from '@/utils/motion'
+import { productTags } from '@/utils/productTags'
 
 const route = useRoute()
 const router = useRouter()
@@ -343,6 +344,16 @@ onBeforeUnmount(() => observer?.disconnect())
           <div class="info">
             <h3 class="name">{{ product.name }}</h3>
             <p v-if="product.subtitle" class="subtitle">{{ product.subtitle }}</p>
+
+            <!-- 小标签：由已有字段推导（平台自营 / 多规格 / 仅剩 N 件 / 支持售后），见 utils/productTags -->
+            <div class="tags">
+              <span
+                v-for="tag in productTags(product)"
+                :key="tag.key"
+                class="tag"
+                :class="`tag--${tag.tone}`"
+              >{{ tag.label }}</span>
+            </div>
 
             <!-- 价格：主色 + 等宽数字，全卡片最"响"的元素之一。
                  多规格商品这里显示的是**最低价**，加个「起」免得点进去发现不是那个价 -->
@@ -719,6 +730,36 @@ onBeforeUnmount(() => observer?.disconnect())
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 小标签行：比价格弱、比正文小，最多 3 个，超了由 productTags 截断 */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.tag {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.tag--pink {
+  color: var(--c-pink);
+}
+
+.tag--warn {
+  color: #d46b08;
+}
+
+.tag--muted {
+  color: var(--c-text-3);
+  border-color: var(--c-border);
 }
 
 .price {
