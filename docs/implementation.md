@@ -12,6 +12,8 @@
 >
 > ⚠️ **本文是代码的镜像：只要实现变了（新增机制、换了做法、改了关键取舍），就要同步更新本文。**
 > 过期的实现文档比没有更糟 —— 它会让人按旧做法去改新代码。
+> **章节顺序约定**：新增小节按编号插入 §3 对应位置，**不要追加到文件末尾**
+> （否则会落到 §7 之后，破坏编号顺序）。
 
 ---
 
@@ -2246,632 +2248,6 @@ formResult 透传（含老客户端 null）、history.forms 映射、final 选�
 
 ---
 
-## 4. 前端（`frontend/`）
-
-### 4.1 工程与启动
-
-```
-frontend/
-├── vite.config.ts          # envDir 指向仓库根目录（前后端共用 .env，只暴露 VITE_ 前缀）；/api 代理到本地 nginx 入口 9090（`API_TARGET` 可覆盖）；端口读 `PORT` 环境变量（预览工具靠它挑空闲端口）
-├── src/
-│   ├── api/
-│   │   ├── http.ts         # axios 封装 + 拦截器 + **登录凭据的存取**（token 的唯一归属地）
-│   │   ├── types.ts        # 与后端 DTO 一一对应的类型（手写）
-│   │   ├── product.ts      # 商品 / 分类 / 实时库存
-│   │   ├── cart.ts         # 购物车
-│   │   ├── auth.ts         # 登录 / 注册
-│   │   ├── address.ts      # 收货地址
-│   │   ├── order.ts        # 下单 / 支付 / 我的订单
-│   │   ├── user.ts         # 个人资料 / 改密码 / 头像
-│   │   ├── favorite.ts     # 收藏
-│   │   ├── footprint.ts    # 浏览足迹
-│   │   ├── review.ts       # 评价（提交 / 我的 / 商品公开评价）
-│   │   ├── qa.ts           # 问大家（提问 / 回答）
-│   │   ├── coupon.ts       # 领券中心 / 我的券 / 可用券
-│   │   ├── shop.ts         # 公开店铺信息
-│   │   ├── merchant.ts     # 商家后台：资料 / 商品 / 订单 / 店铺券 / 评价
-│   │   ├── chat.ts         # 聊天：会话 / 消息 / SSE 票据 / 图片上传
-│   │   ├── agent.ts        # 买小购：POST SSE 流 / 停止 / 历史
-│   │   └── admin.ts        # 管理端：分类 / 商户 / 商品 / SKU / 上传 / 订单 / 券 / 评价
-│   ├── stores/user.ts      # 登录态（localStorage 的响应式包装）
-│   ├── stores/chat.ts      # 未读角标 + EventSource 生命周期（登录连接、登出断开）
-│   ├── utils/orderStatus.ts # 订单状态中文名与标签色（管理端列表只有原始 status）
-│   ├── components/
-│   │   ├── ProductImage.vue      # 商品图 + 无图占位（列表 / 详情 / 订单共用）
-│   │   ├── ProductCommunity.vue  # 商品评价 + 问大家（两个 Tab）
-│   │   ├── ImageUpload.vue       # 图片上传（admin / merchant / 入驻申请三种接口）
-│   │   ├── AddressFormDialog.vue # 收货地址表单弹窗（结算页与用户中心共用）
-│   │   └── chat/                 # 会话列表 / 聊天窗口 / 消息气泡 / 输入框
-│   ├── styles/theme.css    # 色板 + Element Plus 主题覆盖
-│   ├── router/index.ts
-│   ├── views/
-│   │   ├── ProductList.vue     # 首页：品类栏 + 轮播 + 品牌专区 + 商品网格（滚动加载）
-│   │   ├── ProductDetail.vue   # 商品详情（含规格选择栏 + ProductCommunity）
-│   │   ├── Login.vue           # 登录 / 注册（独立无壳路由，左品牌画报 + 右表单）
-│   │   ├── Cart.vue            # 购物车：按店分组、勾选 / 改数量 / 移除 / 去结算
-│   │   ├── Checkout.vue        # 确认订单：按店分组、每店选券、两种商品来源
-│   │   ├── CheckoutResult.vue  # 下单结果：多个子订单分别支付
-│   │   ├── OrderDetail.vue     # 订单详情 + 支付 + 评价
-│   │   ├── Shop.vue            # 店铺主页（店铺信息 + 商品）
-│   │   ├── CouponCenter.vue    # 领券中心（匿名可浏览）
-│   │   ├── user/               # 用户中心（左侧菜单 + 子路由）
-│   │   │   ├── UserCenter.vue  # 外壳：资料卡 + 菜单 + <router-view>
-│   │   │   ├── Orders.vue      # 我的订单（按状态 Tab + 评价入口）
-│   │   │   ├── Messages.vue    # 我的消息（顾客 ↔ 商家会话）
-│   │   │   ├── Favorites.vue   # 我的收藏
-│   │   │   ├── Footprints.vue  # 浏览足迹
-│   │   │   ├── Coupons.vue     # 我的优惠券
-│   │   │   ├── Reviews.vue     # 我的评价
-│   │   │   ├── Addresses.vue   # 收货地址管理
-│   │   │   ├── Profile.vue     # 个人资料（昵称 / 手机 / 头像）
-│   │   │   ├── Password.vue    # 修改密码
-│   │   │   └── components/ReviewDialog.vue # 发表评价弹窗
-│   │   ├── admin/              # 平台管理端（独立外壳，不共用顾客顶栏）
-│   │       ├── AdminLayout.vue # 侧边菜单 + 页头 + <router-view>
-│   │       ├── Merchants.vue   # 商户审核 / 禁用 / 启用
-│   │       ├── Categories.vue  # 分类树 CRUD
-│   │       ├── Products.vue    # 商品列表 / 店铺筛选 / 上下架 / 传图
-│   │       ├── Orders.vue      # 全平台订单 / 店铺筛选 / 发货 / 退款审核
-│   │       ├── Coupons.vue     # 平台券 + 店铺券模板
-│   │       ├── Reviews.vue     # 全平台评价显示 / 隐藏
-│   │       └── components/     # 商品表单、SKU 编辑器、库存调整、订单抽屉
-│   │   └── merchant/           # 商家后台（独立外壳）
-│   │       ├── MerchantLayout.vue # 商家侧边菜单 + 页头
-│   │       ├── Apply.vue       # 入驻申请 / 审核状态 / 驳回后重提
-│   │       ├── Messages.vue    # 本店会话 / 回复 / 未读
-│   │       ├── Products.vue    # 本店商品 / SKU / 库存 / 上下架
-│   │       ├── Orders.vue      # 本店订单 / 发货 / 退款审核
-│   │       ├── Coupons.vue     # 本店店铺券
-│   │       ├── Reviews.vue     # 本店评价显示 / 隐藏
-│   │       └── Profile.vue     # 店铺资料
-│   ├── App.vue             # 顶栏 + 内容区（管理端路由下隐藏顾客顶栏）
-│   └── main.ts
-└── .gitignore
-```
-
-**页面骨架**：`#app` 是 `min-height: 100vh` 的纵向 flex，让页脚在内容不足一屏时也贴底；
-`.page` 用 `flex: 1` 吃掉剩余高度。`.page` **必须同时写 `width: 100%`**，再配
-`max-width: 1680px; margin: 0 auto` —— 纵向 flex 的交叉轴上，auto margin 会吸收剩余空间、
-让子项收缩成内容宽度（fit-content），只写 max-width 会让整个顾客端缩成居中的窄条。
-顶栏 `.topbar-inner` 和页脚 `.foot-inner` 在普通块流里，不受这条影响。
-
-顾客顶栏的快捷导航（消息 / 领券中心 / 购物车 / 用户面板）统一用
-`target="_blank" rel="noopener"` 打开新标签页，避免把当前浏览页顶掉；
-搜索框和 Logo 仍保持当前页行为，退出登录仍是当前页操作。搜索框右侧有独立
-「搜索」按钮，与回车共用 `submitSearch`；≤820px 时搜索栏独占一整行，避免被
-右侧快捷入口挤成零宽。
-
-启动（后端要同时跑着）：`npm run dev` → http://localhost:5173
-
-### 4.2 配色：浅粉做面 + 深粉做点
-
-定稿方案见 [color-preview.html](color-preview.html)（三个方案的 A/B/C 对比）。
-
-```
---c-pink:       #e8638f   点：价格、主按钮、选中态
---c-pink-soft:  #ffe4ef   浅：标签底、选中背景
---c-pink-tint:  #fff5f9   更浅：区块背景、商品图占位
---c-text:       #2d2d2d   近黑 —— 粉色页面很"轻"，得靠它压住
-```
-
-**规矩：粉色只出现在「价格 / 主按钮 / 选中态」三个位置**，其余一律中性色
-（卡片边框、分类导航、销量文字全是灰）。粉色一多就腻，一腻就廉价。
-
-另外两个让它不显廉价的技术点：
-
-- **圆角要大**（卡片 16px、按钮 24px）—— 小圆角 + 糖果粉 = 廉价，大圆角就是另一个气质
-- **阴影带粉色不灰**：`rgba(232,99,143,.14)`。灰阴影配粉背景会显脏
-
-价格用 **`ui-monospace` 等宽字体** —— 一列 `¥259.00` / `¥2680.00` 的小数点会垂直对齐，
-成本几乎为零，质感差别很大。
-
-### 4.3 与后端对接的四个约定
-
-**① 响应拦截器按 body 的 `code` 判断，不能只看 HTTP 状态码**
-
-后端的 HTTP 状态码**不总是语义化的**：401/403 是真状态码（Spring Security 的 entry point
-手动 `setStatus` 的），而 400/404/429 只体现在 body 的 code 里、HTTP 仍是 200。
-`http.ts` 里因此统一剥掉外层 `Result` 包装，业务失败走 `result.code !== 200` 分支。
-
-**② 库存走独立接口**
-
-`GET /api/products/{id}/stock`，不要用商品详情里的 `stock` 字段
-（详情虽然也会替换成实时值，但独立接口语义更清楚，且不用为一个数字拉整个详情）。
-
-**③ 下单要先领提交令牌**
-
-进结算页 → `GET /api/orders/token` → 提交时带上。不传会被拒（见 §3.7）。
-
-**④ 401 会**自动**清登录态**
-
-`http.ts` 收到 401（token 过期 / 无效）时清掉 localStorage 里的凭据，
-并广播 `its-my-go:unauthorized`；`stores/user.ts` 监听后同步内存状态。
-**不这么做的话，用户会卡在「顶栏显示已登录、但每个操作都报错」的状态里**。
-
-**⑤ 后台轮询失败静默，错误提示按文案 4 秒去重**
-
-全局有三个后台轮询（角标 `GET /api/badges` 30s、消息未读 10s、铃铛未读 30s，
-催办条 10s）。它们经 `getSilent()` 发请求，失败**不弹**全局提示、保留上一次的值，
-由下一轮自动恢复 —— 否则后端重启或网络抖动一次，用户会连收好几条「网络异常」。
-用户主动触发的请求（点开铃铛、进领券页等）仍走 `get()`，失败正常提示；
-另外 `shouldToast()` 对同一句文案做 4 秒去重，首屏并发请求一起失败也只提示一条。
-
-### 4.4 无图占位
-
-商品 `mainImage` 为空时，用**按 id 取的粉色渐变块 + 商品名首字**占位，
-而不是灰底"暂无图片"。这样既不会让卡片塌掉，也能看出"图占大头"的版式效果。
-
-实现在 `components/ProductImage.vue`，列表页和详情页共用；
-**首字字号由外层容器给**（卡片 40px、详情页 96px），组件自己不写死。
-列表类页面传 `thumbImage || mainImage`（V28 生成的 400×400 缩略图），
-详情页大图仍传原图 `selectedSku.image || mainImage`。
-
-### 4.5 登录态存在哪
-
-- 凭据放 localStorage 两个 key：`its-my-go:token`（JWT）、`its-my-go:user`（身份信息 JSON）
-- **`api/http.ts` 是这两个 key 的唯一归属地** ——
-  `getToken` / `setToken` / `getStoredUser` / `setStoredUser` / `clearAuth` 都在那里，
-  别在组件里直接 `localStorage.getItem`
-- `stores/user.ts` 只是它的**响应式包装**，页面里统一用
-  `userStore.isLoggedIn` / `displayName` / `isAdmin`，判断登录**不要**去读 token 有没有值
-- 刷新页面直接从 localStorage 恢复，不必再打一次 `/auth/me`
-- 需要登录的操作（加购…）在未登录时提示一句，并带 `redirect` 跳登录页，
-  **登录完回到原处**（`/login?redirect=/product/3`）
-
-### 4.6 「立即购买」这一串怎么走的
-
-```
-详情页「立即购买」
-   → /checkout?productId=X&quantity=N    结算页：选地址 + 商品清单 + 提交
-   → /order/:id                          订单详情：能看到状态，待支付时直接付款
-```
-
-- **商品通过 URL 参数传，不塞 Pinia** —— 刷新页面不丢，链接也能直接发给别人
-- 结算页**进页面就领提交令牌**，提交时复用同一个。放在提交时才领的话，
-  连点两次会各领一个新令牌，防重复提交就形同虚设了
-- 结算页提交时带上 `items`，后端据此走「立即购买」分支，**购物车毫发无损**
-  （见 §3.7）。用户如果是加购后再结算，`items` 留空即可，前端不用另做一套
-
----
-
-### 4.7 规格选择栏
-
-详情页把 `product.specs` 渲染成按钮组，选中的组合**按规范化后的 `specValueIds` 匹配**到
-对应的 SKU —— 规则必须和后端生成这个键时一致（都是按数值升序拼），
-差一点就匹配不上，表现为「选了规格但价格不动」。匹配上就把价格、库存、图片换成那一款的。
-
-- **无规格商品只有一条默认 SKU**（`specValueIds` 是空串），组件直接用它 ——
-  这种商品的交互和没有这套东西时一模一样
-- 规格没选全时，价格显示商品最低价、库存显示汇总，主按钮文案变成「请选择规格」
-- 列表页对多规格商品的按钮是「**选规格**」（点进详情挑）—— 列表接口不带 SKU，
-  否则分页查询要 join SKU 变重；单规格商品则直接加购（加购前拉一次详情拿默认 SKU）
-
-### 4.8 购物车与两种结算来源
-
-**购物车页**（`views/Cart.vue`）：勾选 / 改数量 / 移除 / 去结算。
-
-- 后端每个写操作（改数量、改勾选、删除）都返回**整份 `CartView`**，所以前端直接换掉本地状态，
-  不用再查一遍
-- 失效行（下架 / 库存不够 / 规格已删）**照常显示但选不了**，并在行里写明原因 ——
-  静默隐藏比看得见的异常更让人困惑
-- 金额只算「勾选 且 可买」的行，和返参里的 `selectedTotal` 保持一致
-- 改数量走的还是同一套后端校验（≤ 库存、≤ 999），前端 `el-input-number` 的 `max` 只是提前拦一下
-
-**结算页的两种来源**（`Checkout.vue`）用 URL 区分，不需要额外状态：
-
-| 入口 | URL | 提交时传什么 |
-|---|---|---|
-| 立即购买 | `/checkout?productId=X&skuId=Y&quantity=N` | `items: [{productId, skuId, quantity}]` |
-| 购物车结算 | `/checkout` | **不传 `items`** —— 后端按购物车勾选行下单并清空它们 |
-
-购物车结算时，页面上的清单是 `GET /api/cart` 里**勾选且可买**的那几行，
-只用于展示；真正决定买什么的是提交那一刻购物车里的勾选状态。
-
-### 4.9 首页的两个细节
-
-**品牌专区**（首屏右侧 240px 竖栏）：品牌列表来自 `GET /api/products/brands`，
-不再硬编码；点击走 `/?brand=品牌名`，商品列表按 `products.brand` **精确筛选**，
-和关键词搜索互不干扰。品牌图标是抓取后统一裁成 160×160 的 PNG，存在 MinIO
-`its-my-go-product-images/brands/` 下；后端 `ProductServiceImpl` 按品牌名映射文件，
-并通过 `StorageService.publicUrl` 用 `MINIO_PUBLIC_ENDPOINT` 拼成完整 URL 返回
-（`BrandView.logoUrl`）。前端不再写死 `localhost:9000`，映射不到或图片加载失败时
-退回「首字色块」占位，不会把页面搞崩。
-
-**商品列表是滚动加载**，没有分页器：滚到底部自动拉下一页并追加。
-用 `IntersectionObserver` 盯一个页面底部的哨兵元素（`rootMargin: 200px` 提前触发），
-而不是 Element Plus 的 `v-infinite-scroll` —— 后者要求滚动发生在绑定元素内部，
-而我们是整页滚动。「还有没有下一页」用**已拿到数量 vs 总数**判断，不靠页码算。
-
-> 筛选条件（分类、关键词）**只存在 URL 的 query 里**，组件不另存一份 ——
-> 刷新能保持、链接能分享，也避免两处状态打架。
-
-**商品卡片小标签**（2026-12-12）：首页商品网格与店铺页卡片都会在标题下显示最多
-**两个**卖点标签，全部由已有字段推导（`frontend/src/utils/productTags.ts`），不新增表 / 字段：
-
-| 标签 | 条件 | 色调 |
-|---|---|---|
-| 平台自营 | `merchantId === 1`（平台自营店） | 粉色描边 |
-| 多规格 | `hasSpecs === 1` | 粉色描边 |
-| 仅剩 N 件 | `0 < stock < 10` | 橙色描边 |
-| 支持售后 | 始终成立（已完成订单仍可申请退款） | 灰色描边 |
-
-挑选优先级：仅剩 N 件 > 平台自营 > 多规格 > 支持售后；超过两个时从优先级低的开始舍弃，
-保证在窄卡片上不换行、同排卡片的价格对齐。
-
-### 4.10 用户中心
-
-`/user` 是嵌套路由，外壳 `UserCenter.vue` 负责左侧资料卡 + 菜单 + `<router-view>`：
-
-| 子页 | 要点 |
-|---|---|
-| `orders` | 七个 Tab 本质是**同一个订单列表按状态筛**；待发货 / 待收货分别对应 `PAID` / `SHIPPED`；Tab 存在 `?tab=` 里（刷新保持）；已完成订单的明细行有「评价 / 已评价」 |
-| 订单详情 | 按状态显示操作：待支付「立即支付 / 取消订单」、待发货「取消订单 / 申请退款」、待收货「确认收货 / 申请退款」、已完成「申请退款」；**申请退款必须填写原因**（textarea，最多 200 字），提交后页面多出「退款信息」块（原因 / 申请时间 / 处理时间）；取消/退款会回滚库存并退回未过期券；**商品清单的图片、名称与「查看商品」始终链接到 `/product/:id`，不受订单状态限制** |
-| `favorites` | 收藏卡片列表、取消收藏、分页；下架商品标「已下架」且不可点进详情 |
-| `footprints` | 按浏览时间倒序、分页、清空全部；同一商品只有一条 |
-| `coupons` | 未使用 / 已使用 / 已过期三个 Tab；「去领券中心」入口 |
-| `reviews` | 我的评价列表，显示商品、星级、内容与「展示中 / 已隐藏」 |
-| `addresses` | 列表 + 新增 / 编辑 / 删除 / 设默认；表单来自公共组件 `AddressFormDialog` |
-| `profile` | 昵称、手机号、头像上传 |
-| `password` | 旧 / 新 / 确认，成功后 `logout()` + 跳登录 |
-
-- **路由守卫**：`meta.requiresAuth` + `beforeEach` 直接读 `getToken()`，不依赖 Pinia 安装时机；
-  未登录跳 `/login?redirect=...`，登录后自动回来
-- 订单 Tab 的状态映射：待付款 `PENDING_PAYMENT`；待发货 `PAID`；待收货 `SHIPPED`；
-  买过 `PAID,SHIPPED,COMPLETED,REFUNDING,REFUNDED`；退款售后 `REFUNDING,REFUNDED`；
-  **待评价 `COMPLETED`**（评价系统还没有，页面上用 `el-alert` 明说）
-- **地址弹窗抽成了公共组件**（`components/AddressFormDialog.vue`），结算页和地址管理页共用 ——
-  各写一份校验规则必然漂移
-- **省 / 市 / 区是级联的可筛选下拉**（`el-select filterable`）：选中省后市的选项跟着换，选中市后再换区县；
-  可以直接输入过滤（如输「广东」只剩「广东省」）。数据在 `src/data/china-area.json`
-  （来源 `modood/Administrative-divisions-of-China`，31 个省级，已压成 `{省:{市:[区县]}}`，约 47KB）。
-  编辑老数据时若城市/区县不在数据集里（比如直辖市的「北京市」在数据里是「市辖区」），
-  会把原值保留成一个选项，不会被悄悄清空
-- **头像上传**用 `el-upload` 的 `:http-request` 自定义上传：默认的 `action` 会绕过 axios、
-  带不上 JWT；`api/http.ts` 的 `postForm` **不手写 Content-Type**（否则丢 boundary）
-- 资料改动后调 `stores/user.ts` 的 `patchProfile` 同步内存与 localStorage，顶栏昵称立刻更新
-- **改密码失败时留在页面上**（后端返回 400），成功才登出 —— 输错旧密码不该被踢下线
-
-**顶栏用户区**（`App.vue`）：登录后是「圆形头像 + 昵称」，鼠标移上去**向下滑出一个抽屉面板**
-（我的订单 / 我的收藏 / 我的优惠券 / 收货地址 / 个人资料 / 修改密码 / 退出登录），移开即收起。
-**领券中心是公共入口，不放用户面板**：它放在顶栏主导航（「领券中心 / 购物车」），匿名可见。
-头像来自 `userStore.user.avatar`（登录响应里就带），空值回落到首字渐变占位。
-面板用 `opacity + translateY + visibility` 过渡，收起时 `pointer-events: none`；
-**面板顶部留了 8px 内边距**，让鼠标从头像滑到面板时不会跨出元素、把面板误收掉。
-窄屏（≤720px）把昵称收掉，只留头像。
-
-### 4.11 管理端（`views/admin/`）
-
-管理端是**同一套前端工程里的独立外壳**：`/admin` 嵌套路由 + `AdminLayout.vue`
-（左侧菜单 + 页头 + `<router-view>`）。管理端不共用顾客顶栏 —— `App.vue` 按路由判断，
-`/admin` 下隐藏顶栏、内容区也不套 `.page` 的最大宽度。
-
-**访问控制**：
-
-- 父路由标 `meta.requiresAdmin`；守卫里先看未登录（跳 `/login?redirect=`），
-  再看 `getStoredUser()?.role !== 'ADMIN'`（提示无权限并回首页）
-- 守卫继续**直接读 localStorage**，不用 Pinia（可能早于应用挂载触发）
-- 管理员只能直接改库提权：`UPDATE users SET role='ADMIN' WHERE username='testuser';`
-  **提权后必须重新登录** —— JWT 里的 role 是登录时签进去的
-- 顾客用户抽屉里仅在 `userStore.isAdmin` 时显示「管理后台」入口
-
-**三个页面**（直接套 Element Plus 默认样式，不折腾配色）：
-
-| 页面 | 要点 |
-|---|---|
-| `Categories.vue` | `el-table` 树形（`row-key="id"` + `tree-props`）；父分类下拉用 `el-tree-select`，**必须剔除自己及全部后代**（后端只拦了「自己设自己」）；启停用 `@change` 调更新接口，成功后重拉树 |
-| `Products.vue` | 分类 + 关键词筛选、分页；**不做硬删除**，只提供上下架（避免购物车/订单/统计的孤儿数据）；商品表单里的主图用 `ImageUpload` 上传 |
-| `Orders.vue` | 店铺 / 状态 / **关键词（订单号 / 收货人 / 电话 / 运单号）** / **下单日期区间**筛选；状态单选（**管理端接口只支持单个枚举，不支持逗号**）、分页；**导出 CSV**（与筛选同参）；详情用 `OrderDetailDrawer`；发货填单号、退款同意/驳回、取消超时未支付订单 |
-| `Coupons.vue` | 券模板列表、新增/编辑、启停；**不提供删除**；编辑时总量不能小于已领数；可建平台券或指定店铺券 |
-| `Reviews.vue` | 评价列表、按展示状态/店铺筛选、显示/隐藏开关；**不删除评价** |
-
-**多商户后**新增 `Merchants.vue`（入驻审核 / 禁用 / 启用）；商品、订单、券、评价页都增加
-「店铺」列与筛选。商家后台复用同一批组件（`ProductFormDialog` / `SkuEditorDialog` /
-`OrderDetailDrawer` 等）—— 通过 `merchant` prop 把 API 从 `/api/admin/**` 切到
-`/api/merchant/**`，不复制组件。
-
-**商品表单的多规格约束**：`hasSpecs === 1` 时**禁用价格/库存输入框**并提示去 SKU 编辑器。
-原因在 §3.12 与 `ProductServiceImpl.update`：多规格商品调 `syncDefaultSku` 是 no-op，
-商品级价格/库存改了不生效。提交时仍带当前汇总值（`ProductRequest` 必填），不能传 0。
-
-**SKU 编辑器**（`components/SkuEditorDialog.vue`）是管理端最复杂的一块：
-
-- 本地状态：`specs: { id, name, values: { id, value }[] }[]`，
-  新建规格 `id = null`、新建值用**负数临时 id**（全局递减、删除后不复用）
-- 回显时把后端 `ProductSku.specValueIds`（升序逗号串）按 `valueId → specIndex`
-  **重排成规格顺序**，否则表格列会错位；匹配已有 SKU 时再按数值升序拼 key
-- 组合矩阵 = 各规格值的**笛卡尔积**；增删规格/值后重建矩阵，
-  按 key 复用旧行（保留用户已填的价格/图片），新组合默认用商品当前价、库存 0
-- 已有 SKU 的库存**只读**，旁边「调整」按钮走 `StockAdjustDialog` → CAS 接口；
-  新 SKU 的库存直接在表格里填
-- 保存前校验：≤3 规格、每规格 ≤20 值、≤100 SKU、名称/值非空且不重名；
-  若原 SKU 的 key 不在当前组合里，`ElMessageBox.confirm` 明确提示「会删 N 个 SKU，
-  库存和销量丢失（历史订单快照不受影响）」
-- 无规格商品：`specs = []`，矩阵只有一条「默认规格」
-
-**订单列表没有 `statusLabel`**：管理端接口返回原始 `Order`，所以状态中文映射放在
-`utils/orderStatus.ts`（顾客端用的是后端给的 `statusLabel`，不需要它）。
-详情抽屉打开时才单独请求 `GET /api/admin/orders/{id}` 拿明细；
-抽屉里的「退款信息」块与顾客订单详情一致，只在有退款原因 / 申请时间 / 处理时间时显示。
-
-### 4.12 消息中心（`components/chat/`）
-
-顾客与商家共用同一套组件，`ChatCenter.vue` 用 `mode="CUSTOMER" | "MERCHANT"`
-切换 API 与展示对象：
-
-- 顾客看店铺名 / Logo，显示商家在线状态与「进店逛逛」；
-- 商家看顾客昵称 / 头像，不显示顾客在线状态；
-- 窄屏（≤820px）单栏：会话列表 ↔ 聊天窗口切换，`ChatWindow` 的返回按钮回列表。
-
-**状态与实时**：`stores/chat.ts` 负责登录后取票据建 EventSource、断线指数退避重连、
-维护未读角标、分发事件。页面通过 `onEvent` 订阅新消息 / 已读 / 在线状态；
-消息按 id 去重，当前会话收到对端消息立即调用已读接口。
-`App.vue` watch 登录态调用 `connect()` / `disconnect()`；管理员也连接，
-用于接收平台自营店消息。
-
-**已读回执**：自己的气泡下方显示「已读 / 未读」，由 `peerLastReadMessageId` 与 SSE
-`read` 事件驱动。
-
-**加载过渡（2026-11-08）**：消息中心不再用整块 `v-loading` 转圈：
-
-- `ConversationList.vue` 首次拉会话时渲染 5 行带 shimmer 的骨架（头像 + 两行文字），
-  有数据后骨架消失、会话项淡入；只有「加载更多」时才在列表上保留 loading 遮罩；
-- `ChatWindow.vue` 在 `conversation` 为空且 `loading=true` 时渲染「窗口头 + 消息气泡 +
-  输入区」骨架；切换会话时 `ChatCenter.openConversation()` 先清空旧 `active/messages`
-  再显示骨架，避免右侧空白或闪现上一段对话；
-- 消息列表用 `TransitionGroup` 做气泡淡入（`prefers-reduced-motion: reduce` 时关闭动画）；
-- `openConversation()` 用递增 `loadingSeq` 丢弃快速切换会话时的过期响应，避免旧请求
-  把新会话的 loading 提前关掉；`ChatCenter` 的窄屏 `has-active` 也把加载态计入，
-  深链打开时直接显示窗口骨架而不是先闪一下会话列表。
-
-**入口**：
-
-- 商品详情店铺卡片「联系卖家」（带 productId，新会话自动发商品卡）
-- 店铺主页「联系商家」
-- 订单详情状态区「联系卖家」（带 orderId，自动发订单卡；管理员浏览时不显示）
-- 顶栏「消息」+ 未读角标、用户抽屉「我的消息」
-- 商家后台菜单「消息」+ 未读角标
-- 管理后台菜单「平台消息」（`/admin/messages`，同一套 `ChatCenter`，`admin` 模式走
-  `/api/admin/chat/**`），只显示平台自营店会话；管理员登录后也会建立 SSE 连接，
-  因此平台自营店对顾客显示在线
-
-未登录点击入口跳 `/login?redirect=当前页`；管理员浏览商城时不显示联系卖家入口。
-
-**顶栏角标**：
-
-- 消息：`stores/chat.ts` 的 `unreadTotal`，由 SSE 实时更新；
-- 领券中心 / 购物车：`stores/badge.ts`。领券中心统计 `!claimed` 的券数
-  （匿名时即全部可领），购物车调 `GET /api/cart/count`
-  （Redis 计数缓存，最长旧 5 分钟，见 §3.6）；
-- 轮询 30 秒（后台标签页跳过）+ 加购、购物车增删改、领券后立即同步；
-  三项都用 `el-badge`，值为 0 时 `hidden`，不显示红点。
-
-### 4.13 平台政策页（2026-11-03）
-
-四份政策：**用户协议、隐私政策、退换货与售后政策、商家入驻与经营规范**。
-
-**单一事实源**：正式文本在仓库 [docs/policies/](policies/)；前端
-`views/policies/PolicyView.vue` 用 Vite 的 `?raw` **直接导入同一批 Markdown**，
-`marked` 渲染 + `DOMPurify` 消毒后展示。改政策只改 md，页面与仓库文本不会漂移。
-
-**路由**：`/terms`、`/privacy`、`/refund-policy`、`/merchant-rules` 共用
-`PolicyView.vue`，按 `route.meta.policy` 选文本。
-
-**入口**：
-- 顾客端页脚（`App.vue`，管理端 / 商家端不显示）四个链接 + 演示项目声明；
-- 注册页提示「注册即表示同意《用户协议》《隐私政策》」，链接当前页打开（2026-11-05 起，
-  不再新开标签页，见 §4.14）。
-
-**内容与实现的硬约束**（写政策时必须核对代码，不能写做不到的承诺）：
-
-| 条款 | 对应实现 |
-|---|---|
-| 支付为模拟、无真实资金 | `pay()` 写入 `method=MOCK` 的支付记录 |
-| 物流为虚拟数据 | `LogisticsPanel` + 虚拟物流服务 |
-| 待支付 30 分钟自动取消 | `ORDER_TIMEOUT_MINUTES` 默认 30 |
-| 待发货可取消 / 退款，待收货、已完成可退款 | `OrderStatus.cancellable()` / `refundable()` |
-| **不支持换货** | 代码只有取消、退款，没有换货流程 |
-| 退款需商家审核，驳回回到申请前状态 | `REFUNDING` 状态机 + `status_before_refund` |
-| 无账号自助注销 | 只有删除地址/收藏/足迹接口，账号删除需管理员 |
-| 日志保留 14 天 | logback `maxHistory=14`、`totalSizeCap=2GB` |
-| 收集的手机号 / 地址 / 聊天 / 评价 | `users.phone`、`addresses`、`orders` 快照、`messages`、`reviews`、`product_questions` |
-| 商家不抽佣、不分账、不结算 | 项目定位（README 明确） |
-
-**测试**：四个页面渲染正常（标题、表格、页脚链接），注册页同意文案与政策链接正常；
-`npm run build` 通过。
-
-**买小购客服**（M6）：顾客、商家、管理后台三个消息中心的会话列表顶部固定一张
-「买小购」卡片，所有登录用户都能看到；点击进入
-`/user/messages/agent`、`/merchant/messages/agent` 或 `/admin/messages/agent`。
-
-- `api/agent.ts` 用 `fetch` POST `/api/agent/converse`，按 SSE 帧解析
-  `start/trace/delta/usage/final/error/done`；不走 axios（15s 超时）也不走 EventSource。
-- `AgentChatPanel.vue` 是真实对话：sessionId 按用户存 localStorage，打开时先拉
-  `/api/agent/sessions`（跨设备历史会话），优先恢复最后使用的会话，否则取最近一条；
-  用户点过「新会话」后离开再回来保持空白（标记与删除入口见 §3.61）；
-  发送后展示执行流、整段答案与图片、usage；支持「历史」切换、「停止」「新会话」。
-- **对话与流式请求挂在应用级 `stores/agentChat.ts`**，`AgentChatPanel` 只做视图：
-  路由切换、切到别的买家会话导致面板卸载时**不 abort、不调 Stop**，回答继续在后台生成，
-  回来仍能看到进行中的执行流与结果；只有用户点「停止」、登出（`App.vue` 调 `reset()`）
-  或关闭页面（浏览器断开 SSE，Java 侧取消 gRPC）才终止。打字机与消息 id 也在 store 里，
-  重挂载不会与历史回放的消息 id 冲突。
-- **执行流默认折叠成一行**：进行中显示转圈图标 + 最新一步；结束后显示
-  「执行过程 · N 步」；点击展开全部步骤（最新一步高亮）。展开区最高 200px、
-  内部滚动，避免长流程把整段对话撑出聊天框；摘要行超长省略、正文自动换行。
-  智能体气泡固定为 `width: calc(100% - 34px); max-width: 88%`，执行条不随回答
-  内容长短伸缩（2026-10-25 修）。
-  外层 `ChatCenter` 的网格用 `grid-template-columns: 300px minmax(0, 1fr)`，
-  面板 / 消息区 / 执行流链路都带 `min-width: 0` —— 否则 `1fr` 轨道会按执行流的
-  最小内容宽度撑宽，长串详情直接把整个面板顶出窗口（2026-10-21 修）。
-  历史消息同样折叠，展开后恢复该轮完整执行流（`HistoryMessage.trace` 透传）。
-- **召回图片**：`grid auto-fit minmax(240px, 1fr)` 两列自适应、间距 12px；
-  图片 280px 高、`fit=contain` 不裁切，左上角显示「图 N」标号，图注在图下。
-  **展示时把 RAG 的 MinIO 绝对地址转成同源 `/rag-images/<bucket>/<path>`**
-  （`sameOriginImage()`），由前端 Nginx 反代到 rag_helper 的 MinIO
-  （`host.docker.internal:9000`）—— URL 不含主机名，换 IP / 上 HTTPS 都不影响。
-  聊天区高度提升到 `min(860px, 100vh - 130px)`，给图片留足空间。
-- 当前流未结束时禁用发送；中文输入法用 `isComposing` 防误发送。
-- 客服服务不可用时显示 SSE `error` 事件里的通用文案，不自动重试。
-
-### 4.14 导航与链接：什么时候新开标签页（2026-11-06 最终口径）
-
-**判断标准**：
-
-1. **主流程线性步骤**（浏览 → 加购 → 结算 → 支付 → 订单 → 售后）→ **当前标签页**；
-2. **旁支 / 辅助任务**（聊天、阅读政策、后台管理、查商品资料）→ **新标签页**，
-   不打断手头任务；
-3. 代价：SPA 新开 = 整应用重载（重连 SSE、重起轮询、重新初始化登录态），
-   消息页还会多一条 SSE 连接，所以不能滥用。
-
-| 场景 | 是否新开 | 说明 |
-|---|---|---|
-| 顶栏 / 用户面板的**消息**（我的消息 / 平台消息） | ✅ | 边逛边聊的旁支任务，保留浏览现场 |
-| 用户面板的**管理后台 / 商家后台 / 商家入驻** | ✅ | 跨应用外壳、角色切换，保留前台现场 |
-| 注册页的《用户协议》《隐私政策》 | ✅ | 阅读类，不能丢正在填的注册表单 |
-| 管理端订单抽屉里的**商品名** | ✅ | 查商品资料是旁支，保留订单现场 |
-| AI 回答 Markdown 里的 **非本源 http(s) 外链** | ✅ | `AgentChatPanel` 的 DOMPurify hook 判断；站内锚点/相对链接不加 |
-| 将来链到 rag_helper 独立页面（`import.html` / `chat.html` / `eval.html`） | ✅ | 另一个独立应用，不复用本 SPA 外壳 |
-| 顶栏**领券中心 / 购物车**、登录注册入口、用户 chip | ❌ | 主流程入口 |
-| 用户面板的我的订单 / 收藏 / 优惠券 / 地址 / 资料 / 密码 | ❌ | 账户管理主流程 |
-| 页脚四份平台政策 | ❌ | 阅读位置在页尾、不在表单中，同页可接受 |
-| 商品 / 订单 / 售后页内跳转、商家端与管理端菜单 | ❌ | 同一 SPA 内导航 |
-
-**验收方式**：`grep -r "_blank" frontend/src` 的命中应为：
-`AgentChatPanel.vue`（外链判断）、`App.vue`（消息 + 后台入口）、`Login.vue`（两个政策链接）、
-`admin/components/OrderDetailDrawer.vue`（商品名）；其余站内链接一律不带 `_blank`。
-
-> 演进：2026-11-05 曾因“点每个按钮都新开”把 17 处 `_blank` 全部删掉，一刀切过头；
-> 2026-11-06 按上面标准恢复成“旁支新开、主流程同页”的中间方案。
-
----
-
-## 5. 测试怎么写的
-
-`ApiTestBase` 是基类，提供两样东西：
-
-- **`customerToken(username)`** —— 走真实注册接口造顾客并拿 token
-- **`adminToken(username)`** —— 注册接口只出顾客，所以**直接插库造管理员**再登录拿 token
-
-所有测试都是 `@SpringBootTest + @AutoConfigureMockMvc + @Transactional`：
-**整个测试方法跑在一个事务里，结束后自动回滚**，所以测试数据不会污染数据库。
-（例外：MinIO 上传不在事务里，会留下文件——本地开发可接受。）
-
-**两个并发测试（`StockConcurrencyTest` / `PaymentConcurrencyTest`）刻意不加 `@Transactional`** ——
-并发要的是真实提交，整个测试包在一个事务里的话其他线程根本看不到数据，也就测不出竞态。
-代价是数据不会自动回滚，所以它们自己在 `@AfterEach` 里清理。
-
-⚠️ **清理必须按「本次测试造的那些行」删，不能图省事传 null**：
-
-```java
-// ❌ 看着像「无条件」，其实就是没有 where —— DELETE FROM orders，整张表没了
-orderMapper.delete(null);
-
-// ✅ 只删本次测试造的买家的订单
-orderMapper.delete(Wrappers.<Order>lambdaQuery().in(Order::getId, orderIds));
-```
-
-MyBatis-Plus 的 `delete(null)` 生成的是 `DELETE FROM orders`。
-**本地开发库和测试库是同一个**，所以一跑测试，开发时下的订单、加过的购物车、
-存过的收货地址会被一起抹掉 —— 而且很难往「是测试干的」上想。
-（这个问题 2026-10-16 发现并修掉，见 HANDOFF §5.19。）
-
-**测试跑在独立的库和 Redis database 上**（`its_mygo_test` / db 1），跟开发环境彻底分开 ——
-为什么非分不可、怎么配的，见 HANDOFF §5.20。
-
-覆盖重点（当前 **265** 条；CI 上跳过 4 条依赖 MinIO 的，跑 261）：
-
-| 测试类 | 覆盖 |
-|---|---|
-| `AuthControllerTest` | 注册→登录→访问受保护接口；无 token / 坏 token 401；重复用户名；密码错误；参数校验；**弱密码（纯数字 / 纯字母）被拒** |
-| `AddressControllerTest` | 本人 CRUD；**越权返回 404**；默认地址唯一；**独立的设默认接口（含幂等与越权）**；**删除默认后不递补**；未登录 401 |
-| **`UserProfileControllerTest`** | 未登录 401；资料回显（昵称回退用户名）；改昵称手机；空昵称 400；**旧密码错 400 而不是 401**；新旧相同被拒；**改密弱新密码 400**；改密后旧密码登录失败、新密码成功；**头像上传（StorageService 用 @MockitoBean 替身，不依赖 MinIO）** |
-| `CategoryControllerTest` | 树形结构；停用分类对顾客隐藏；非管理员 403；有子分类/有商品时禁删 |
-| `ProductControllerTest` | 上架可见/下架隐藏；关键词搜名称与副标题；分类筛选；分页；**品牌聚合与按品牌精确筛选**；非管理员 403 |
-| `CartControllerTest` | 重复加购累加数量；总价只算已勾选且可购买；超库存被拒；**越权 404**；需登录 |
-| `OrderControllerTest` | 下单扣库存并清空购物车；**订单快照**（改价后历史订单不变）；完整生命周期；非法流转被拒；取消回滚库存；越权 404；顾客不能发货；**库存实时性**；**防重复提交**；**支付流水**；**退款申请/同意/驳回**；**超时取消**；**立即购买不动购物车**、超库存被拒、中途失败要回补预扣的库存 |
-| **`StockConcurrencyTest`** | **10 个买家并发抢 5 件**：恰好 5 成功 5 拒，库存归零、销量 5，卖的+剩的 == 初始库存 |
-| **`StockCacheBreakdownTest`** | **缓存击穿**：清空库存键后 20 并发，断言数据库**只被查 1 次**（去掉互斥锁会变成 20） |
-| **`PaymentConcurrencyTest`** | **并发支付**只成功一次（守唯一索引）；**并发取消只回滚一次库存**（守状态机原子性，没有索引兜底的那个） |
-| **`CacheProtectionTest`** | **穿透**：查不存在的 ID 时数据库零查询；存在的不被误挡。**雪崩**：连续刷新 20 次，TTL 不是固定值。**重建**：手工插库的商品重建后能被过滤器认到 |
-| **`CacheAsideTest`** | **第二次读走缓存**（三次读只查一次库）；**改完立刻读到新值**（缓存被删而非等 TTL）；分类变更后树缓存失效 |
-| **`RateLimitTest`** | 注册按 IP 打到第 6 次被拒；**场景之间互不影响**（注册打满不影响登录）；下单按用户限流 |
-| **`ProductSkuControllerTest`** | 新建商品自带默认 SKU；负数临时 id 的规格值能落库并被 SKU 引用；**改价格再保存时库存不动**；汇总字段（最低价 / 总库存 / has_specs）跟着重算；重复组合与漏选规格被拒；非管理员 403；**库存调整同时刷新 SKU 行 / 商品汇总 / Redis**；**`expectedStock` 过期（CAS 失效）被拒且库存不变**；跨商品的 SKU 返回 404；负库存 400 |
-| **`FavoriteControllerTest`** | 收藏/取消幂等；列表带当前商品信息；状态接口；别人的收藏不可见；商品不存在 404；未登录 401 |
-| **`FootprintControllerTest`** | 同一商品只留一行；按浏览时间倒序；**超过 110 条只保留最新 100 条**；清空；商品不存在 404；未登录 401 |
-| **`ReviewControllerTest`** | 仅已完成订单项可评；同一订单项不可重复评；评分越界 400；商品公开评价只展示未隐藏；汇总平均分/数量；管理端隐藏后商品详情消失、我的评价标记隐藏；顾客不能隐藏；别人的订单项 404 |
-| **`ProductQaControllerTest`** | 登录用户可提问；**没买过的人回答 403**；买过（PAID/SHIPPED/COMPLETED）可回答且 `answerCount` 递增；公开列表带回答预览；`filter=unanswered/answered` 生效；长度校验 400 |
-| **`OrderTimeoutConsumerTest` / `OrderTimeoutPublisherTest` / `OrderTimeoutScanJobTest` / `RabbitMqOrderTimeoutSenderTest`** | 超时关单四段：`afterCommit` 才发消息且发送失败不影响下单；消费端按状态 + 数据库 `NOW()` 幂等、重复消息只 ack；扫描兜底 + Redis 锁；`cancelIfExpired` 的 `<=` 边界 |
-| `HealthControllerTest` | `/api/health` 返回统一响应体 |
-| **`CouponControllerTest`** | 领取后领券中心 claimed/剩余数正确；重复领取 400 而非 500；最后一张领完拒绝；过期券不可领且不展示；可用券按金额过滤；**EXPIRED 由 SQL 按数据库时间计算**；管理端模板增改与停用；总量不能小于已领；非管理员 403 |
-| **`OrderCouponTest`** | 用券后实付 = 原价 - 减免；门槛不足拒绝；已用券不能再用于另一单；别人的券 404；取消订单退券；退款同意退券；**退回过期券置 EXPIRED** |
-| **`MerchantApplyControllerTest`** | 申请 / 重复申请 / 驳回后重提 / 平台通过后 role 与 merchant_id 生效；禁用后旧 token 立即 403、店铺页 404；默认商户不能审核/禁用；店铺名唯一 |
-| **`MerchantProductTest`** | 商家只能看/改本店商品与 SKU；跨店操作 404；店铺禁用后顾客列表与详情不可见；平台可按商户筛选；平台改商品不改变归属 |
-| **`OrderSplitTest`** | 跨店结算生成 N 个子订单且金额正确；商家只能看/操作本店订单；平台券重复选择被拒；店铺券不能跨店；某店库存失败时 Redis 预扣回补 |
-| **`MerchantReviewTest`** | 商家只看本店评价、只能隐藏本店评价；平台可按商户筛选 |
-| **`ChatControllerTest`** | 会话找或建幂等、商品卡片只发一次；自己的店被拒；发送 / 未读 / 已读 / 已读回执；文本、长度、外链图片、未知类型校验；商品/订单卡片归属与快照冻结；跨用户/跨商家 404；停用店铺禁止发送但保留历史；`beforeId` 翻页与 `afterId` 补齐；SSE 票据过期/一次性/管理员可连接；**平台自营店由管理员接收、回复并标记已读，管理员不能访问普通商家会话** |
-| **`AgentControllerTest`** | Converse 返回 start/trace/final/done SSE 并落 `agent_sessions`；A/B 跨用户会话在 converse/stop/history 全部 404；会话列表按 Java 归属表二次过滤；Stop 透传 runId；未配置密钥返回明确错误；空消息/空 sessionId 400 |
-| **`AgentEventMapperTest`** | start/trace/delta/final（含图片）/usage 映射；Python ErrorEvent 映射为通用文案；done/error 辅助方法；空 Event 返回 null |
-| **`SkuCartTest`** | 同商品两个规格各占一行、重复加购只累加；小计按**那一款**的价（不是商品最低价）；跨商品的 skuId 被当「不存在」挡住；SKU 被删后那行标成不可购买；停售款加不进去 |
-| **`SkuOrderTest`** | 订单项带 `specText` 快照且单价取那一款；**规格改名后历史订单不变**；**取消只回补买过的那一款**、另一款纹丝不动；立即购买只扣选中的 SKU；买停售款被拒 |
-| **`SkuStockConcurrencyTest`** | 10 人抢 5 件的单一 SKU（恰好 5 成功、Redis 与库都对得上）；**同商品两款互不串扰**（黑 3 件售罄不影响白 10 件） |
-| `StorageServiceTest` | 上传成功 + **URL 可匿名读取**；**上传后生成 400×400 缩略图**；拒绝非图片；顾客不能上传 |
-| `AdminKnowledgeControllerTest` | 管理员列表 / 上传代理；顾客 403；扩展名在 Java 侧先挡，不调用导入服务 |
-| `AdminAgentEvalControllerTest` | 管理员列表 / 新建用例 / 启动 / 停止代理到评测服务；顾客 403 |
-| **`AfterSaleControllerTest`** | 售后单：部分退款金额与库存回补、整单退完、优惠等比分摊、退货退款全链路、驳回理由、撤销、超量拦截、越权 404、原因字典 CRUD |
-| `AdminBootstrapRunnerTest` | 无活跃管理员才创建；已有管理员跳过；不提升已存在的 CUSTOMER；弱密码跳过 |
-| `AdminInvitationControllerTest` | 发起 → 另一位管理员批准 → 被邀请人接受；自批被拒；token 一次性；重新登录变 ADMIN；非顾客/不存在用户被拒 |
-| `MerchantStatsControllerTest` | 本店 GMV / 订单 / 待办 / 客单价 / 趋势 / 最近订单口径；顾客访问 403 |
-| `SharedRedisTest` | 共用 Redis 连通；key 前缀；**TTL 存在**（见 HANDOFF §5.5） |
-| `MyBatisPlusCompatibilityTest` | 一次完整 CRUD，验证 MP 在 Boot 4.1.1 上可用 |
-
----
-
-## 6. 几条贯穿全局的约定
-
-| 约定 | 原因 |
-|---|---|
-| **金额一律 `BigDecimal` + `DECIMAL` 列** | double 有精度误差，钱不能用 |
-| **Controller 只做参数接收与包装，业务判断在 Service** | 便于测试与复用 |
-| **越权一律 404** | 不泄露数据存在性 |
-| **事务边界在 Service**（`@Transactional`） | 一次业务操作要么全成要么全败 |
-| **Service 是接口 + `impl` 实现类** | 国内主流分层，Controller 注入接口 |
-| **写 Redis 的 key 必须带 TTL** | 共用实例是 volatile-lru 策略，见 HANDOFF §5.5 |
-| **外部资源的命名以 `its-my-go` 开头** | 本机多项目共用，见 HANDOFF §4.4 |
-
----
-
-## 7. 还没实现的部分
-
-**多商户改造已完成**（2026-10-19）：商家入驻/审核、店铺主页、商品归属、
-商家商品/订单/店铺券/评价后台、跨店购物车按店拆单分别支付、平台监管，
-见 §3.16。明确**不做**：佣金、分账、商家结算/提现、商家子账号、关注店铺。
-
-平台管理端已完成：**商户审核、分类管理、商品管理（含传图 / 上下架）、规格与 SKU 编辑器、
-订单管理（发货 / 退款审核 / 取消超时订单）、平台券 + 店铺券、评价管理**，见 §4.11。
-顾客端已完成商品列表、商品详情（含规格选择栏 / 收藏 / 评价展示 / 店铺卡片）、登录注册、
-购物车（按店分组）、结算（按店选券、拆单）、多订单结果页、订单详情、用户中心
-（订单 / 收藏 / 足迹 / 优惠券 / 评价 / 地址 / 资料 / 改密）。
-
-⚠️ **顾客端订单操作入口已补齐**：订单详情页按状态显示
-「取消订单 / 确认收货 / 申请退款 / 立即支付」，与后端
-`OrderStatus.cancellable()` / `refundable()` 的口径一致：
-待支付和待发货可取消，待收货可确认收货，待发货/待收货/已完成可申请退款。
-取消与退款会回滚库存，用券时未过期券自动退回。
-
-⚠️ 管理端**不做商品的硬删除**（只提供上下架）：商品删掉会留下购物车、订单快照、
-销量统计的孤儿数据，真实电商也通常用下架代替。后端 `DELETE /api/admin/products/{id}`
-仍然存在，但前端不调用它。
-
-**前端还没有自动化测试，也没进 CI** —— 目前靠浏览器手工走一遍
-（本轮已实测：收藏/取消、足迹记录与清空、领券中心领取、结算选券抵扣、
-下单后券变已使用、取消后退券、完成订单评价、商品详情评价展示、管理端隐藏评价）。
-
-**客服链路（M6–M13 + M26）已完成**：gRPC 接入、SSE 事件流、查订单物流、导购与商品卡、
-智能下单 / 退款草稿、催发货 / 催退款、知识库导入、管理端智能体评测，
-见 §3.18–§3.21、§3.23、§3.27、§3.31、§3.34。
-
-详见 [requirements.md](requirements.md) §7 的路线与里程碑（逐轮验收记录在
-[HANDOFF.md](../HANDOFF.md) §6）。
-
 ### 3.39 支付成功通知商家发货（2026-11-07）
 
 **目标**：支付成功后商家能立刻知道「有新单要发」，而不是自己刷新订单列表。
@@ -4111,3 +3487,631 @@ Tab；SMS 表单为手机号 + 验证码 + 「获取验证码」（60 秒倒计�
 
 **演示注意**：验证码会随响应回显并打日志（手机号中间四位打码），仅限本项目演示；
 真实上线应接入短信通道并去掉 `SmsCodeView.code` 回显。
+
+---
+
+## 4. 前端（`frontend/`）
+
+### 4.1 工程与启动
+
+```
+frontend/
+├── vite.config.ts          # envDir 指向仓库根目录（前后端共用 .env，只暴露 VITE_ 前缀）；/api 代理到本地 nginx 入口 9090（`API_TARGET` 可覆盖）；端口读 `PORT` 环境变量（预览工具靠它挑空闲端口）
+├── src/
+│   ├── api/
+│   │   ├── http.ts         # axios 封装 + 拦截器 + **登录凭据的存取**（token 的唯一归属地）
+│   │   ├── types.ts        # 与后端 DTO 一一对应的类型（手写）
+│   │   ├── product.ts      # 商品 / 分类 / 实时库存
+│   │   ├── cart.ts         # 购物车
+│   │   ├── auth.ts         # 登录 / 注册
+│   │   ├── address.ts      # 收货地址
+│   │   ├── order.ts        # 下单 / 支付 / 我的订单
+│   │   ├── user.ts         # 个人资料 / 改密码 / 头像
+│   │   ├── favorite.ts     # 收藏
+│   │   ├── footprint.ts    # 浏览足迹
+│   │   ├── review.ts       # 评价（提交 / 我的 / 商品公开评价）
+│   │   ├── qa.ts           # 问大家（提问 / 回答）
+│   │   ├── coupon.ts       # 领券中心 / 我的券 / 可用券
+│   │   ├── shop.ts         # 公开店铺信息
+│   │   ├── merchant.ts     # 商家后台：资料 / 商品 / 订单 / 店铺券 / 评价
+│   │   ├── chat.ts         # 聊天：会话 / 消息 / SSE 票据 / 图片上传
+│   │   ├── agent.ts        # 买小购：POST SSE 流 / 停止 / 历史
+│   │   └── admin.ts        # 管理端：分类 / 商户 / 商品 / SKU / 上传 / 订单 / 券 / 评价
+│   ├── stores/user.ts      # 登录态（localStorage 的响应式包装）
+│   ├── stores/chat.ts      # 未读角标 + EventSource 生命周期（登录连接、登出断开）
+│   ├── utils/orderStatus.ts # 订单状态中文名与标签色（管理端列表只有原始 status）
+│   ├── components/
+│   │   ├── ProductImage.vue      # 商品图 + 无图占位（列表 / 详情 / 订单共用）
+│   │   ├── ProductCommunity.vue  # 商品评价 + 问大家（两个 Tab）
+│   │   ├── ImageUpload.vue       # 图片上传（admin / merchant / 入驻申请三种接口）
+│   │   ├── AddressFormDialog.vue # 收货地址表单弹窗（结算页与用户中心共用）
+│   │   └── chat/                 # 会话列表 / 聊天窗口 / 消息气泡 / 输入框
+│   ├── styles/theme.css    # 色板 + Element Plus 主题覆盖
+│   ├── router/index.ts
+│   ├── views/
+│   │   ├── ProductList.vue     # 首页：品类栏 + 轮播 + 品牌专区 + 商品网格（滚动加载）
+│   │   ├── ProductDetail.vue   # 商品详情（含规格选择栏 + ProductCommunity）
+│   │   ├── Login.vue           # 登录 / 注册（独立无壳路由，左品牌画报 + 右表单）
+│   │   ├── Cart.vue            # 购物车：按店分组、勾选 / 改数量 / 移除 / 去结算
+│   │   ├── Checkout.vue        # 确认订单：按店分组、每店选券、两种商品来源
+│   │   ├── CheckoutResult.vue  # 下单结果：多个子订单分别支付
+│   │   ├── OrderDetail.vue     # 订单详情 + 支付 + 评价
+│   │   ├── Shop.vue            # 店铺主页（店铺信息 + 商品）
+│   │   ├── CouponCenter.vue    # 领券中心（匿名可浏览）
+│   │   ├── user/               # 用户中心（左侧菜单 + 子路由）
+│   │   │   ├── UserCenter.vue  # 外壳：资料卡 + 菜单 + <router-view>
+│   │   │   ├── Orders.vue      # 我的订单（按状态 Tab + 评价入口）
+│   │   │   ├── Messages.vue    # 我的消息（顾客 ↔ 商家会话）
+│   │   │   ├── Favorites.vue   # 我的收藏
+│   │   │   ├── Footprints.vue  # 浏览足迹
+│   │   │   ├── Coupons.vue     # 我的优惠券
+│   │   │   ├── Reviews.vue     # 我的评价
+│   │   │   ├── Addresses.vue   # 收货地址管理
+│   │   │   ├── Profile.vue     # 个人资料（昵称 / 手机 / 头像）
+│   │   │   ├── Password.vue    # 修改密码
+│   │   │   └── components/ReviewDialog.vue # 发表评价弹窗
+│   │   ├── admin/              # 平台管理端（独立外壳，不共用顾客顶栏）
+│   │       ├── AdminLayout.vue # 侧边菜单 + 页头 + <router-view>
+│   │       ├── Merchants.vue   # 商户审核 / 禁用 / 启用
+│   │       ├── Categories.vue  # 分类树 CRUD
+│   │       ├── Products.vue    # 商品列表 / 店铺筛选 / 上下架 / 传图
+│   │       ├── Orders.vue      # 全平台订单 / 店铺筛选 / 发货 / 退款审核
+│   │       ├── Coupons.vue     # 平台券 + 店铺券模板
+│   │       ├── Reviews.vue     # 全平台评价显示 / 隐藏
+│   │       └── components/     # 商品表单、SKU 编辑器、库存调整、订单抽屉
+│   │   └── merchant/           # 商家后台（独立外壳）
+│   │       ├── MerchantLayout.vue # 商家侧边菜单 + 页头
+│   │       ├── Apply.vue       # 入驻申请 / 审核状态 / 驳回后重提
+│   │       ├── Messages.vue    # 本店会话 / 回复 / 未读
+│   │       ├── Products.vue    # 本店商品 / SKU / 库存 / 上下架
+│   │       ├── Orders.vue      # 本店订单 / 发货 / 退款审核
+│   │       ├── Coupons.vue     # 本店店铺券
+│   │       ├── Reviews.vue     # 本店评价显示 / 隐藏
+│   │       └── Profile.vue     # 店铺资料
+│   ├── App.vue             # 顶栏 + 内容区（管理端路由下隐藏顾客顶栏）
+│   └── main.ts
+└── .gitignore
+```
+
+**页面骨架**：`#app` 是 `min-height: 100vh` 的纵向 flex，让页脚在内容不足一屏时也贴底；
+`.page` 用 `flex: 1` 吃掉剩余高度。`.page` **必须同时写 `width: 100%`**，再配
+`max-width: 1680px; margin: 0 auto` —— 纵向 flex 的交叉轴上，auto margin 会吸收剩余空间、
+让子项收缩成内容宽度（fit-content），只写 max-width 会让整个顾客端缩成居中的窄条。
+顶栏 `.topbar-inner` 和页脚 `.foot-inner` 在普通块流里，不受这条影响。
+
+顾客顶栏的快捷导航（消息 / 领券中心 / 购物车 / 用户面板）统一用
+`target="_blank" rel="noopener"` 打开新标签页，避免把当前浏览页顶掉；
+搜索框和 Logo 仍保持当前页行为，退出登录仍是当前页操作。搜索框右侧有独立
+「搜索」按钮，与回车共用 `submitSearch`；≤820px 时搜索栏独占一整行，避免被
+右侧快捷入口挤成零宽。
+
+启动（后端要同时跑着）：`npm run dev` → http://localhost:5173
+
+### 4.2 配色：浅粉做面 + 深粉做点
+
+定稿方案见 [color-preview.html](color-preview.html)（三个方案的 A/B/C 对比）。
+
+```
+--c-pink:       #e8638f   点：价格、主按钮、选中态
+--c-pink-soft:  #ffe4ef   浅：标签底、选中背景
+--c-pink-tint:  #fff5f9   更浅：区块背景、商品图占位
+--c-text:       #2d2d2d   近黑 —— 粉色页面很"轻"，得靠它压住
+```
+
+**规矩：粉色只出现在「价格 / 主按钮 / 选中态」三个位置**，其余一律中性色
+（卡片边框、分类导航、销量文字全是灰）。粉色一多就腻，一腻就廉价。
+
+另外两个让它不显廉价的技术点：
+
+- **圆角要大**（卡片 16px、按钮 24px）—— 小圆角 + 糖果粉 = 廉价，大圆角就是另一个气质
+- **阴影带粉色不灰**：`rgba(232,99,143,.14)`。灰阴影配粉背景会显脏
+
+价格用 **`ui-monospace` 等宽字体** —— 一列 `¥259.00` / `¥2680.00` 的小数点会垂直对齐，
+成本几乎为零，质感差别很大。
+
+### 4.3 与后端对接的四个约定
+
+**① 响应拦截器按 body 的 `code` 判断，不能只看 HTTP 状态码**
+
+后端的 HTTP 状态码**不总是语义化的**：401/403 是真状态码（Spring Security 的 entry point
+手动 `setStatus` 的），而 400/404/429 只体现在 body 的 code 里、HTTP 仍是 200。
+`http.ts` 里因此统一剥掉外层 `Result` 包装，业务失败走 `result.code !== 200` 分支。
+
+**② 库存走独立接口**
+
+`GET /api/products/{id}/stock`，不要用商品详情里的 `stock` 字段
+（详情虽然也会替换成实时值，但独立接口语义更清楚，且不用为一个数字拉整个详情）。
+
+**③ 下单要先领提交令牌**
+
+进结算页 → `GET /api/orders/token` → 提交时带上。不传会被拒（见 §3.7）。
+
+**④ 401 会**自动**清登录态**
+
+`http.ts` 收到 401（token 过期 / 无效）时清掉 localStorage 里的凭据，
+并广播 `its-my-go:unauthorized`；`stores/user.ts` 监听后同步内存状态。
+**不这么做的话，用户会卡在「顶栏显示已登录、但每个操作都报错」的状态里**。
+
+**⑤ 后台轮询失败静默，错误提示按文案 4 秒去重**
+
+全局有三个后台轮询（角标 `GET /api/badges` 30s、消息未读 10s、铃铛未读 30s，
+催办条 10s）。它们经 `getSilent()` 发请求，失败**不弹**全局提示、保留上一次的值，
+由下一轮自动恢复 —— 否则后端重启或网络抖动一次，用户会连收好几条「网络异常」。
+用户主动触发的请求（点开铃铛、进领券页等）仍走 `get()`，失败正常提示；
+另外 `shouldToast()` 对同一句文案做 4 秒去重，首屏并发请求一起失败也只提示一条。
+
+### 4.4 无图占位
+
+商品 `mainImage` 为空时，用**按 id 取的粉色渐变块 + 商品名首字**占位，
+而不是灰底"暂无图片"。这样既不会让卡片塌掉，也能看出"图占大头"的版式效果。
+
+实现在 `components/ProductImage.vue`，列表页和详情页共用；
+**首字字号由外层容器给**（卡片 40px、详情页 96px），组件自己不写死。
+列表类页面传 `thumbImage || mainImage`（V28 生成的 400×400 缩略图），
+详情页大图仍传原图 `selectedSku.image || mainImage`。
+
+### 4.5 登录态存在哪
+
+- 凭据放 localStorage 两个 key：`its-my-go:token`（JWT）、`its-my-go:user`（身份信息 JSON）
+- **`api/http.ts` 是这两个 key 的唯一归属地** ——
+  `getToken` / `setToken` / `getStoredUser` / `setStoredUser` / `clearAuth` 都在那里，
+  别在组件里直接 `localStorage.getItem`
+- `stores/user.ts` 只是它的**响应式包装**，页面里统一用
+  `userStore.isLoggedIn` / `displayName` / `isAdmin`，判断登录**不要**去读 token 有没有值
+- 刷新页面直接从 localStorage 恢复，不必再打一次 `/auth/me`
+- 需要登录的操作（加购…）在未登录时提示一句，并带 `redirect` 跳登录页，
+  **登录完回到原处**（`/login?redirect=/product/3`）
+
+### 4.6 「立即购买」这一串怎么走的
+
+```
+详情页「立即购买」
+   → /checkout?productId=X&quantity=N    结算页：选地址 + 商品清单 + 提交
+   → /order/:id                          订单详情：能看到状态，待支付时直接付款
+```
+
+- **商品通过 URL 参数传，不塞 Pinia** —— 刷新页面不丢，链接也能直接发给别人
+- 结算页**进页面就领提交令牌**，提交时复用同一个。放在提交时才领的话，
+  连点两次会各领一个新令牌，防重复提交就形同虚设了
+- 结算页提交时带上 `items`，后端据此走「立即购买」分支，**购物车毫发无损**
+  （见 §3.7）。用户如果是加购后再结算，`items` 留空即可，前端不用另做一套
+
+---
+
+### 4.7 规格选择栏
+
+详情页把 `product.specs` 渲染成按钮组，选中的组合**按规范化后的 `specValueIds` 匹配**到
+对应的 SKU —— 规则必须和后端生成这个键时一致（都是按数值升序拼），
+差一点就匹配不上，表现为「选了规格但价格不动」。匹配上就把价格、库存、图片换成那一款的。
+
+- **无规格商品只有一条默认 SKU**（`specValueIds` 是空串），组件直接用它 ——
+  这种商品的交互和没有这套东西时一模一样
+- 规格没选全时，价格显示商品最低价、库存显示汇总，主按钮文案变成「请选择规格」
+- 列表页对多规格商品的按钮是「**选规格**」（点进详情挑）—— 列表接口不带 SKU，
+  否则分页查询要 join SKU 变重；单规格商品则直接加购（加购前拉一次详情拿默认 SKU）
+
+### 4.8 购物车与两种结算来源
+
+**购物车页**（`views/Cart.vue`）：勾选 / 改数量 / 移除 / 去结算。
+
+- 后端每个写操作（改数量、改勾选、删除）都返回**整份 `CartView`**，所以前端直接换掉本地状态，
+  不用再查一遍
+- 失效行（下架 / 库存不够 / 规格已删）**照常显示但选不了**，并在行里写明原因 ——
+  静默隐藏比看得见的异常更让人困惑
+- 金额只算「勾选 且 可买」的行，和返参里的 `selectedTotal` 保持一致
+- 改数量走的还是同一套后端校验（≤ 库存、≤ 999），前端 `el-input-number` 的 `max` 只是提前拦一下
+
+**结算页的两种来源**（`Checkout.vue`）用 URL 区分，不需要额外状态：
+
+| 入口 | URL | 提交时传什么 |
+|---|---|---|
+| 立即购买 | `/checkout?productId=X&skuId=Y&quantity=N` | `items: [{productId, skuId, quantity}]` |
+| 购物车结算 | `/checkout` | **不传 `items`** —— 后端按购物车勾选行下单并清空它们 |
+
+购物车结算时，页面上的清单是 `GET /api/cart` 里**勾选且可买**的那几行，
+只用于展示；真正决定买什么的是提交那一刻购物车里的勾选状态。
+
+### 4.9 首页的两个细节
+
+**品牌专区**（首屏右侧 240px 竖栏）：品牌列表来自 `GET /api/products/brands`，
+不再硬编码；点击走 `/?brand=品牌名`，商品列表按 `products.brand` **精确筛选**，
+和关键词搜索互不干扰。品牌图标是抓取后统一裁成 160×160 的 PNG，存在 MinIO
+`its-my-go-product-images/brands/` 下；后端 `ProductServiceImpl` 按品牌名映射文件，
+并通过 `StorageService.publicUrl` 用 `MINIO_PUBLIC_ENDPOINT` 拼成完整 URL 返回
+（`BrandView.logoUrl`）。前端不再写死 `localhost:9000`，映射不到或图片加载失败时
+退回「首字色块」占位，不会把页面搞崩。
+
+**商品列表是滚动加载**，没有分页器：滚到底部自动拉下一页并追加。
+用 `IntersectionObserver` 盯一个页面底部的哨兵元素（`rootMargin: 200px` 提前触发），
+而不是 Element Plus 的 `v-infinite-scroll` —— 后者要求滚动发生在绑定元素内部，
+而我们是整页滚动。「还有没有下一页」用**已拿到数量 vs 总数**判断，不靠页码算。
+
+> 筛选条件（分类、关键词）**只存在 URL 的 query 里**，组件不另存一份 ——
+> 刷新能保持、链接能分享，也避免两处状态打架。
+
+**商品卡片小标签**（2026-12-12）：首页商品网格与店铺页卡片都会在标题下显示最多
+**两个**卖点标签，全部由已有字段推导（`frontend/src/utils/productTags.ts`），不新增表 / 字段：
+
+| 标签 | 条件 | 色调 |
+|---|---|---|
+| 平台自营 | `merchantId === 1`（平台自营店） | 粉色描边 |
+| 多规格 | `hasSpecs === 1` | 粉色描边 |
+| 仅剩 N 件 | `0 < stock < 10` | 橙色描边 |
+| 支持售后 | 始终成立（已完成订单仍可申请退款） | 灰色描边 |
+
+挑选优先级：仅剩 N 件 > 平台自营 > 多规格 > 支持售后；超过两个时从优先级低的开始舍弃，
+保证在窄卡片上不换行、同排卡片的价格对齐。
+
+### 4.10 用户中心
+
+`/user` 是嵌套路由，外壳 `UserCenter.vue` 负责左侧资料卡 + 菜单 + `<router-view>`：
+
+| 子页 | 要点 |
+|---|---|
+| `orders` | 七个 Tab 本质是**同一个订单列表按状态筛**；待发货 / 待收货分别对应 `PAID` / `SHIPPED`；Tab 存在 `?tab=` 里（刷新保持）；已完成订单的明细行有「评价 / 已评价」 |
+| 订单详情 | 按状态显示操作：待支付「立即支付 / 取消订单」、待发货「取消订单 / 申请退款」、待收货「确认收货 / 申请退款」、已完成「申请退款」；**申请退款必须填写原因**（textarea，最多 200 字），提交后页面多出「退款信息」块（原因 / 申请时间 / 处理时间）；取消/退款会回滚库存并退回未过期券；**商品清单的图片、名称与「查看商品」始终链接到 `/product/:id`，不受订单状态限制** |
+| `favorites` | 收藏卡片列表、取消收藏、分页；下架商品标「已下架」且不可点进详情 |
+| `footprints` | 按浏览时间倒序、分页、清空全部；同一商品只有一条 |
+| `coupons` | 未使用 / 已使用 / 已过期三个 Tab；「去领券中心」入口 |
+| `reviews` | 我的评价列表，显示商品、星级、内容与「展示中 / 已隐藏」 |
+| `addresses` | 列表 + 新增 / 编辑 / 删除 / 设默认；表单来自公共组件 `AddressFormDialog` |
+| `profile` | 昵称、手机号、头像上传 |
+| `password` | 旧 / 新 / 确认，成功后 `logout()` + 跳登录 |
+
+- **路由守卫**：`meta.requiresAuth` + `beforeEach` 直接读 `getToken()`，不依赖 Pinia 安装时机；
+  未登录跳 `/login?redirect=...`，登录后自动回来
+- 订单 Tab 的状态映射：待付款 `PENDING_PAYMENT`；待发货 `PAID`；待收货 `SHIPPED`；
+  买过 `PAID,SHIPPED,COMPLETED,REFUNDING,REFUNDED`；退款售后 `REFUNDING,REFUNDED`；
+  **待评价 `COMPLETED`**（评价系统还没有，页面上用 `el-alert` 明说）
+- **地址弹窗抽成了公共组件**（`components/AddressFormDialog.vue`），结算页和地址管理页共用 ——
+  各写一份校验规则必然漂移
+- **省 / 市 / 区是级联的可筛选下拉**（`el-select filterable`）：选中省后市的选项跟着换，选中市后再换区县；
+  可以直接输入过滤（如输「广东」只剩「广东省」）。数据在 `src/data/china-area.json`
+  （来源 `modood/Administrative-divisions-of-China`，31 个省级，已压成 `{省:{市:[区县]}}`，约 47KB）。
+  编辑老数据时若城市/区县不在数据集里（比如直辖市的「北京市」在数据里是「市辖区」），
+  会把原值保留成一个选项，不会被悄悄清空
+- **头像上传**用 `el-upload` 的 `:http-request` 自定义上传：默认的 `action` 会绕过 axios、
+  带不上 JWT；`api/http.ts` 的 `postForm` **不手写 Content-Type**（否则丢 boundary）
+- 资料改动后调 `stores/user.ts` 的 `patchProfile` 同步内存与 localStorage，顶栏昵称立刻更新
+- **改密码失败时留在页面上**（后端返回 400），成功才登出 —— 输错旧密码不该被踢下线
+
+**顶栏用户区**（`App.vue`）：登录后是「圆形头像 + 昵称」，鼠标移上去**向下滑出一个抽屉面板**
+（我的订单 / 我的收藏 / 我的优惠券 / 收货地址 / 个人资料 / 修改密码 / 退出登录），移开即收起。
+**领券中心是公共入口，不放用户面板**：它放在顶栏主导航（「领券中心 / 购物车」），匿名可见。
+头像来自 `userStore.user.avatar`（登录响应里就带），空值回落到首字渐变占位。
+面板用 `opacity + translateY + visibility` 过渡，收起时 `pointer-events: none`；
+**面板顶部留了 8px 内边距**，让鼠标从头像滑到面板时不会跨出元素、把面板误收掉。
+窄屏（≤720px）把昵称收掉，只留头像。
+
+### 4.11 管理端（`views/admin/`）
+
+管理端是**同一套前端工程里的独立外壳**：`/admin` 嵌套路由 + `AdminLayout.vue`
+（左侧菜单 + 页头 + `<router-view>`）。管理端不共用顾客顶栏 —— `App.vue` 按路由判断，
+`/admin` 下隐藏顶栏、内容区也不套 `.page` 的最大宽度。
+
+**访问控制**：
+
+- 父路由标 `meta.requiresAdmin`；守卫里先看未登录（跳 `/login?redirect=`），
+  再看 `getStoredUser()?.role !== 'ADMIN'`（提示无权限并回首页）
+- 守卫继续**直接读 localStorage**，不用 Pinia（可能早于应用挂载触发）
+- 管理员只能直接改库提权：`UPDATE users SET role='ADMIN' WHERE username='testuser';`
+  **提权后必须重新登录** —— JWT 里的 role 是登录时签进去的
+- 顾客用户抽屉里仅在 `userStore.isAdmin` 时显示「管理后台」入口
+
+**三个页面**（直接套 Element Plus 默认样式，不折腾配色）：
+
+| 页面 | 要点 |
+|---|---|
+| `Categories.vue` | `el-table` 树形（`row-key="id"` + `tree-props`）；父分类下拉用 `el-tree-select`，**必须剔除自己及全部后代**（后端只拦了「自己设自己」）；启停用 `@change` 调更新接口，成功后重拉树 |
+| `Products.vue` | 分类 + 关键词筛选、分页；**不做硬删除**，只提供上下架（避免购物车/订单/统计的孤儿数据）；商品表单里的主图用 `ImageUpload` 上传 |
+| `Orders.vue` | 店铺 / 状态 / **关键词（订单号 / 收货人 / 电话 / 运单号）** / **下单日期区间**筛选；状态单选（**管理端接口只支持单个枚举，不支持逗号**）、分页；**导出 CSV**（与筛选同参）；详情用 `OrderDetailDrawer`；发货填单号、退款同意/驳回、取消超时未支付订单 |
+| `Coupons.vue` | 券模板列表、新增/编辑、启停；**不提供删除**；编辑时总量不能小于已领数；可建平台券或指定店铺券 |
+| `Reviews.vue` | 评价列表、按展示状态/店铺筛选、显示/隐藏开关；**不删除评价** |
+
+**多商户后**新增 `Merchants.vue`（入驻审核 / 禁用 / 启用）；商品、订单、券、评价页都增加
+「店铺」列与筛选。商家后台复用同一批组件（`ProductFormDialog` / `SkuEditorDialog` /
+`OrderDetailDrawer` 等）—— 通过 `merchant` prop 把 API 从 `/api/admin/**` 切到
+`/api/merchant/**`，不复制组件。
+
+**商品表单的多规格约束**：`hasSpecs === 1` 时**禁用价格/库存输入框**并提示去 SKU 编辑器。
+原因在 §3.12 与 `ProductServiceImpl.update`：多规格商品调 `syncDefaultSku` 是 no-op，
+商品级价格/库存改了不生效。提交时仍带当前汇总值（`ProductRequest` 必填），不能传 0。
+
+**SKU 编辑器**（`components/SkuEditorDialog.vue`）是管理端最复杂的一块：
+
+- 本地状态：`specs: { id, name, values: { id, value }[] }[]`，
+  新建规格 `id = null`、新建值用**负数临时 id**（全局递减、删除后不复用）
+- 回显时把后端 `ProductSku.specValueIds`（升序逗号串）按 `valueId → specIndex`
+  **重排成规格顺序**，否则表格列会错位；匹配已有 SKU 时再按数值升序拼 key
+- 组合矩阵 = 各规格值的**笛卡尔积**；增删规格/值后重建矩阵，
+  按 key 复用旧行（保留用户已填的价格/图片），新组合默认用商品当前价、库存 0
+- 已有 SKU 的库存**只读**，旁边「调整」按钮走 `StockAdjustDialog` → CAS 接口；
+  新 SKU 的库存直接在表格里填
+- 保存前校验：≤3 规格、每规格 ≤20 值、≤100 SKU、名称/值非空且不重名；
+  若原 SKU 的 key 不在当前组合里，`ElMessageBox.confirm` 明确提示「会删 N 个 SKU，
+  库存和销量丢失（历史订单快照不受影响）」
+- 无规格商品：`specs = []`，矩阵只有一条「默认规格」
+
+**订单列表没有 `statusLabel`**：管理端接口返回原始 `Order`，所以状态中文映射放在
+`utils/orderStatus.ts`（顾客端用的是后端给的 `statusLabel`，不需要它）。
+详情抽屉打开时才单独请求 `GET /api/admin/orders/{id}` 拿明细；
+抽屉里的「退款信息」块与顾客订单详情一致，只在有退款原因 / 申请时间 / 处理时间时显示。
+
+### 4.12 消息中心（`components/chat/`）
+
+顾客与商家共用同一套组件，`ChatCenter.vue` 用 `mode="CUSTOMER" | "MERCHANT"`
+切换 API 与展示对象：
+
+- 顾客看店铺名 / Logo，显示商家在线状态与「进店逛逛」；
+- 商家看顾客昵称 / 头像，不显示顾客在线状态；
+- 窄屏（≤820px）单栏：会话列表 ↔ 聊天窗口切换，`ChatWindow` 的返回按钮回列表。
+
+**状态与实时**：`stores/chat.ts` 负责登录后取票据建 EventSource、断线指数退避重连、
+维护未读角标、分发事件。页面通过 `onEvent` 订阅新消息 / 已读 / 在线状态；
+消息按 id 去重，当前会话收到对端消息立即调用已读接口。
+`App.vue` watch 登录态调用 `connect()` / `disconnect()`；管理员也连接，
+用于接收平台自营店消息。
+
+**已读回执**：自己的气泡下方显示「已读 / 未读」，由 `peerLastReadMessageId` 与 SSE
+`read` 事件驱动。
+
+**加载过渡（2026-11-08）**：消息中心不再用整块 `v-loading` 转圈：
+
+- `ConversationList.vue` 首次拉会话时渲染 5 行带 shimmer 的骨架（头像 + 两行文字），
+  有数据后骨架消失、会话项淡入；只有「加载更多」时才在列表上保留 loading 遮罩；
+- `ChatWindow.vue` 在 `conversation` 为空且 `loading=true` 时渲染「窗口头 + 消息气泡 +
+  输入区」骨架；切换会话时 `ChatCenter.openConversation()` 先清空旧 `active/messages`
+  再显示骨架，避免右侧空白或闪现上一段对话；
+- 消息列表用 `TransitionGroup` 做气泡淡入（`prefers-reduced-motion: reduce` 时关闭动画）；
+- `openConversation()` 用递增 `loadingSeq` 丢弃快速切换会话时的过期响应，避免旧请求
+  把新会话的 loading 提前关掉；`ChatCenter` 的窄屏 `has-active` 也把加载态计入，
+  深链打开时直接显示窗口骨架而不是先闪一下会话列表。
+
+**入口**：
+
+- 商品详情店铺卡片「联系卖家」（带 productId，新会话自动发商品卡）
+- 店铺主页「联系商家」
+- 订单详情状态区「联系卖家」（带 orderId，自动发订单卡；管理员浏览时不显示）
+- 顶栏「消息」+ 未读角标、用户抽屉「我的消息」
+- 商家后台菜单「消息」+ 未读角标
+- 管理后台菜单「平台消息」（`/admin/messages`，同一套 `ChatCenter`，`admin` 模式走
+  `/api/admin/chat/**`），只显示平台自营店会话；管理员登录后也会建立 SSE 连接，
+  因此平台自营店对顾客显示在线
+
+未登录点击入口跳 `/login?redirect=当前页`；管理员浏览商城时不显示联系卖家入口。
+
+**顶栏角标**：
+
+- 消息：`stores/chat.ts` 的 `unreadTotal`，由 SSE 实时更新；
+- 领券中心 / 购物车：`stores/badge.ts`。领券中心统计 `!claimed` 的券数
+  （匿名时即全部可领），购物车调 `GET /api/cart/count`
+  （Redis 计数缓存，最长旧 5 分钟，见 §3.6）；
+- 轮询 30 秒（后台标签页跳过）+ 加购、购物车增删改、领券后立即同步；
+  三项都用 `el-badge`，值为 0 时 `hidden`，不显示红点。
+
+### 4.13 平台政策页（2026-11-03）
+
+四份政策：**用户协议、隐私政策、退换货与售后政策、商家入驻与经营规范**。
+
+**单一事实源**：正式文本在仓库 [docs/policies/](policies/)；前端
+`views/policies/PolicyView.vue` 用 Vite 的 `?raw` **直接导入同一批 Markdown**，
+`marked` 渲染 + `DOMPurify` 消毒后展示。改政策只改 md，页面与仓库文本不会漂移。
+
+**路由**：`/terms`、`/privacy`、`/refund-policy`、`/merchant-rules` 共用
+`PolicyView.vue`，按 `route.meta.policy` 选文本。
+
+**入口**：
+- 顾客端页脚（`App.vue`，管理端 / 商家端不显示）四个链接 + 演示项目声明；
+- 注册页提示「注册即表示同意《用户协议》《隐私政策》」，链接当前页打开（2026-11-05 起，
+  不再新开标签页，见 §4.14）。
+
+**内容与实现的硬约束**（写政策时必须核对代码，不能写做不到的承诺）：
+
+| 条款 | 对应实现 |
+|---|---|
+| 支付为模拟、无真实资金 | `pay()` 写入 `method=MOCK` 的支付记录 |
+| 物流为虚拟数据 | `LogisticsPanel` + 虚拟物流服务 |
+| 待支付 30 分钟自动取消 | `ORDER_TIMEOUT_MINUTES` 默认 30 |
+| 待发货可取消 / 退款，待收货、已完成可退款 | `OrderStatus.cancellable()` / `refundable()` |
+| **不支持换货** | 代码只有取消、退款，没有换货流程 |
+| 退款需商家审核，驳回回到申请前状态 | `REFUNDING` 状态机 + `status_before_refund` |
+| 无账号自助注销 | 只有删除地址/收藏/足迹接口，账号删除需管理员 |
+| 日志保留 14 天 | logback `maxHistory=14`、`totalSizeCap=2GB` |
+| 收集的手机号 / 地址 / 聊天 / 评价 | `users.phone`、`addresses`、`orders` 快照、`messages`、`reviews`、`product_questions` |
+| 商家不抽佣、不分账、不结算 | 项目定位（README 明确） |
+
+**测试**：四个页面渲染正常（标题、表格、页脚链接），注册页同意文案与政策链接正常；
+`npm run build` 通过。
+
+**买小购客服**（M6）：顾客、商家、管理后台三个消息中心的会话列表顶部固定一张
+「买小购」卡片，所有登录用户都能看到；点击进入
+`/user/messages/agent`、`/merchant/messages/agent` 或 `/admin/messages/agent`。
+
+- `api/agent.ts` 用 `fetch` POST `/api/agent/converse`，按 SSE 帧解析
+  `start/trace/delta/usage/final/error/done`；不走 axios（15s 超时）也不走 EventSource。
+- `AgentChatPanel.vue` 是真实对话：sessionId 按用户存 localStorage，打开时先拉
+  `/api/agent/sessions`（跨设备历史会话），优先恢复最后使用的会话，否则取最近一条；
+  用户点过「新会话」后离开再回来保持空白（标记与删除入口见 §3.61）；
+  发送后展示执行流、整段答案与图片、usage；支持「历史」切换、「停止」「新会话」。
+- **对话与流式请求挂在应用级 `stores/agentChat.ts`**，`AgentChatPanel` 只做视图：
+  路由切换、切到别的买家会话导致面板卸载时**不 abort、不调 Stop**，回答继续在后台生成，
+  回来仍能看到进行中的执行流与结果；只有用户点「停止」、登出（`App.vue` 调 `reset()`）
+  或关闭页面（浏览器断开 SSE，Java 侧取消 gRPC）才终止。打字机与消息 id 也在 store 里，
+  重挂载不会与历史回放的消息 id 冲突。
+- **执行流默认折叠成一行**：进行中显示转圈图标 + 最新一步；结束后显示
+  「执行过程 · N 步」；点击展开全部步骤（最新一步高亮）。展开区最高 200px、
+  内部滚动，避免长流程把整段对话撑出聊天框；摘要行超长省略、正文自动换行。
+  智能体气泡固定为 `width: calc(100% - 34px); max-width: 88%`，执行条不随回答
+  内容长短伸缩（2026-10-25 修）。
+  外层 `ChatCenter` 的网格用 `grid-template-columns: 300px minmax(0, 1fr)`，
+  面板 / 消息区 / 执行流链路都带 `min-width: 0` —— 否则 `1fr` 轨道会按执行流的
+  最小内容宽度撑宽，长串详情直接把整个面板顶出窗口（2026-10-21 修）。
+  历史消息同样折叠，展开后恢复该轮完整执行流（`HistoryMessage.trace` 透传）。
+- **召回图片**：`grid auto-fit minmax(240px, 1fr)` 两列自适应、间距 12px；
+  图片 280px 高、`fit=contain` 不裁切，左上角显示「图 N」标号，图注在图下。
+  **展示时把 RAG 的 MinIO 绝对地址转成同源 `/rag-images/<bucket>/<path>`**
+  （`sameOriginImage()`），由前端 Nginx 反代到 rag_helper 的 MinIO
+  （`host.docker.internal:9000`）—— URL 不含主机名，换 IP / 上 HTTPS 都不影响。
+  聊天区高度提升到 `min(860px, 100vh - 130px)`，给图片留足空间。
+- 当前流未结束时禁用发送；中文输入法用 `isComposing` 防误发送。
+- 客服服务不可用时显示 SSE `error` 事件里的通用文案，不自动重试。
+
+### 4.14 导航与链接：什么时候新开标签页（2026-11-06 最终口径）
+
+**判断标准**：
+
+1. **主流程线性步骤**（浏览 → 加购 → 结算 → 支付 → 订单 → 售后）→ **当前标签页**；
+2. **旁支 / 辅助任务**（聊天、阅读政策、后台管理、查商品资料）→ **新标签页**，
+   不打断手头任务；
+3. 代价：SPA 新开 = 整应用重载（重连 SSE、重起轮询、重新初始化登录态），
+   消息页还会多一条 SSE 连接，所以不能滥用。
+
+| 场景 | 是否新开 | 说明 |
+|---|---|---|
+| 顶栏 / 用户面板的**消息**（我的消息 / 平台消息） | ✅ | 边逛边聊的旁支任务，保留浏览现场 |
+| 用户面板的**管理后台 / 商家后台 / 商家入驻** | ✅ | 跨应用外壳、角色切换，保留前台现场 |
+| 注册页的《用户协议》《隐私政策》 | ✅ | 阅读类，不能丢正在填的注册表单 |
+| 管理端订单抽屉里的**商品名** | ✅ | 查商品资料是旁支，保留订单现场 |
+| AI 回答 Markdown 里的 **非本源 http(s) 外链** | ✅ | `AgentChatPanel` 的 DOMPurify hook 判断；站内锚点/相对链接不加 |
+| 将来链到 rag_helper 独立页面（`import.html` / `chat.html` / `eval.html`） | ✅ | 另一个独立应用，不复用本 SPA 外壳 |
+| 顶栏**领券中心 / 购物车**、登录注册入口、用户 chip | ❌ | 主流程入口 |
+| 用户面板的我的订单 / 收藏 / 优惠券 / 地址 / 资料 / 密码 | ❌ | 账户管理主流程 |
+| 页脚四份平台政策 | ❌ | 阅读位置在页尾、不在表单中，同页可接受 |
+| 商品 / 订单 / 售后页内跳转、商家端与管理端菜单 | ❌ | 同一 SPA 内导航 |
+
+**验收方式**：`grep -r "_blank" frontend/src` 的命中应为：
+`AgentChatPanel.vue`（外链判断）、`App.vue`（消息 + 后台入口）、`Login.vue`（两个政策链接）、
+`admin/components/OrderDetailDrawer.vue`（商品名）；其余站内链接一律不带 `_blank`。
+
+> 演进：2026-11-05 曾因“点每个按钮都新开”把 17 处 `_blank` 全部删掉，一刀切过头；
+> 2026-11-06 按上面标准恢复成“旁支新开、主流程同页”的中间方案。
+
+---
+
+## 5. 测试怎么写的
+
+`ApiTestBase` 是基类，提供两样东西：
+
+- **`customerToken(username)`** —— 走真实注册接口造顾客并拿 token
+- **`adminToken(username)`** —— 注册接口只出顾客，所以**直接插库造管理员**再登录拿 token
+
+所有测试都是 `@SpringBootTest + @AutoConfigureMockMvc + @Transactional`：
+**整个测试方法跑在一个事务里，结束后自动回滚**，所以测试数据不会污染数据库。
+（例外：MinIO 上传不在事务里，会留下文件——本地开发可接受。）
+
+**两个并发测试（`StockConcurrencyTest` / `PaymentConcurrencyTest`）刻意不加 `@Transactional`** ——
+并发要的是真实提交，整个测试包在一个事务里的话其他线程根本看不到数据，也就测不出竞态。
+代价是数据不会自动回滚，所以它们自己在 `@AfterEach` 里清理。
+
+⚠️ **清理必须按「本次测试造的那些行」删，不能图省事传 null**：
+
+```java
+// ❌ 看着像「无条件」，其实就是没有 where —— DELETE FROM orders，整张表没了
+orderMapper.delete(null);
+
+// ✅ 只删本次测试造的买家的订单
+orderMapper.delete(Wrappers.<Order>lambdaQuery().in(Order::getId, orderIds));
+```
+
+MyBatis-Plus 的 `delete(null)` 生成的是 `DELETE FROM orders`。
+**本地开发库和测试库是同一个**，所以一跑测试，开发时下的订单、加过的购物车、
+存过的收货地址会被一起抹掉 —— 而且很难往「是测试干的」上想。
+（这个问题 2026-10-16 发现并修掉，见 HANDOFF §5.19。）
+
+**测试跑在独立的库和 Redis database 上**（`its_mygo_test` / db 1），跟开发环境彻底分开 ——
+为什么非分不可、怎么配的，见 HANDOFF §5.20。
+
+覆盖重点（当前 **265** 条；CI 上跳过 4 条依赖 MinIO 的，跑 261）：
+
+| 测试类 | 覆盖 |
+|---|---|
+| `AuthControllerTest` | 注册→登录→访问受保护接口；无 token / 坏 token 401；重复用户名；密码错误；参数校验；**弱密码（纯数字 / 纯字母）被拒** |
+| `AddressControllerTest` | 本人 CRUD；**越权返回 404**；默认地址唯一；**独立的设默认接口（含幂等与越权）**；**删除默认后不递补**；未登录 401 |
+| **`UserProfileControllerTest`** | 未登录 401；资料回显（昵称回退用户名）；改昵称手机；空昵称 400；**旧密码错 400 而不是 401**；新旧相同被拒；**改密弱新密码 400**；改密后旧密码登录失败、新密码成功；**头像上传（StorageService 用 @MockitoBean 替身，不依赖 MinIO）** |
+| `CategoryControllerTest` | 树形结构；停用分类对顾客隐藏；非管理员 403；有子分类/有商品时禁删 |
+| `ProductControllerTest` | 上架可见/下架隐藏；关键词搜名称与副标题；分类筛选；分页；**品牌聚合与按品牌精确筛选**；非管理员 403 |
+| `CartControllerTest` | 重复加购累加数量；总价只算已勾选且可购买；超库存被拒；**越权 404**；需登录 |
+| `OrderControllerTest` | 下单扣库存并清空购物车；**订单快照**（改价后历史订单不变）；完整生命周期；非法流转被拒；取消回滚库存；越权 404；顾客不能发货；**库存实时性**；**防重复提交**；**支付流水**；**退款申请/同意/驳回**；**超时取消**；**立即购买不动购物车**、超库存被拒、中途失败要回补预扣的库存 |
+| **`StockConcurrencyTest`** | **10 个买家并发抢 5 件**：恰好 5 成功 5 拒，库存归零、销量 5，卖的+剩的 == 初始库存 |
+| **`StockCacheBreakdownTest`** | **缓存击穿**：清空库存键后 20 并发，断言数据库**只被查 1 次**（去掉互斥锁会变成 20） |
+| **`PaymentConcurrencyTest`** | **并发支付**只成功一次（守唯一索引）；**并发取消只回滚一次库存**（守状态机原子性，没有索引兜底的那个） |
+| **`CacheProtectionTest`** | **穿透**：查不存在的 ID 时数据库零查询；存在的不被误挡。**雪崩**：连续刷新 20 次，TTL 不是固定值。**重建**：手工插库的商品重建后能被过滤器认到 |
+| **`CacheAsideTest`** | **第二次读走缓存**（三次读只查一次库）；**改完立刻读到新值**（缓存被删而非等 TTL）；分类变更后树缓存失效 |
+| **`RateLimitTest`** | 注册按 IP 打到第 6 次被拒；**场景之间互不影响**（注册打满不影响登录）；下单按用户限流 |
+| **`ProductSkuControllerTest`** | 新建商品自带默认 SKU；负数临时 id 的规格值能落库并被 SKU 引用；**改价格再保存时库存不动**；汇总字段（最低价 / 总库存 / has_specs）跟着重算；重复组合与漏选规格被拒；非管理员 403；**库存调整同时刷新 SKU 行 / 商品汇总 / Redis**；**`expectedStock` 过期（CAS 失效）被拒且库存不变**；跨商品的 SKU 返回 404；负库存 400 |
+| **`FavoriteControllerTest`** | 收藏/取消幂等；列表带当前商品信息；状态接口；别人的收藏不可见；商品不存在 404；未登录 401 |
+| **`FootprintControllerTest`** | 同一商品只留一行；按浏览时间倒序；**超过 110 条只保留最新 100 条**；清空；商品不存在 404；未登录 401 |
+| **`ReviewControllerTest`** | 仅已完成订单项可评；同一订单项不可重复评；评分越界 400；商品公开评价只展示未隐藏；汇总平均分/数量；管理端隐藏后商品详情消失、我的评价标记隐藏；顾客不能隐藏；别人的订单项 404 |
+| **`ProductQaControllerTest`** | 登录用户可提问；**没买过的人回答 403**；买过（PAID/SHIPPED/COMPLETED）可回答且 `answerCount` 递增；公开列表带回答预览；`filter=unanswered/answered` 生效；长度校验 400 |
+| **`OrderTimeoutConsumerTest` / `OrderTimeoutPublisherTest` / `OrderTimeoutScanJobTest` / `RabbitMqOrderTimeoutSenderTest`** | 超时关单四段：`afterCommit` 才发消息且发送失败不影响下单；消费端按状态 + 数据库 `NOW()` 幂等、重复消息只 ack；扫描兜底 + Redis 锁；`cancelIfExpired` 的 `<=` 边界 |
+| `HealthControllerTest` | `/api/health` 返回统一响应体 |
+| **`CouponControllerTest`** | 领取后领券中心 claimed/剩余数正确；重复领取 400 而非 500；最后一张领完拒绝；过期券不可领且不展示；可用券按金额过滤；**EXPIRED 由 SQL 按数据库时间计算**；管理端模板增改与停用；总量不能小于已领；非管理员 403 |
+| **`OrderCouponTest`** | 用券后实付 = 原价 - 减免；门槛不足拒绝；已用券不能再用于另一单；别人的券 404；取消订单退券；退款同意退券；**退回过期券置 EXPIRED** |
+| **`MerchantApplyControllerTest`** | 申请 / 重复申请 / 驳回后重提 / 平台通过后 role 与 merchant_id 生效；禁用后旧 token 立即 403、店铺页 404；默认商户不能审核/禁用；店铺名唯一 |
+| **`MerchantProductTest`** | 商家只能看/改本店商品与 SKU；跨店操作 404；店铺禁用后顾客列表与详情不可见；平台可按商户筛选；平台改商品不改变归属 |
+| **`OrderSplitTest`** | 跨店结算生成 N 个子订单且金额正确；商家只能看/操作本店订单；平台券重复选择被拒；店铺券不能跨店；某店库存失败时 Redis 预扣回补 |
+| **`MerchantReviewTest`** | 商家只看本店评价、只能隐藏本店评价；平台可按商户筛选 |
+| **`ChatControllerTest`** | 会话找或建幂等、商品卡片只发一次；自己的店被拒；发送 / 未读 / 已读 / 已读回执；文本、长度、外链图片、未知类型校验；商品/订单卡片归属与快照冻结；跨用户/跨商家 404；停用店铺禁止发送但保留历史；`beforeId` 翻页与 `afterId` 补齐；SSE 票据过期/一次性/管理员可连接；**平台自营店由管理员接收、回复并标记已读，管理员不能访问普通商家会话** |
+| **`AgentControllerTest`** | Converse 返回 start/trace/final/done SSE 并落 `agent_sessions`；A/B 跨用户会话在 converse/stop/history 全部 404；会话列表按 Java 归属表二次过滤；Stop 透传 runId；未配置密钥返回明确错误；空消息/空 sessionId 400 |
+| **`AgentEventMapperTest`** | start/trace/delta/final（含图片）/usage 映射；Python ErrorEvent 映射为通用文案；done/error 辅助方法；空 Event 返回 null |
+| **`SkuCartTest`** | 同商品两个规格各占一行、重复加购只累加；小计按**那一款**的价（不是商品最低价）；跨商品的 skuId 被当「不存在」挡住；SKU 被删后那行标成不可购买；停售款加不进去 |
+| **`SkuOrderTest`** | 订单项带 `specText` 快照且单价取那一款；**规格改名后历史订单不变**；**取消只回补买过的那一款**、另一款纹丝不动；立即购买只扣选中的 SKU；买停售款被拒 |
+| **`SkuStockConcurrencyTest`** | 10 人抢 5 件的单一 SKU（恰好 5 成功、Redis 与库都对得上）；**同商品两款互不串扰**（黑 3 件售罄不影响白 10 件） |
+| `StorageServiceTest` | 上传成功 + **URL 可匿名读取**；**上传后生成 400×400 缩略图**；拒绝非图片；顾客不能上传 |
+| `AdminKnowledgeControllerTest` | 管理员列表 / 上传代理；顾客 403；扩展名在 Java 侧先挡，不调用导入服务 |
+| `AdminAgentEvalControllerTest` | 管理员列表 / 新建用例 / 启动 / 停止代理到评测服务；顾客 403 |
+| **`AfterSaleControllerTest`** | 售后单：部分退款金额与库存回补、整单退完、优惠等比分摊、退货退款全链路、驳回理由、撤销、超量拦截、越权 404、原因字典 CRUD |
+| `AdminBootstrapRunnerTest` | 无活跃管理员才创建；已有管理员跳过；不提升已存在的 CUSTOMER；弱密码跳过 |
+| `AdminInvitationControllerTest` | 发起 → 另一位管理员批准 → 被邀请人接受；自批被拒；token 一次性；重新登录变 ADMIN；非顾客/不存在用户被拒 |
+| `MerchantStatsControllerTest` | 本店 GMV / 订单 / 待办 / 客单价 / 趋势 / 最近订单口径；顾客访问 403 |
+| `SharedRedisTest` | 共用 Redis 连通；key 前缀；**TTL 存在**（见 HANDOFF §5.5） |
+| `MyBatisPlusCompatibilityTest` | 一次完整 CRUD，验证 MP 在 Boot 4.1.1 上可用 |
+
+---
+
+## 6. 几条贯穿全局的约定
+
+| 约定 | 原因 |
+|---|---|
+| **金额一律 `BigDecimal` + `DECIMAL` 列** | double 有精度误差，钱不能用 |
+| **Controller 只做参数接收与包装，业务判断在 Service** | 便于测试与复用 |
+| **越权一律 404** | 不泄露数据存在性 |
+| **事务边界在 Service**（`@Transactional`） | 一次业务操作要么全成要么全败 |
+| **Service 是接口 + `impl` 实现类** | 国内主流分层，Controller 注入接口 |
+| **写 Redis 的 key 必须带 TTL** | 共用实例是 volatile-lru 策略，见 HANDOFF §5.5 |
+| **外部资源的命名以 `its-my-go` 开头** | 本机多项目共用，见 HANDOFF §4.4 |
+
+---
+
+## 7. 还没实现的部分
+
+**多商户改造已完成**（2026-10-19）：商家入驻/审核、店铺主页、商品归属、
+商家商品/订单/店铺券/评价后台、跨店购物车按店拆单分别支付、平台监管，
+见 §3.16。明确**不做**：佣金、分账、商家结算/提现、商家子账号、关注店铺。
+
+平台管理端已完成：**商户审核、分类管理、商品管理（含传图 / 上下架）、规格与 SKU 编辑器、
+订单管理（发货 / 退款审核 / 取消超时订单）、平台券 + 店铺券、评价管理**，见 §4.11。
+顾客端已完成商品列表、商品详情（含规格选择栏 / 收藏 / 评价展示 / 店铺卡片）、登录注册、
+购物车（按店分组）、结算（按店选券、拆单）、多订单结果页、订单详情、用户中心
+（订单 / 收藏 / 足迹 / 优惠券 / 评价 / 地址 / 资料 / 改密）。
+
+⚠️ **顾客端订单操作入口已补齐**：订单详情页按状态显示
+「取消订单 / 确认收货 / 申请退款 / 立即支付」，与后端
+`OrderStatus.cancellable()` / `refundable()` 的口径一致：
+待支付和待发货可取消，待收货可确认收货，待发货/待收货/已完成可申请退款。
+取消与退款会回滚库存，用券时未过期券自动退回。
+
+⚠️ 管理端**不做商品的硬删除**（只提供上下架）：商品删掉会留下购物车、订单快照、
+销量统计的孤儿数据，真实电商也通常用下架代替。后端 `DELETE /api/admin/products/{id}`
+仍然存在，但前端不调用它。
+
+**前端还没有自动化测试，也没进 CI** —— 目前靠浏览器手工走一遍
+（本轮已实测：收藏/取消、足迹记录与清空、领券中心领取、结算选券抵扣、
+下单后券变已使用、取消后退券、完成订单评价、商品详情评价展示、管理端隐藏评价）。
+
+**客服链路（M6–M13 + M26）已完成**：gRPC 接入、SSE 事件流、查订单物流、导购与商品卡、
+智能下单 / 退款草稿、催发货 / 催退款、知识库导入、管理端智能体评测，
+见 §3.18–§3.21、§3.23、§3.27、§3.31、§3.34。
+
+详见 [requirements.md](requirements.md) §7 的路线与里程碑（逐轮验收记录在
+[HANDOFF.md](../HANDOFF.md) §6）。
