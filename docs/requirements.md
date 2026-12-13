@@ -11,7 +11,8 @@
 > `rag_helper/docs/requirements.md` §4。
 >
 > 归并说明：原 `docs/decisions-ecommerce.md` 的需求、验收、范围外、里程碑、待定问题并入本文；
-> 技术选型与决策理由并入 [docs/architecture.md](architecture.md)。
+> 技术选型与架构取舍并入 [docs/architecture.md](architecture.md)；
+> 决策记录（D1–D62）在 [docs/decisions.md](decisions.md)。
 > 原文件已于 2026-11-05 **删除**（原文可用 `git log -- docs/decisions-ecommerce.md` 查）。
 > 本文与 HANDOFF 冲突时以 HANDOFF 为准，并回头修本文。
 
@@ -631,7 +632,7 @@ SKU 同步删除；有订单/评价/收藏引用的商品只归档不删除；�
    是否保留 `async=false` 同步降级开关（建议长期保留，测试与无 MQ 环境依赖它）。
 
 （历史待定项——顾客 ID 形态、gRPC deadline、是否限流、支付接口形状、是否做 SKU——均已定，
-结论见 [docs/architecture.md](architecture.md) §6 的决策记录。）
+结论见 [docs/decisions.md](decisions.md) 的决策记录。）
 
 ## 9. 术语与命名约定
 

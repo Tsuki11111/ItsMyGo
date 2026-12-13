@@ -16,7 +16,8 @@
 | 你的问题 | 读哪里 |
 |---|---|
 | 要做什么、做到什么程度、什么不做、怎么验收 | [docs/requirements.md](docs/requirements.md) |
-| 选了什么技术、为什么、整体架构、契约、决策 D1–D36 | [docs/architecture.md](docs/architecture.md) |
+| 选了什么技术、为什么、整体架构、契约 | [docs/architecture.md](docs/architecture.md) |
+| 每个决策的内容、理由与现状（D1–D62） | [docs/decisions.md](docs/decisions.md) |
 | 每个机制具体怎么实现（认证、越权、库存、缓存、拆单…） | [docs/implementation.md](docs/implementation.md) |
 | 接口清单、请求 / 响应、限流、SSE 事件 | [docs/api.md](docs/api.md) |
 | 部署、端口、联合部署、生产 VM | [docs/deployment.md](docs/deployment.md) |
@@ -63,7 +64,7 @@
 
 ## 与默认习惯不同的约定
 
-- 文档四层：requirements / architecture / implementation / HANDOFF；**状态与坑只写 HANDOFF**，别再新建重复文档。
+- 文档分层：requirements / architecture / implementation / HANDOFF，决策记录单独放 [docs/decisions.md](docs/decisions.md)（编号只追加、不改历史行）；**状态与坑只写 HANDOFF**，别再新建重复文档。
 - 提交信息：Conventional Commits，描述中文；`type` 取 `feat`/`fix`/`docs`/`style`/`refactor`/`perf`/`test`/`build`/`ci`/`chore`/`revert`，`scope` 用 `order`/`product`/`auth` 等短词。
 - **改完代码主动同步文档，并自动 commit + push**，不等提醒。
 - **收到用户补充的新约束，立刻写进文档**，不要只留在对话里。
@@ -136,7 +137,7 @@ API 接口测试优先用 Apifox MCP：
 
 **先读需求 → 等用户敲定 → 补 requirements → 自评审需求 → 改 architecture → 写代码 → 改 implementation → 更新 HANDOFF / README → 自动 commit + push**
 
-需求未敲定前不写代码（含原型与样例）；方案取舍写 architecture（D1–D36），实现细节写 implementation。**不要新建 `docs/design/` 或 `docs/adr/`**：本项目的设计取舍集中在 architecture 的决策记录里。小改动（bug 修复、文案、样式微调、依赖小版本升级）不走此流程，但仍须满足 DoD。
+需求未敲定前不写代码（含原型与样例）；方案取舍写 [docs/decisions.md](docs/decisions.md)（追加 D 编号），架构影响写 architecture，实现细节写 implementation。**不要新建 `docs/design/` 或 `docs/adr/`**：本项目的设计取舍集中在 decisions 的决策记录里。小改动（bug 修复、文案、样式微调、依赖小版本升级）不走此流程，但仍须满足 DoD。
 
 ## 工作方式：小步迭代
 
@@ -154,7 +155,8 @@ API 接口测试优先用 Apifox MCP：
 - `README.md`：项目是什么、怎么跑（给人看）。
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
-- `docs/architecture.md`：选型理由、整体架构、契约对接、决策记录 D1–D36。
+- `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.11）。
+- `docs/decisions.md`：决策记录 D1–D62（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。
 - `docs/deployment.md`：部署、端口、联合部署、生产 VM。
