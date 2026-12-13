@@ -15,7 +15,8 @@
 > 的技术选型、中间件约定与对接契约并入本文；
 > 需求、验收、范围外、里程碑并入 [docs/requirements.md](requirements.md)。
 > 2026-12-13：原 §6 决策表迁至 [docs/decisions.md](decisions.md)，D 编号不变；
-> 本文新增 §3.11「数据存储结构设计」。
+> §3 重组为八个架构视图（运行形态 / 模块地图 / 领域模型 / 关键链路 / 横切机制 /
+> 数据存储 / 前端 / 演进边界），原「数据存储结构设计」编号为 §3.6。
 
 ---
 
@@ -90,7 +91,7 @@
 | 前端 | **Vue 3 + Vite + TypeScript + Element Plus + Pinia** | 前后端分离、组件生态成熟 | 无前端自动化测试，手工走查 + build |
 | 流式 | **SSE（`SseEmitter`）** | 浏览器侧只需单向推送；gRPC 事件流 → SSE | SSE 带不了 Authorization：聊天用一次性票据换 SSE（见 D12） |
 | 部署 | **Docker Compose + 离线镜像包** | 一键起全栈；内网 VM 不能拉 Docker Hub | 生产是演示环境，见 deployment.md 的缺口表 |
-| 日志 | **SLF4J + Logback**（Boot 默认；prod 用 logstash JSON encoder，dev 控制台 UTF-8） | 单模块不引入额外日志框架；JSON 便于将来接采集；traceId 由 MDC 统一注入 | 不引入 ELK / Loki / Prometheus（演示环境无集中平台）；详见 §3.8 与 implementation §3.28 |
+| 日志 | **SLF4J + Logback**（Boot 默认；prod 用 logstash JSON encoder，dev 控制台 UTF-8） | 单模块不引入额外日志框架；JSON 便于将来接采集；traceId 由 MDC 统一注入 | 不引入 ELK / Loki / Prometheus（演示环境无集中平台）；详见 §3.5.4 与 implementation §3.28 |
 | 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.x** | CSV 零依赖、Excel 用户可直接打开；EasyExcel 流式写、API 比裸 POI 简单 | 新增一个依赖（间接带 POI）；只支持同步导出 + 5000 行上限，大数据量需换异步任务（D52） |
 
 **Boot 4 的四个结构化差异**（动手前必读）：自动配置拆成独立模块、Jackson 3 包名 `tools.jackson`、
@@ -100,7 +101,11 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 ## 3. 总体架构
 
-### 3.1 组件与端口
+> 本节按**架构视图**组织，而不是按功能上线顺序：运行形态 → 模块边界 → 领域模型 → 关键链路 →
+> 横切机制 → 数据存储 → 前端 → 演进边界。每个视图只回答一类问题；里程碑、日期与踩坑只记在
+> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D62）见 [decisions.md](decisions.md)。
+
+### 3.1 运行形态与组件
 
 | 组件 | 宿主机端口 | 说明 |
 |---|---|---|
@@ -110,267 +115,225 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 | RabbitMQ | 5672 / 15672 | 本项目自有（`its-my-go-rabbitmq`） |
 | agent（rag_helper） | 8001 / 8002 / 8003 | 导入 / HTTP·评测 / gRPC；联合部署时走 `rag-*` 别名 |
 
-### 3.2 一次下单的数据流（M31 起目标形态：D1 半同步占位 + 异步补账）
+**运行链路**：浏览器只跟 Java 说话；Java 单体承担认证、业务、页面与 SSE 转发；
+需要智能客服时经 gRPC 调 agent，agent 反向回调 `/internal/agent/**`（短期票据，模型不参与身份）。
+三条边界与部署形态见 §1.2、§1.3，端口与环境变量见 [deployment.md](deployment.md)。
 
-> M31 之前是单事务同步链路（Redis 预扣 + DB 扣库存 + 订单/明细/券落库一起提交）。
-> 两段式已于 **2026-11-06 落地**（实现细节见 implementation §3.36、验收见 HANDOFF §6）；
-> `itsmygo.order-create.async=false` 时退回同步补账，行为与旧链路一致。
+**单实例假设**：SSE 注册表、布隆预热、订单/售后扫描都按单实例写；多实例需要 Redis Pub/Sub、
+分布式锁或 MQ，见 §3.8 与 §7。
+
+### 3.2 模块地图与依赖规则
+
+包结构按业务域划分，`controller → service → mapper` 是单向依赖；跨模块只通过 service 接口或
+明确的契约交互，不直接访问对方的 mapper / 表。
+
+| 模块（包） | 职责 | 主要契约 / 边界 |
+|---|---|---|
+| `auth` | 注册、密码登录、短信验证码登录、JWT 签发 | `AuthService`；`JwtAuthenticationFilter` 只解析 token，角色由 `AuthIdentityService` 按库推导 |
+| `user` / `address` / `profile` | 个人资料、改密、收货地址、客服偏好 | `UserService`、`AddressService`；订单只存地址快照，不反向依赖 |
+| `product` / `category` | 商品、SKU、规格、品牌、分类、库存查询、图片上传 | `ProductService`、`CategoryService`、`StockService`、`StorageService` |
+| `cart` | 跨店购物车、加购 / 改量 / 勾选、角标计数 | `CartService`；变更发 `CartChangedEvent`，不直接依赖 UI |
+| `order` | 下单令牌、建单 / 补账、支付、取消、查询、物流 | `OrderService`、`OrderSettlementService`、`OrderTokenService`；状态机集中在 `OrderStatus` |
+| `aftersale` | 售后申请、审核、退货、退款、超时扫描 | `AfterSaleService`；订单 / 客服经契约取数，不直接访问售后表 |
+| `coupon` | 券模板、领券、用户券、抵扣校验 / 占用 / 退回 | `CouponService`；订单只持有用户券 id 与快照 |
+| `activity` / `lottery` / `checkin` | 活动中心、抽奖、奖品领取、签到与宝箱 | 营销域；券类奖品经 `CouponService` 发放，不绕过券规则 |
+| `chat` | 顾客—商家会话、消息、未读数 | `ChatService`；与 AI 客服的 `agent` 模块分开 |
+| `agent` | 买小购 gRPC 接入、会话、动作草稿 / 确认、订单关注、用户画像、知识库 / 评测代理 | `AgentGateway`、`AgentChatService`、`AgentActionService`、`AgentOrderWatchService`；外部契约以 `proto/agent.proto` 为准 |
+| `notification` / `badge` | 站内通知、未读、顶栏角标聚合 | `NotificationService`、`BadgeService`；写通知用 `biz_key` 幂等 |
+| `rbac` | 管理端角色、权限码、用户角色映射 | `RbacService`；`AuthIdentityService` 消费，不反向依赖 |
+| `merchant` | 商家入驻、审核、店铺资料、数据范围 | `MerchantService`；商家端按 `merchant_id` 过滤 |
+| `admin` / `audit` | 管理端运营入口、操作审计 | `@AdminAudit` + `admin_audit_logs`；只做编排，不复制业务规则 |
+| `report` | 四类报表、CSV / Excel 导出 | `ReportProvider` 策略；只读聚合，不写业务表 |
+| `policy` / `review` / `favorite` / `footprint` | 平台规则、评价、收藏、足迹 | 低频内容 / 用户资产；商品清理前检查引用 |
+| `common` | Result、异常、Redis 助手 / 锁、身份快照、事务事件、限流、票据、日志 | **共享内核**：不依赖任何业务模块 |
+| `config` / `security` | 安全链、数据源、MyBatis、MinIO、线程池、Rabbit 拓扑 | 只做装配，不含业务规则 |
+| `task` | 订单超时 / 补账、售后超时、关注投递、商品清理 | 只调 service；`@Scheduled` + Redis 锁 |
+| `mapper` / `pojo` | 持久化接口与实体 / DTO / VO | 不反向依赖 controller |
+
+**依赖方向**：
+
+```
+controller ──> service ──> mapper ──> MySQL
+                   │
+                   ├──> common（缓存 / 锁 / 事件 / 票据）
+                   └──> 外部适配器（AgentGateway / StorageService / TokenIssuer）
+task ────────────> service
+config ──────────> 装配上面所有 bean
+```
+
+- **外部系统一律在边界后**：agent 走 `AgentGateway`，MinIO 走 `StorageService`，JWT 走
+  `TokenIssuer`；换实现不改业务层。
+- **跨模块只认契约**：例如订单需要售后状态时调 `AfterSaleService`，客服需要订单时走内部
+  `/internal/agent/orders/query`，不直接 join 对方的表。
+- **测试与源码同构**：测试包名与被测模块一致，避免跨模块测试互相耦合。
+
+### 3.3 核心领域模型与状态机
+
+#### 3.3.1 商品、SKU 与库存
+
+- **商品是列表聚合，SKU 是交易真相**：`products.price / stock / sales` 是冗余汇总，只服务列表页
+  分页与「¥x 起」；价格、库存、销量的最终值在 `product_skus`。下单、扣库存、退款回补一律以
+  SKU 为单位。
+- **SKU 组合键**：`spec_value_ids` 是升序、逗号分隔的规格值 id，空串代表默认 SKU；
+  唯一键 `(product_id, spec_value_ids)` 保证同一商品不会出现重复组合。
+- **库存两层防线**：Redis Lua 预扣挡流量，MySQL `WHERE stock >= ?` 条件更新是最终裁决；
+  Redis 键丢失从 `product_skus` 重载，不产生超卖（D4）。
+- **生命周期**：上架 / 下架 → 下架 ≥180 天自动归档（可恢复）→ 归档 ≥30 天且无订单 / 售后 /
+  评价 / 问答 / 收藏 / 足迹引用才物理清理；图片暂不删除（D27、D30）。
+
+#### 3.3.2 交易：购物车 → 订单 → 支付
+
+**购物车**：同一用户同一 SKU 只占一行，重复加购累加数量；`selected` 只影响结算勾选，
+不影响库存。下单成功后按 `cartItemIds` 清理本次购买的行。
+
+**订单状态机**（合法流转集中在 `OrderStatus`，服务层用 CAS 条件更新，不散落判断）：
+
+```
+CREATING ──补账成功──> PENDING_PAYMENT ──支付──> PAID ──发货──> SHIPPED ──确认收货──> COMPLETED
+    │                       │                      │              │
+    │                       └──取消──> CANCELLED    └──退款/售后──> REFUNDING / AFTER_SALE
+    └──补账失败/超时──> CREATE_FAILED（终态）                         │
+                                                          REFUNDED / 恢复原状态
+```
+
+- **按店拆单**：一次结算按 `merchant_id` 生成多张订单，每张订单独立履约、独立售后。
+- **快照**：订单保存收货人 / 电话 / 地址，订单项保存商品名、图片、规格、单价；商品改价、
+  用户改地址都不能改变历史订单（D8）。
+- **金额口径**：`original_amount` 优惠前总额，`discount_amount` 优惠额，`total_amount` 实付，
+  `refunded_amount` 累计已退；部分退款按项等比分摊，尾差归最后一次（D17）。
+- **约束**：只有 `PENDING_PAYMENT` 可取消；已支付订单不允许取消，退款统一走售后（D28）；
+  `CREATING` 期间不可支付、不可取消。
+
+**支付**：模拟支付只改状态并写 `payments`；`order_id` 唯一键保证一单最多一条成功支付流水，
+状态机与唯一键双保险。
+
+#### 3.3.3 售后
+
+**模型**（V31）：
+
+| 表 | 关键字段 | 说明 |
+|---|---|---|
+| `after_sales` | `after_sale_no`（唯一）、`order_id`、`merchant_id`、`user_id`、`type`、`status`、原因、凭证、`apply_amount`、`refund_amount`、退货单号、`review_deadline`、各时间戳 | 一次售后诉求的完整生命周期 |
+| `after_sale_items` | `after_sale_id`、`order_item_id`、商品 / 规格 / 单价快照、`quantity`、`refund_amount` | 支持按项、按数量部分退款 |
+| `after_sale_reasons` | `code`（唯一）、`label`、`sort`、`status` | 平台维护的原因字典 |
+
+**状态机**：
+
+```
+PENDING_REVIEW ──同意(REFUND_ONLY)──────────> REFUNDED
+      │   └──同意(RETURN_REFUND)──> WAITING_RETURN ──买家填单号──> RETURN_SHIPPED
+      │                                                              │
+      │                                                     商家确认收货 → REFUNDED
+      ├──驳回（必填理由）──> REJECTED（可再次申请）
+      └──买家撤销──> CANCELLED
+```
+
+**金额口径**：项金额 = 订单项单价 × 退款数量；优惠按订单**等比分摊**
+（`项小计 × totalAmount / originalAmount`），尾差归最后一次退款；**券只在订单全部退完时退回**，
+部分退款不退券；无运费字段（D17）。
+
+**订单状态联动**：申请售后时订单切到 `AFTER_SALE` 并用 `status_before_refund` 记录原状态；
+售后单全部结束（退款 / 驳回 / 撤销）后恢复原状态，整单退完进入 `REFUNDED`（D59）。
+
+**超时处理**：`AfterSaleScanJob`（`@Scheduled` + Redis 锁）——商家 48h 未审核自动同意；
+退货寄出 7 天未确认自动收货并退款；参数可配，不引入 MQ（D18）。
+
+#### 3.3.4 营销资产：优惠券、活动、抽奖、签到
+
+- **优惠券**：模板 `coupons` 与用户券 `user_coupons` 分离；用户券在领取时快照名称、门槛、
+  减免 / 折扣率与有效期。类型支持满减（AMOUNT）与折扣（RATE）；来源区分领券中心（CLAIM）
+  与抽奖（LOTTERY），唯一键 `(user_id, coupon_id, source, source_id)` 允许两种来源各持一张。
+  一张订单最多用一张券（`used_order_id` 唯一），券只在整单退完时退回（D45、D49）。
+- **活动与抽奖**：`activities` 是活动主表，抽奖是 `type = LOTTERY`；奖项按 `weight` 加权，
+  Redis Set 承担实时奖池与 `SPOP` 原子领奖，MySQL 抽奖记录与唯一键是最终事实；实物奖品生成
+  独立领取单 `lottery_prize_claims`，不塞进订单（D38–D47）。
+- **签到**：`checkin_records` 是事实源，Redis Bitmap 按「用户 + 月」记录每日签到；
+  能量按工作日 10 / 周末 20 累加，宝箱按全局档位发券或额外抽奖次数（D48–D51）。
+  所有 Redis 结构都可从 MySQL 重建。
+
+#### 3.3.5 客服动作与通知
+
+- **客服对话**：浏览器 ↔ Java 走 SSE，Java ↔ agent 走 gRPC；agent 只生成回复与动作草稿，
+  不直接写业务库。
+- **动作状态机**：`agent_actions` 保存服务端执行快照（`payload_json`），状态为
+  `PENDING_CONFIRM → EXECUTING → SUCCEEDED / FAILED / CANCELLED / EXPIRED`；
+  确认接口只收 `action_no`，用户看到什么就执行什么（D14）。
+- **订单关注**：复用 `agent_actions`，类型 `ORDER_WATCH`、等待状态 `PENDING`；
+  订单状态提交后经进程内事件触发投递，CAS `PENDING → EXECUTING` 防重，7 天过期，
+  扫描任务兜底漏发（D57）。
+- **站内通知**：`notifications` 以 `(user_id, biz_key)` 唯一键做事件幂等；订单、售后、催办、
+  回访等事件统一写通知，前端铃铛轮询读取（D34、D56）。三条业务红线见 §6。
+
+### 3.4 关键业务链路
+
+#### 3.4.1 下单与支付
 
 ```
 浏览器 → POST /api/orders（带提交令牌）
   ── 同步段（一个事务）──
-  → Security：JWT → AuthIdentityService 推导 role/merchantId
-  → OrderService：校验令牌 → 校验商品/SKU/店铺/券 → 按 store 分组拆单
+  → Security：JWT → AuthIdentityService 推导 role / merchantId
+  → OrderService：校验令牌 → 校验商品 / SKU / 店铺 / 券 → 按 store 分组拆单
       → StockService：Redis Lua 预扣（挡流量）
-      → 写 orders（status=CREATING，金额/收货快照）+ order_items（快照）
-  → 事务提交后发 MQ「订单已创建」事件（事件含订单 id、下单行快照、购物车行 id）
+      → 写 orders（status=CREATING，金额 / 收货快照）+ order_items（快照）
+  → 事务提交后发 MQ「订单已创建」事件
   → 返回 CheckoutView（订单状态「创建中」）
 
   ── 异步段（MQ 消费，一个事务）──
-  → DB：UPDATE product_skus SET stock = stock - ? WHERE stock >= ?（最终真相）+ 商品汇总
-  → DB：优惠券条件占用（markUsed）
-  → DB：按快照 id 清空本次下单的购物车行
-  → DB：orders CAS CREATING → PENDING_PAYMENT
-  → 提交后：为每张订单发 RabbitMQ 延迟消息（30 分钟超时关单）
-  → 任一步失败：回滚 + Redis 预扣回补 + 券回滚 + 订单置 CREATE_FAILED（写原因）
+  → CAS CREATING → PENDING_PAYMENT 抢到订单
+  → DB：UPDATE product_skus SET stock = stock - ? WHERE stock >= ?
+  → DB：优惠券条件占用、清空本次购物车行、商品汇总更新
+  → 提交后为每张订单发延迟消息（默认 30 分钟超时关单）
+  → 任一步失败：回滚 + 回补 Redis / 券 + 订单置 CREATE_FAILED（写原因）
 ```
 
-超时未支付：延迟队列到期 → `cancelIfExpired`（状态 + `NOW()` 幂等）→ 回滚库存与券；
-MQ 不可用时 `OrderTimeoutScanJob` 兜底。`CREATING` 超时由新的扫描任务兜底（重投事件，
-仍失败则失败补偿）。
+- **提交令牌**：进入结算页领取，`DEL` 原子消费；并发连点只有一次成功（D6）。
+- **读己所写**：同步段先落占位订单，订单立即可查；前端轮询到 `PENDING_PAYMENT` 才可支付。
+- **失败兜底**：`CREATING` 超时扫描重投（最多 3 次），仍失败转 `CREATE_FAILED`；
+  `async=false` 时同步执行同一套补账逻辑，供测试与无 MQ 环境使用。
+- **超时关单**：延迟队列到期后 `cancelIfExpired` 按状态 + `NOW()` 幂等取消；
+  MQ 不可用时数据库扫描兜底（D11）。
+- **支付**：只允许 `PENDING_PAYMENT` 支付；写支付流水后订单转 `PAID`，进入履约。
 
-### 3.3 一次客服问答的数据流
+#### 3.4.2 售后申请与退款
+
+1. 顾客对已支付 / 已发货 / 已完成的订单按项申请售后，服务层对订单行 `SELECT ... FOR UPDATE`，
+   计算申请金额并把订单切到 `AFTER_SALE`；
+2. 商家或平台 CAS 审核：同意（仅退款直接退款；退货退款进入 `WAITING_RETURN`）或驳回；
+3. 买家填退货单号 → 商家确认收货 → 执行退款、累计 `orders.refunded_amount`、按需退券；
+4. 售后单结束，若订单没有其他进行中的售后，恢复申请前状态；整单退完进入 `REFUNDED`；
+5. 超时由 `AfterSaleScanJob` 自动处理；所有补偿（库存 / 券 / 支付流水）复用同一套按订单项的
+   方法，旧整单退款接口与新售后单并存（D16、D20）。
+
+#### 3.4.3 客服问答与动作确认
 
 ```
 浏览器 → POST /api/agent/converse（SSE）
   → Java：校验登录 → 签发工具票据 → gRPC Converse(authorization, x-user-id, x-agent-tool-ticket)
   → agent：输入护栏 → 主 agent 编排 subagent → 必要时回调 /internal/agent/**
-  → Java：事件流（start/trace/delta/usage/final/error）逐条转 SSE
+  → Java：事件流（start / trace / delta / usage / final / error）逐条转 SSE
   → 前端：渲染执行流 / 正文 / 商品卡；动作卡按 sessionId 从 Java 拉取
 ```
 
-动作类：agent 只 `prepare` → Java 落 `agent_actions` → 用户点确认 → Java 用快照执行 →
-触发内部事件（`order-confirmed` / `urge-*-confirmed`）→ agent 写一条 assistant 消息。
+- **动作**：agent 只 `prepare` → Java 落 `agent_actions` → 用户确认 → Java 用服务端快照执行
+  → 内部事件（`order-confirmed` / `urge-*-confirmed`）→ agent 写一条 assistant 消息。
+- **关注**：催办成功或用户明确要求「有进展告诉我」→ Java 落关注单 → 订单状态提交后投递
+  `order-watch-fired` → agent 按订单快照模板写回原会话。
+- **流式生命周期**：对话流归前端应用级 store，路由切换 / 面板卸载不中断回答；会话更新经
+  `GET /api/agent/events` 推送信号，不推消息内容（D55、D61）。
 
-关注类（M32）：催办成功 / 用户明确要求「有进展告诉我」→ Java 落
-`agent_actions(ORDER_WATCH, PENDING)` → 订单状态提交后发 `OrderStatusChangedEvent` →
-`AgentOrderWatchService` → 内部事件 `order-watch-fired` → agent 按订单快照模板写一条
-assistant 消息；退款完成另发 `AGENT_FOLLOWUP` 通知。关注单 7 天过期，删除会话即取消。
-前端在会话打开且非流式时每 **10 秒**刷新一次历史；通知链接
-`/user/messages/agent?sessionId=…` 直接选中对应会话。
+#### 3.4.4 通知与主动回访
 
-### 3.4 模块划分
+- 订单支付、售后退款、催办等事件写 `notifications`；顾客 / 商家 / 管理员铃铛按可见性轮询，
+  未读延迟 ≤30 秒（D24、D34）。
+- 关注单触发时，Java 先校验会话归属，再经 gRPC 内部事件让 agent 写回访消息；随后发
+  `AGENT_FOLLOWUP` 通知并链接到原会话。
+- 前端：铃铛 / 角标 30 秒轮询（回前台立即刷新），会话历史 10 秒轮询，另有
+  `session-updated` SSE 作为实时信号；通知 `link` 直接带业务主键或会话 id。
 
-包结构、每层的类清单与职责见 [HANDOFF.md](../HANDOFF.md) §3.1；
-每个机制的具体实现见 [docs/implementation.md](implementation.md)。
-本文只保留「分几层、各层边界」，不重复类清单。
-
-### 3.5 售后领域模型与状态机（M30）
-
-**模型**（V31 迁移，详见 requirements §2.5）：
-
-| 表 | 关键字段 | 说明 |
-|---|---|---|
-| `after_sales` | `after_sale_no`(唯一)、`order_id`、`merchant_id`、`user_id`、`type`、`status`、`reason_code`、`reason_text`、`images`(JSON)、`apply_amount`、`refund_amount`、`reject_reason`、`return_tracking_no/carrier`、`review_deadline`、各时间戳 | 一次售后诉求的完整生命周期 |
-| `after_sale_items` | `after_sale_id`、`order_item_id`、`quantity`、`refund_amount` | 支持按项、按数量部分退款 |
-| `after_sale_reasons` | `code`(唯一)、`label`、`sort`、`status` | 平台维护的原因字典 |
-| `orders` | 新增 `refunded_amount` | 已退金额累计；等于 `total_amount` 即整单退完 |
-
-**状态机**（服务层唯一入口 + CAS 条件更新，禁止散落判断）：
-
-```
-PENDING_REVIEW ─同意(REFUND_ONLY)──────────> REFUNDED
-      │   └──同意(RETURN_REFUND)──> WAITING_RETURN ──买家填单号──> RETURN_SHIPPED
-      │                                                              │
-      │                                                     商家确认收货 → REFUNDED
-      ├──驳回(必填理由)──> REJECTED（可再次申请）
-      └──买家撤销──> CANCELLED
-```
-
-**金额口径**：项金额 = 订单项单价 × 退款数量；优惠按订单**等比分摊**
-（`项小计 × totalAmount / originalAmount`），尾差归最后一次退款；
-**券只在订单全部退完时退回**，部分退款不退券；无运费字段。
-
-**超时处理**：`AfterSaleScanJob`（`@Scheduled` + Redis 锁，复用订单超时扫描的模式）——
-商家 48h 未审核自动同意；退货寄出 7 天未确认自动确认收货并退款。两个值都可配
-（`itsmygo.after-sale.*`），不引入 RabbitMQ（售后量小、规则可能频繁调，扫描更灵活）。
-
-**与旧整单退款的关系**：旧接口/旧状态（`REFUNDING`/`REFUNDED`）保留不动，新售后单独立推进；
-两者都调用同一套补偿（库存/券/支付流水），补偿逻辑抽成按订单项的方法，避免两套实现。
-
-### 3.6 下单异步补账的模型、状态机与 MQ 拓扑（M31 / D1）
-
-**状态机**（`orders.status` 增加两个值，其余状态机不动）：
-
-```
-CREATING ──异步补账成功──> PENDING_PAYMENT ──支付──> PAID → SHIPPED → COMPLETED
-    │                                              └─取消/超时→ CANCELLED（回滚库存与券）
-    ├──补账失败 / CREATING 超时──> CREATE_FAILED（终态；买家常“重新下单”）
-    └──CREATING 期间：不能支付、不能取消、不能退款
-```
-
-`OrderStatus` 需要同步新增 `CREATING` / `CREATE_FAILED`，并明确：
-`payable()` 只含 `PENDING_PAYMENT`；`cancellable()` 不含 `CREATING`；
-超时关单（`cancelIfExpired`）只处理 `PENDING_PAYMENT`。
-
-**数据模型（V32 迁移）**：
-- `orders.create_error`（varchar 200）：补账失败原因，仅 `CREATE_FAILED` 时有值；
-- 不新增占位明细表：同步段已写 `orders` + `order_items` 快照，异步段只做“可重试的补账动作”；
-- **不新增 Outbox 表**（见 D22）：用 `CREATING` 超时扫描重投兜底，保持表结构简单。
-
-**MQ 拓扑**（新增，与 D11 超时关单并列）：
-
-| 元素 | 名称 | 说明 |
-|---|---|---|
-| Exchange | `its-my-go-order-created-exchange`（direct, durable） | 订单创建事件 |
-| Queue | `its-my-go-order-created-queue`（durable） | 补账消费队列 |
-| Routing key | `order-created` | — |
-| 事件体 | `OrderCreatedEvent { orderIds:[...], cartItemIds:[...] }` | 只传“要补哪些订单、清哪些购物车行”；消费端**不信任事件数据**，以 DB 中 `CREATING` 订单/明细为准做幂等 |
-| 失败处理 | 消费异常：业务失败走失败补偿并 ack；不可恢复异常 reject 不重投（进日志/人工） | 与现有超时消费者风格一致，避免无限重投 |
-
-**消费语义**：至少一次投递 + 按状态 CAS 幂等（非 `CREATING` 的订单直接跳过）；
-补账事务提交后才发超时关单消息，保证“关单消息不会早于订单可用”。
-
-**降级模式**：`itsmygo.order-create.async=false` 时，同步段提交后直接在当前线程执行同一套
-补账逻辑（等价旧链路行为），供测试与无 MQ 环境使用；`async=true` 才真正发 MQ。
-
----
-
-### 3.7 权限与授权模型（目标态，2026-11-08 设计）
-
-> 现状：3 个硬编码用户类型 + URL 前缀 `hasRole` + 服务层归属校验；无权限码/菜单/按钮/数据范围。
-> 本节是 v1 目标设计，落地分阶段（见下方）：**P1 后端 + P2 基础前端已于 2026-11-08 落地，
-> 开关保持默认关闭；P2.1 邀请管理员选角色已确认不做，因此不启用开关**。
-
-**授权链路（目标态）**：
-
-```
-JWT(userId) → AuthIdentityService（按库实时推导，60s 缓存）
-  → 用户类型 ROLE_CUSTOMER / ROLE_MERCHANT / ROLE_ADMIN_<SUBROLE>
-  → ADMIN 额外加载权限码集合（DB: role_permissions）
-  → SecurityContext.authorities = ROLE_* + 权限码
-  → ① SecurityConfig URL 前缀粗筛（保留）
-  → ② @EnableMethodSecurity + @PreAuthorize("hasAuthority('admin:order:ship')") 细粒度
-  → 服务层数据范围：ADMIN=ALL；MERCHANT=本店；CUSTOMER=本人（沿用现有归属校验）
-```
-
-**为什么不是“纯前端隐藏”**：前端只负责体验，后端方法级校验是唯一可信边界；
-前端权限码仅用于菜单/按钮显隐。
-
-**表结构（V36 草案）**：
-
-```sql
-CREATE TABLE roles (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  code VARCHAR(64) NOT NULL UNIQUE,   -- SUPER_ADMIN / OPERATOR / CUSTOMER_SERVICE / FINANCE
-  name VARCHAR(64) NOT NULL,
-  description VARCHAR(255) NOT NULL DEFAULT '',
-  builtin TINYINT NOT NULL DEFAULT 1, -- v1 固定角色，禁改
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-
-CREATE TABLE permissions (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  code VARCHAR(96) NOT NULL UNIQUE,   -- admin:order:ship
-  name VARCHAR(64) NOT NULL,
-  module VARCHAR(32) NOT NULL,        -- order / aftersale / merchant / product ...
-  type VARCHAR(16) NOT NULL,          -- API / MENU / BUTTON
-  description VARCHAR(255) NOT NULL DEFAULT '',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE role_permissions (
-  role_id BIGINT NOT NULL,
-  permission_id BIGINT NOT NULL,
-  PRIMARY KEY (role_id, permission_id)
-);
-
-CREATE TABLE admin_user_roles (
-  user_id BIGINT NOT NULL,
-  role_id BIGINT NOT NULL,
-  PRIMARY KEY (user_id, role_id)
-);
-```
-
-**初始化数据**：4 个内置角色 + requirements §2.9 的权限码 + 角色映射；
-现有 `users.role='ADMIN'` 用户写入 `admin_user_roles(SUPER_ADMIN)`；
-商家/顾客**不迁移**（继续用 `users.role` 作为用户类型）。
-
-**分阶段落地**：
-
-| 阶段 | 内容 | 验收 |
-|---|---|---|
-| P0（当前） | requirements §2.9 + 本节 + D26 评审，不改代码 | 用户确认 |
-| P1 后端 | ✅ 2026-11-08 已落地：V36 建表/seed；AuthIdentityService + JwtAuthenticationFilter 加载 ADMIN 权限码并缓存；`@EnableMethodSecurity`；18 个管理端 controller 加 `@PreAuthorize`（活动管理权限码由 V43 追加）；`itsmygo.rbac.enabled` 默认 **false**（关闭=现状 ADMIN 全通）；单测覆盖 403/200/子角色边界 | 开关关闭时全量测试不变；打开后按权限码生效 |
-| P2 前端 | ✅ 基础版 2026-11-08：`/api/auth/permissions` + 权限 store + `v-permission` 指令 + 管理端菜单过滤 + 订单操作按钮显隐；**P2.1 邀请选角色已确认不做** | 无权限菜单/按钮不渲染；直接调接口仍 403 |
-| P3 灰度 | ⏸️ 暂不执行：P2.1 不做，`RBAC_ENABLED` 保持 false；清理 `hasRole` 硬编码和灰度验收一并搁置 | 不启用开关 |
-
-**回退**：`itsmygo.rbac.enabled=false` 立即回到现状（ADMIN 全通、前端不按权限码过滤）；
-权限缓存 60s + 角色变更主动 evict，旧 token 不受影响（角色仍按库推导）。
-
-**备选方案对比**：
-
-| 方案 | 结论 |
-|---|---|
-| 自研 DB RBAC + Spring Method Security（选中） | 复用现有 JWT/AuthIdentityService，成本低、可审计、与现有归属校验衔接自然 |
-| Keycloak/OIDC | 多应用统一认证才划算；本项目单体 + 自建登录，引入成本高 |
-| Casbin/OPA 策略引擎 | 策略热更新、规则复杂时合适；当前权限规则少且稳定，运维/学习成本不划算 |
-| 前端隐藏权限 | 只能做体验，不能作为授权（直接调接口可绕过） |
-
-**风险与对策**：
-
-1. **接口漏配权限码**：P1 启动时输出未标注的管理端接口清单；未标注接口默认拒绝并记审计；
-2. **缓存不一致**：权限变更 evict `its-my-go:auth:perm:{userId}`，TTL 60s 兜底；
-3. **既有测试**：`rbac.enabled=false` 时行为不变；打开后种子管理员为 SUPER_ADMIN，测试仍通过；
-4. **商家/顾客不受影响**：v1 不迁移，避免面过大。
-
----
-
-### 3.8 日志与可观测性
-
-> 实现细节见 implementation §3.28；这里只讲**选型与边界**。
-
-**选型**：SLF4J + Logback（Spring Boot 默认，不换 log4j2），不引入 ELK / Loki / Prometheus / OTel。
-理由：单体 + 演示环境，没有集中日志平台与运维团队；Logback 足够覆盖“排障 + 审计”两个诉求，
-JSON encoder（`net.logstash.logback`）让以后接采集系统不用改业务代码。
-
-**两种输出**：
-
-| 环境 | 输出 | 说明 |
-|---|---|---|
-| dev / test | 控制台（UTF-8，`logback-spring.xml` CONSOLE） | 格式 `时间 level [thread] [traceId] [userId] logger - msg`；Windows 终端代码页问题见 HANDOFF §5.40 |
-| prod | 控制台 + **JSON 文件** `logs/its-my-go.log` | 按天 + 100MB 滚动，保留 14 天 / 总上限 2GB；stdout 留给容器采集 |
-
-**traceId 贯穿**：`common/logging/RequestIdFilter` 从 `X-Request-Id` 或生成 ID 写入 MDC，
-响应头回传；RabbitMQ 消息头携带 traceId；扫描任务用 `scan-*` 前缀；日志 pattern 统一带
-`traceId` 和 `userId`（未登录为空）。
-
-**应用日志 ≠ 审计**：操作审计走 `@AdminAudit` → `admin_audit_logs` 表（可查询、可追责），
-应用日志只用于排障；两者字段与保留策略不同，不能互相替代。
-
-**敏感信息边界**：密码 / token / 表单值不落明文日志；异常栈里可能出现 SQL 参数，
-因此 **prod 关闭 SQL 明细**（`application-prod.yml`）；日志只记 id / 字段名。
-
-**当前缺口（明确不做/以后补）**：无集中日志、无 metrics、无链路追踪；dev 看 `.dev-logs/` 或终端，
-prod 只有 VM 上的 JSON 文件（未接采集）。要做时方向：Loki + Promtail / ELK 采 JSON 文件，
-Micrometer + Prometheus 暴露指标，OTel 接 trace。
-
----
-
-### 3.9 商品生命周期与归档
-
-`上架(1) ⇄ 下架(0) → [下架 ≥180 天] 归档(archived_at) → [归档 ≥30 天且无引用] 物理清理`
-
-- 归档 = 自动隐藏 + 清购物车/缓存，**可恢复**；
-- 物理清理只针对“无订单/售后/评价/问答/收藏/足迹”的商品，保证交易与用户数据不断链；
-- 图片对象暂不删除（订单快照可能引用），后续做对象存储清理任务；
-- 定时任务默认关闭 + dry-run，先出报告再执行（见 D27 / implementation §3.46）。
-
-### 3.10 数据报表导出（M-report）
+#### 3.4.5 管理端报表导出
 
 四类只读聚合报表：销售汇总（按日）、商品销售（按商品 / SKU）、商户经营汇总（仅平台）、
-售后汇总（按日 / 店铺）。两端共用一套报表能力：
+售后汇总（按日 / 店铺）。两端共用一套能力：
 
 ```
 GET /api/admin/reports/{type}          → 预览（表头 + 前 200 行）
@@ -378,14 +341,107 @@ GET /api/admin/reports/{type}/export   → CSV / XLSX 同步下载
 GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自登录态
 ```
 
-- **报表提供者策略**：四类报表各实现一个 `ReportProvider`（表头 + 聚合行），
-  service 统一做日期校验、5000 行上限、权限与格式分派；控制器只做参数接收与文件响应。
-- **口径**：成交按支付时间、退款按售后单退款完成时间；旧整单退款与售后单退款不重复计算；
-  商品退款只能到 SKU 粒度，旧整单退款不分摊到订单项（requirements §2.18）。
-- **不缓存**：管理端低频只读，统计必须反映最新交易；V47 只补查询索引，不新增缓存层。
-- **同步导出**：单次最多 5000 行，直接写响应流，不落盘、不建任务表（D52）。
+- **策略**：四类报表各实现一个 `ReportProvider`，service 统一做日期校验、5000 行上限、
+  权限与格式分派；控制器只接收参数与写文件。
+- **口径**：成交按支付时间、退款按售后单退款完成时间；旧整单退款与售后单退款不重复计算。
+- **不缓存**：管理端低频只读，统计必须反映最新交易；V47 只补查询索引（D52）。
+- **同步导出**：单次最多 5000 行，直接写响应流，不落盘、不建任务表；超过上限需改异步任务。
 
-### 3.11 数据存储结构设计（MySQL / Redis / RabbitMQ）
+### 3.5 横切机制
+
+#### 3.5.1 认证、授权与数据范围
+
+```
+JWT(userId) → AuthIdentityService（按库实时推导，60 秒缓存）
+  → ROLE_CUSTOMER / ROLE_MERCHANT / ROLE_ADMIN_<SUBROLE>
+  → ADMIN 额外加载权限码（RBAC：roles / permissions / role_permissions）
+  → SecurityContext.authorities = ROLE_* + 权限码
+  → ① SecurityConfig URL 前缀粗筛
+  → ② @EnableMethodSecurity + @PreAuthorize 细粒度
+  → ③ 服务层数据范围：ADMIN=ALL；MERCHANT=本店；CUSTOMER=本人
+```
+
+- **JWT 只带 userId**：角色、商户归属、禁用状态按库实时推导；角色变更立即生效，旧 token
+  不会继续持有已撤销的权限（D10）。
+- **越权一律 404**：不泄露资源是否存在；前端按「不存在」处理。
+- **RBAC 只约束 ADMIN**：商家 / 顾客仍用 `users.role` 作为用户类型；`RBAC_ENABLED` 默认关闭，
+  关闭时管理员全通；P2.1（邀请时选子角色）确认不做（D26、D33）。
+- **前端只负责体验**：权限码用于菜单 / 按钮显隐，后端方法级校验才是可信边界。
+
+#### 3.5.2 缓存、库存与幂等
+
+- **缓存三防**：商品 ID 布隆过滤器挡穿透；热点 key 过期用互斥锁防击穿；TTL 加随机抖动防雪崩
+  （D5）。缓存一律 Cache-Aside，写库后删缓存而不是更新缓存。
+- **库存两层**：Redis Lua 预扣 + MySQL 条件更新；Redis 只做预判，数据库条件更新是最终真相；
+  失败补偿只回补已存在的键，避免凭空造库存（D4）。
+- **幂等**：下单令牌防重复提交；订单状态 CAS 防重复流转；支付 `order_id` 唯一；通知
+  `(user_id, biz_key)` 唯一；抽奖 `(activity, user, day, no)` 唯一；售后项 `(after_sale_id,
+  order_item_id)` 唯一。
+- **降级**：缓存 / 角标故障降级查库；限流与表单消费 fail-open；库存依赖 Redis，Redis 不可用时
+  下单失败（宁可不可用，不可超卖）。key 目录与 TTL 见 §3.6.2。
+
+#### 3.5.3 异步消息、定时任务与事件
+
+**两条 RabbitMQ 拓扑**：
+
+| 用途 | 关键元素 | 语义 |
+|---|---|---|
+| 超时关单 | delay queue（队列级 TTL）→ 死信到 work queue | 到期 `cancelIfExpired`，按状态 + `NOW()` 幂等；发送失败由扫描兜底 |
+| 下单补账 | `order-created` 事件（只传 `orderIds` / `cartItemIds`） | 至少一次消费；CAS 抢订单后扣库存 / 占券 / 清购物车；失败收尾后不重投 |
+
+**定时扫描**（`@Scheduled` + Redis 锁）：
+
+| 任务 | 作用 | 默认节奏 |
+|---|---|---|
+| `OrderTimeoutScanJob` | 超时未支付订单取消 | 5 分钟 |
+| `OrderCreationScanJob` | `CREATING` 超时重投补账 | 60 秒，超时 120 秒，最多 3 次 |
+| `AfterSaleScanJob` | 48h 未审核自动同意、7 天未确认收货自动退款 | 5 分钟 |
+| `AgentOrderWatchScanJob` | 关注单漏发 / 过期兜底 | 60 秒 |
+| `ProductCleanupJob` | 商品归档 / 无引用清理 | 默认关闭 + dry-run |
+
+**进程内事件**：`OrderStatusChangedEvent`（订单关注）、`CartChangedEvent`（角标失效）是
+Spring 事务事件，`AFTER_COMMIT` 触发；单实例可用，多实例需换 MQ / outbox（§7）。
+MQ 拓扑与消息体细节见 §3.6.3，开关见 §3.5.6。
+
+#### 3.5.4 限流、审计与可观测性
+
+- **限流**：注解式 `@RateLimit` + Redis 固定窗口；登录、下单、发码等场景按 IP / 用户限流；
+  统一入口、可一键关闭止血，Redis 故障 fail-open（D7）。
+- **审计**：管理端高风险操作走 `@AdminAudit` → `admin_audit_logs`，可查询、可追责；
+  应用日志只用于排障，两者字段与保留策略不同。
+- **日志**：SLF4J + Logback；dev 控制台 UTF-8，prod 输出 JSON 文件（按天 + 100MB 滚动，
+  保留 14 天）；`traceId` 由 `RequestIdFilter` 注入 MDC 并随 MQ 消息头传递。
+- **当前缺口**：无集中日志、metrics、链路追踪；接入方向是 Loki / Promtail、Micrometer +
+  Prometheus、OTel（§7）。
+
+#### 3.5.5 文件与图片
+
+- 商品图、头像、聊天图统一走 `StorageService` → MinIO；bucket 固定
+  `its-my-go-product-images`，不碰 rag_helper 的 bucket。
+- 数据库只存同源相对路径 `/its-my-go-product-images/...`；开发由 Vite、生产由 Nginx
+  反代到 MinIO。`MINIO_PUBLIC_ENDPOINT` 必须保持 `/`，否则换 IP / 域名会裂图（D13）。
+- 客服召回图走 `/rag-images/` → rag_helper 的 MinIO；展示层转换，不写回本库。
+  详细约定见 §4.5。
+
+#### 3.5.6 配置与开关
+
+配置从根目录 `.env` 读入（不提交），键名与占位值同步维护在 `.env.example`。
+主要运行开关：
+
+| 开关 | 作用 | 默认 |
+|---|---|---|
+| `RBAC_ENABLED` | 管理端 RBAC 细粒度权限 | false（管理员全通） |
+| `ORDER_TIMEOUT_MQ_ENABLED` | 超时关单走 RabbitMQ | true |
+| `ORDER_TIMEOUT_SCAN_ENABLED` | 超时关单数据库扫描兜底 | true |
+| `ORDER_CREATE_ASYNC` | 下单异步补账；false 退回同步链路 | true |
+| `ORDER_CREATE_SCAN_ENABLED` | `CREATING` 超时重投 | true |
+| `AFTER_SALE_SCAN_ENABLED` | 售后超时自动处理 | true |
+| `PRODUCT_CLEANUP_ENABLED` / `PRODUCT_CLEANUP_DRY_RUN` | 商品归档 / 清理，默认只出报告 | false / true |
+| `ITSMYGO_RATELIMIT_ENABLED` | 注解式限流总开关 | true |
+
+三套环境（开发 / 演示 / 生产）的端口与启动方式见 [deployment.md](deployment.md)。
+
+### 3.6 数据存储结构（MySQL / Redis / RabbitMQ）
 
 > 本节回答「数据放在哪、长什么样、为什么这么放」。逐条实现与代码位置见
 > [implementation.md](implementation.md)；表结构以 Flyway 迁移 `V1–V49` 为准。
@@ -402,7 +458,7 @@ GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自�
 3. **MQ 只做异步与延迟，不承担事实**：消息至少一次投递，消费端按数据库状态做幂等；
    发送失败、消费失败、进程崩溃都由数据库扫描任务兜底。
 
-#### 3.11.1 MySQL：按业务域的表结构
+#### 3.6.1 MySQL：按业务域的表结构
 
 全部表 `InnoDB` + `utf8mb4`，主键 `BIGINT AUTO_INCREMENT`，金额 `DECIMAL(10,2)`，
 时间 `DATETIME`；迁移脚本 `V1–V49` 按时间追加，Flyway 启动自动执行。
@@ -412,9 +468,10 @@ GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自�
 | 表 | 关键列 / 约束 | 设计要点 |
 |---|---|---|
 | `users` | `username` 唯一；`password`（BCrypt）、`nickname`、`phone`、`avatar`、`role`、`merchant_id`、`status` | `role` 只是粗粒度用户类型（CUSTOMER / MERCHANT / ADMIN）；细粒度管理权限在 RBAC 表。`phone` 无唯一索引，短信登录按最早一条匹配（D62 已知限制） |
+| `addresses`（V2） | `user_id`、收货人 / 电话 / 省市区 / 详细地址、`is_default` | 下单时复制为订单快照；默认地址唯一性由应用层保证，并发创建默认地址有间隙锁死锁风险（HANDOFF §5） |
 | `roles` / `permissions` / `role_permissions` / `admin_user_roles`（V36） | `permissions.code` 唯一；两张关联表均复合主键 | RBAC1（固定角色 + 权限码）；只约束 ADMIN，商家 / 顾客仍用 `users.role`；`RBAC_ENABLED` 默认关（D26 / D33） |
 | `admin_invitations`（V29） | 邀请 token、目标子角色、过期时间、使用时间 | 管理员邀请制；一次性与过期由服务层校验 |
-| `admin_audit_logs`（V25） | 操作人、动作、目标、明细、时间 | 管理端审计只追加；与业务日志分开（§3.8） |
+| `admin_audit_logs`（V25） | 操作人、动作、目标、明细、时间 | 管理端审计只追加；与业务日志分开（§3.5.4） |
 | `user_agent_preferences`（V33） | 用户客服偏好 | 低频配置，读多写少 |
 | `platform_policy` / `platform_policy_section`（V39） | 规则正文与分节 | 平台规则内容，管理端维护、顾客只读 |
 
@@ -422,7 +479,7 @@ GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自�
 
 | 表 | 关键列 / 约束 | 设计要点 |
 |---|---|---|
-| `categories`（V4） | 父 id、名称、排序、状态 | 分类树整体缓存（§3.11.2） |
+| `categories`（V4） | 父 id、名称、排序、状态 | 分类树整体缓存（§3.6.2） |
 | `products` | `merchant_id`、`category_id`、`name`、`brand`、`main_image` / `thumb_image`、`price` / `stock` / `sales`、`has_specs`、`detail`、`status`、`archived_at` | **`price` / `stock` / `sales` 是 SKU 的冗余汇总**：只为列表页分页与「¥x 起」展示，避免 join SKU 聚合；价格与库存真相在 `product_skus`（V9）。`archived_at` 支撑「下架 → 归档 → 无引用物理清理」（D27） |
 | `product_specs` / `product_spec_values`（V9） | `product_id` / `spec_id`、名称或值、排序 | 规格定义与候选值；值可改名 / 删除，所以订单侧必须快照 |
 | `product_skus`（V9） | `product_id`、`spec_value_ids`、`spec_text`、`price`、`stock`、`sales`、`image` / `thumb_image`、`status`；唯一键 `(product_id, spec_value_ids)` | **库存真相**。`spec_value_ids` 是升序、逗号分隔的规格值 id，空串代表默认 SKU，唯一键顺带保证每个商品只有一条默认 SKU；写入前必须按数值排序去重 |
@@ -517,7 +574,7 @@ GET /api/merchant/reports/{type}       → 商家端同上，merchantId 取自�
 - **Flyway 只增不改**：`V1–V49` 已执行脚本不可修改，新变更追加 `V50+`；
   改 schema / 删列 / 跑迁移必须先确认（CLAUDE.md 边界）。
 
-#### 3.11.2 Redis：key 目录与失效策略
+#### 3.6.2 Redis：key 目录与失效策略
 
 开发连共用实例的 db0，测试实例连 db1（`SPRING_DATA_REDIS_DATABASE=1`）；
 key 前缀统一 `its-my-go:`，与同实例的其他项目隔离。所有 key 必须带 TTL。
@@ -583,7 +640,7 @@ key 前缀统一 `its-my-go:`，与同实例的其他项目隔离。所有 key �
 - 分布式锁 `RedisLock` 的结构是 Hash：field = 实例 id + 线程 id，value = 重入次数；
   可重入、无看门狗，TTL 必须远大于一次业务耗时。
 
-#### 3.11.3 RabbitMQ：拓扑、消息体与可靠性
+#### 3.6.3 RabbitMQ：拓扑、消息体与可靠性
 
 本项目自有容器 `its-my-go-rabbitmq`；只有两条拓扑，均为 direct exchange + durable queue。
 
@@ -614,6 +671,49 @@ key 前缀统一 `its-my-go:`，与同实例的其他项目隔离。所有 key �
   退回同步补账；测试与无 MQ 环境两个都关，扫描与同步路径仍可工作。
 - **进程内事件不走 MQ**：`OrderStatusChangedEvent`（订单关注）、`CartChangedEvent`（角标失效）
   是 Spring 事务事件，单实例可用；多实例要换 MQ / outbox（§7 已知限制）。
+
+### 3.7 前端架构
+
+**技术栈**：Vue 3 + Vite + TypeScript + Element Plus + Pinia + Vue Router（history 模式）。
+
+| 目录 | 职责 |
+|---|---|
+| `api/` | 按业务域拆分的类型化请求模块；`http.ts` 统一 token、401 清登录态、错误提示与静默轮询 |
+| `stores/` | `user`（登录态）、`permission`（权限码 / 菜单）、`badge`（顶栏角标）、`chat`（顾客—商家会话）、`agentChat`（AI 对话流，应用级） |
+| `router/` | 顾客 / 商家 / 管理端三套布局；`requiresAuth` / `requiresMerchant` / `requiresAdmin` 守卫 |
+| `views/` | 顾客页面（商品、购物车、结算、订单、售后、活动）、商家端、管理端、报表、平台规则 |
+| `components/` | 通用弹窗、图片上传、通知铃铛、物流面板、售后申请、地址表单、聊天 / 抽奖 / 签到组件 |
+| `directives/` | `v-permission` 按权限码显隐按钮 / 菜单（仅体验，后端仍校验） |
+| `test/` | Vitest 纯逻辑测试（HTTP 拦截、状态标签、权限指令、登录与结算结果） |
+
+**数据流**：页面 → `api/*` → `http.ts` → 同源 `/api`（开发 Vite 代理，生产 Nginx 反代）。
+登录 token 存 localStorage，401 统一清登录态并回登录页；后台轮询使用 silent 请求，
+失败不弹 toast，错误提示 4 秒内按文案去重。
+
+**实时与轮询**：
+
+| 场景 | 方式 |
+|---|---|
+| AI 客服对话 | `POST /api/agent/converse` 的 SSE 流；流生命周期归 `agentChat` store，切页面不中断（D55） |
+| 会话「有更新」 | `GET /api/agent/events` SSE，只推 `session-updated` 信号（D61） |
+| 顾客—商家聊天 | 60 秒一次性票据换 SSE（`/api/chat/stream`），断线重连 |
+| 顶栏角标 / 通知 | 30 秒轮询，回前台立即刷新；通知列表 10 秒轮询 |
+| AI 会话历史 | 会话打开且非流式时 10 秒轮询，SSE 信号到达时立即刷新 |
+
+**权限与路由**：路由 `meta` 做第一层拦截（未登录跳登录、非管理员 / 非商家回首页）；
+菜单和按钮用权限码过滤；所有写操作仍由后端 `@PreAuthorize` 与服务层归属校验兜底。
+
+**构建与测试**：Vite 构建产物由 Nginx 托管；开发用 `npm run dev`，类型检查
+`npm run type-check`，单元测试 `npm run test`。页面级 E2E 未做，回归依赖手工走查（§7）。
+
+### 3.8 演进边界
+
+- **单实例假设**：SSE 在线注册表、布隆预热、订单 / 售后 / 关注扫描都按单实例实现；
+  扩容前需要 Redis Pub/Sub、分布式锁或 MQ。
+- **可靠投递边界**：下单补账与超时关单是「至少一次 + 数据库幂等 + 扫描兜底」，不是严格一次；
+  进程内事件（订单关注、角标失效）在多实例下会漏发。
+- **历史与决策分开**：本节只描述当前结构，不记录「什么时候加了什么」；里程碑与踩坑在
+  [HANDOFF.md](../HANDOFF.md)，取舍理由在 [decisions.md](decisions.md)，已知限制在 §7。
 
 ## 4. 接口与契约概览
 
@@ -687,7 +787,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
   （2026-11-05 事故，HANDOFF §5.39）。
 - 客服召回图走 `/rag-images/` → rag_helper 的 MinIO（9000），同样只在展示层转换。
 
-### 4.6 售后接口（M30）
+### 4.6 售后接口
 
 | 端 | 接口 | 权限 | 说明 |
 |---|---|---|---|
@@ -702,18 +802,18 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 **幂等与并发**：审核类操作全部 CAS（`WHERE id=? AND status='PENDING_REVIEW'`），
 重复点确认只会成功一次；申请时对订单行 `SELECT ... FOR UPDATE`，防止同一订单项并发超量申请。
 
-### 4.7 下单接口的变化（M31）
+### 4.7 下单接口
 
-对外 REST 形状**保持不变**：`POST /api/orders` 仍返回 `CheckoutView`，只是返回时订单状态为
-`CREATING`（`statusLabel` 为「创建中」）。前端需要轮询订单详情/创建状态，直到
-`PENDING_PAYMENT`（可支付）或 `CREATE_FAILED`（提示原因）。
+`POST /api/orders` 返回 `CheckoutView`，订单初始状态为 `CREATING`（`statusLabel`「创建中」）；
+前端轮询订单详情直到 `PENDING_PAYMENT`（可支付）或 `CREATE_FAILED`（提示原因）。
+`async=false` 时同步补账，返回时订单已是 `PENDING_PAYMENT`。
 
-| 接口 | 变化 |
+| 接口 | 行为 |
 |---|---|
-| `POST /api/orders` | 同步段缩短：只落占位订单 + 明细；返回 `CREATING`；`async=false` 时退化为旧同步行为 |
-| `GET /api/orders/{id}` / 列表 | 新增 `CREATING` / `CREATE_FAILED` 状态与中文名；`createError` 随订单返回 |
+| `POST /api/orders` | 同步段落占位订单 + 明细；异步补账；`async=false` 退化为同步建单 |
+| `GET /api/orders/{id}` / 列表 | 返回 `CREATING` / `CREATE_FAILED` 状态与中文名；`createError` 随订单返回 |
 | `POST /api/orders/{id}/pay` | 仅 `PENDING_PAYMENT` 可支付；`CREATING` 返回业务错误「订单创建中，请稍后」 |
-| `POST /api/orders/{id}/cancel` | 仅 `PENDING_PAYMENT` / `PAID` 可取消；`CREATING` 不可取消（由扫描兜底） |
+| `POST /api/orders/{id}/cancel` | 仅 `PENDING_PAYMENT` 可取消；`CREATING` 与已支付订单不可取消（D28） |
 | MQ 事件 | 内部契约，不对外暴露；rag_helper 无需改动 |
 
 ---
@@ -779,7 +879,7 @@ D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提
 | CI 无 MinIO | 4 条依赖 MinIO 的用例被跳过 | 已知缺口，非遗漏（`SKIP_MINIO_TESTS`） |
 | 前端仅纯逻辑测试 | 页面/交互回归仍依赖手工走查 | T5 已覆盖状态 tag、权限指令、登录态；页面级 Playwright smoke 未做 |
 | 生产（演示）无 HTTPS / 备份 / 监控 | 内网演示可接受，不可当真实运营环境 | 缺口表见 deployment.md |
-| 无集中日志 / 指标 / 链路追踪 | dev 看控制台或 `.dev-logs/`；prod 仅 `logs/its-my-go.log` JSON 文件（未采集），无 metrics / tracing | 演示可接受；接入方向见 §3.8 |
+| 无集中日志 / 指标 / 链路追踪 | dev 看控制台或 `.dev-logs/`；prod 仅 `logs/its-my-go.log` JSON 文件（未采集），无 metrics / tracing | 演示可接受；接入方向见 §3.5.4 |
 | 售后与旧整单退款并存 | 两套入口、两套状态语义（`REFUNDING` vs 售后单） | 旧接口仅兼容历史；新入口统一走售后单，后续下线（D20） |
 | 售后退款无真实资金流水表 | 部分退款只累计 `orders.refunded_amount` + 售后单记录 | 演示环境可接受；接真实支付时需补退款流水表 |
 | 售后结果只有站内通知 | 无短信 / 邮件触达，离线用户感知弱 | 站内通知已覆盖商家与买家；外部通道未做 |

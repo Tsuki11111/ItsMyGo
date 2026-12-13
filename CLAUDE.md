@@ -155,7 +155,7 @@ API 接口测试优先用 Apifox MCP：
 - `README.md`：项目是什么、怎么跑（给人看）。
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
-- `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.11）。
+- `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）。
 - `docs/decisions.md`：决策记录 D1–D62（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。

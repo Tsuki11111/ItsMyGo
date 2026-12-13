@@ -9,7 +9,7 @@
 > 不删除原行。历史决策的上下文在当时的 requirements / architecture / HANDOFF 中。
 >
 > 相关文档：选型与整体架构见 [architecture.md](architecture.md)
-> （其中 §3.11 是 MySQL / Redis / RabbitMQ 数据结构设计）；
+> （其中 §3.6 是 MySQL / Redis / RabbitMQ 数据结构设计）；
 > 需求见 [requirements.md](requirements.md)；实现见 [implementation.md](implementation.md)；
 > 当前状态与坑见 [HANDOFF.md](../HANDOFF.md)。
 

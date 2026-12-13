@@ -3,7 +3,7 @@
 > **读者**：下一个接手本项目的 Claude 会话
 > **性质**：本项目**状态层的权威源** —— 做到哪、下一步做什么、踩过哪些坑。
 > **文档已按四层归并**（2026-11-05）：需求与范围在 [docs/requirements.md](docs/requirements.md)，
-> 选型与架构、契约概览在 [docs/architecture.md](docs/architecture.md)（数据结构设计在其 §3.11；决策记录在 [docs/decisions.md](docs/decisions.md)），
+> 选型与架构、契约概览在 [docs/architecture.md](docs/architecture.md)（数据结构设计在其 §3.6；决策记录在 [docs/decisions.md](docs/decisions.md)），
 > 实现细节在 [docs/implementation.md](docs/implementation.md)，[README.md](README.md) 是门面。
 > 原 `docs/decisions-ecommerce.md` 已 **2026-11-05 删除**
 > （内容全部并入 requirements / architecture，原文可用 `git log` 查）。
@@ -21,7 +21,7 @@
    功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题。
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
-   接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.11）、跨仓库协作流程；
+   接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
    决策记录 D1–D62 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
@@ -1727,6 +1727,16 @@ VMware Tools 坏了。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-13** 总体架构重组（architecture §3）—— 原 §3 是按功能上线时间追加的专题
+  （M30 售后、M31 异步补账、RBAC、日志、商品归档、报表），改为八个架构视图：运行形态、
+  模块地图与依赖规则、领域模型与状态机、关键业务链路、横切机制、数据存储、前端架构、
+  演进边界。补齐了模块地图（auth / user / product / cart / order / aftersale / coupon /
+  activity / chat / agent / notification / rbac / merchant / admin / report / task 等）、
+  领域模型（商品库存、交易、售后、营销资产、客服动作）与前端架构；去掉标题里的里程碑与日期，
+  历史只留在本文件。原 §3.11 数据存储编号改为 §3.6，相关引用已同步；顺带修正 §4.7
+  「已支付订单可取消」的过时表述（与 D28 一致：仅 `PENDING_PAYMENT` 可取消）。
+  **验证**：全仓 grep 无残留指向旧编号（§3.11 / 旧 §3.6 / §3.7）的引用；纯文档改动，
+  无代码与测试变更。
 - **2026-12-13** 文档重构：决策记录抽离 + 存储结构设计 —— ① 原 `architecture.md` §6 的
   D1–D62 决策表原样迁移到 [docs/decisions.md](docs/decisions.md)，明确「编号稳定、只追加、
   不复用」；architecture §6 改为指针，保留三条业务红线与维护规矩。② architecture 新增

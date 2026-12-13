@@ -391,7 +391,7 @@ CREATING ──补账成功──> PENDING_PAYMENT → 后续与现有交易状�
 **迁移方案**：Flyway **V36** 建 `roles` / `permissions` / `role_permissions` /
 `admin_user_roles` 四表并 seed 上述角色与权限码；现有 `role=ADMIN` 用户写入
 `admin_user_roles(SUPER_ADMIN)`；后端加 `itsmygo.rbac.enabled` 开关（默认 false，
-关闭时行为与现状一致，灰度验证后再打开）。详细表结构与分阶段计划见 architecture §3.7 / D26。
+关闭时行为与现状一致，灰度验证后再打开）。详细表结构与分阶段计划见 architecture §3.5.1 / D26。
 
 **范围外**：自定义角色与权限管理 UI、Casbin/OPA/Keycloak、ReBAC/多租户、商家员工子账号、
 字段级权限、SSO、权限申请/审批流。

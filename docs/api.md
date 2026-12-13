@@ -618,7 +618,7 @@ Authorization: Bearer <token>
 > 返回的订单状态是 `CREATING`（中文「创建中」）；前端需轮询 `GET /api/orders/{id}`，
 > 直到 `PENDING_PAYMENT`（可支付）或 `CREATE_FAILED`（看 `createError`，提示重新下单）。
 > `CREATING` 期间**不能支付、不能取消**；`async=false` 时行为与旧链路一致（直接待支付）。
-> 状态机与失败补偿见 architecture §3.6 / implementation §3.36。
+> 状态机与失败补偿见 architecture §3.4.1 / implementation §3.36。
 
 | 方法 | 路径 | 权限 | 参数/请求 | 返回 |
 |---|---|---|---|---|
