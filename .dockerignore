@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 target
+**/target
 logs
 frontend/node_modules
 frontend/dist

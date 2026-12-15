@@ -28,7 +28,7 @@
      -utsuk1 -p"$MYSQL_PASSWORD" its_mygo_test' < jmeter/data/seed-test.sql
    ```
 3. **测试实例**：8082，显式指向 `its_mygo_test` + Redis db1，关闭 MQ / 扫描 / 异步补账
-   （`src/test/resources` 不参与 `spring-boot:run` 的运行时 classpath，所以用环境变量覆盖，别依赖 test profile 的 yml）：
+   （`itsmygo-app/src/test/resources` 不参与 `spring-boot:run` 的运行时 classpath，所以用环境变量覆盖，别依赖 test profile 的 yml）：
    ```bash
    SERVER_PORT=8082 \
    SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/its_mygo_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.tsuk1</groupId>
+        <artifactId>ItsMyGo</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+    </parent>
+    <artifactId>itsmygo-app</artifactId>
+    <name>itsmygo-app</name>
+    <description>启动与接入层：Controller、配置、定时任务、资源与测试</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-foundation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-commerce</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-marketing</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-agent</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tsuk1</groupId>
+            <artifactId>itsmygo-platform</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+        </dependency>
+        <!-- 3.5.9 起分页等插件连同 JSqlParser 一起被拆出主包，不引它 PaginationInnerInterceptor 根本不存在 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+        </dependency>
+        <!-- M17 超时关单：RabbitMQ TTL + 死信队列 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <!-- 生产日志输出 JSON，便于 Loki / ELK 采集 -->
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 起 MockMvc 测试支持被拆成独立模块，starter-test 不再包含 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- 政策种子直接复用前端也在读的正式 Markdown，避免维护两份原文 -->
+            <resource>
+                <directory>${maven.multiModuleProjectDirectory}/docs/policies</directory>
+                <targetPath>policies</targetPath>
+                <filtering>false</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <skip>false</skip>
+                    <!-- application.yml 从当前目录读 .env，运行目录回到仓库根 -->
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- 测试用的 application.yml 从当前目录读 .env，必须回到仓库根目录运行 -->
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

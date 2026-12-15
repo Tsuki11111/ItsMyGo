@@ -71,7 +71,7 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 | 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.0.3**（`.xlsx`）—— 四类汇总报表同步导出 |
 | 日志 | SLF4J + Logback；控制台带 traceId/userId，prod 输出 JSON 文件并保留 14 天 |
 | 前端 | Vue 3 + Vite + TypeScript + Element Plus + Pinia + Vue Router |
-| 构建 | Maven（**单模块**） |
+| 构建 | Maven（**多模块**，8 个模块） |
 
 > ⚠️ **Spring Boot 4 的坑不少** —— 自动配置被拆成独立模块（Flyway 要换官方 starter）、
 > Jackson 升到 **3**（包名从 `com.fasterxml.jackson` 变成 `tools.jackson`）、
@@ -90,7 +90,7 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
                                            → Java /internal/agent/**
 ```
 
-- **单体优先**：单模块 Maven、一个进程、一个数据库；先把交易闭环、并发一致性和 Agent 接好，不拆微服务。
+- **模块化单体**：多模块 Maven（common / model / foundation / commerce / marketing / agent / platform / app）、一个进程、一个数据库；按大领域用编译期依赖守边界，先把交易闭环、并发一致性和 Agent 接好，不拆微服务。
 - **前后端分离**：Vue 3 + Vite + Element Plus + Pinia；Nginx 同源反代 `/api`、商品图和 `/rag-images`。
 - **Agent 外置**：客服智能体在 `rag_helper`（Python/LangGraph），Java 是调用方；浏览器不直连 Agent。
 
@@ -102,19 +102,23 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 
 ### 2. 代码分层
 
+**多模块 Maven**（一个进程、一个可执行 jar，依赖单向）：
+
 ```
-controller/  59 个   参数接收、响应包装；按功能模块分子包，不写业务判断
-service/     46 个接口 + 50 个实现   业务规则、事务、越权校验；service/<module>/impl/
-mapper/      52 个   MyBatis-Plus BaseMapper + 少量聚合 SQL；按功能模块分子包
-pojo/                DTO / VO / 实体，按功能模块分子包（模块名与 controller 对齐）
-  ├── dto/   101 个  请求与非视图响应体，如 pojo/dto/order/
-  ├── vo/     79 个  视图对象（类名 *View），如 pojo/vo/agent/
-  └── entity/ 57 个  表实体 + 状态枚举，如 pojo/entity/product/
-common/              Result/异常/审计/RateLimit/Agent 客户端/traceId/身份快照/JWT
-config/              Security、MyBatis-Plus、MinIO、RabbitMQ、Agent
+itsmygo-app          控制器 59 个 · config · task · resources · 全部测试
+itsmygo-platform     管理端 / 审计 / 报表 / 角标
+itsmygo-agent        买小购 gRPC 接入 · 动作草稿 · 订单关注
+itsmygo-marketing    活动中心 / 抽奖 / 签到
+itsmygo-commerce     商品 / 类目 / 购物车 / 订单 / 售后 / 券 / 评价 / 收藏 / 足迹
+itsmygo-foundation   认证 / 用户 / 地址 / 商家 / 通知 / 客服会话
+itsmygo-model        全部 DTO / VO / 实体（跨模块共享）
+itsmygo-common       Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志
 ```
 
-约定：Controller 薄、Service 厚；取当前用户统一用 `@AuthenticationPrincipal CurrentUser`；**越权校验只在 Service 做，别人的数据一律返回 404，不用 403**。
+分层约定：Controller 薄、Service 厚（46 个接口 + 50 个实现）；mapper 52 个（MyBatis-Plus
+BaseMapper + 少量聚合 SQL）；pojo 在共享 `itsmygo-model`（dto 101 / vo 79 / entity 57）。
+跨模块反向取数走端口倒置（如 `ChatCardProvider`、`MerchantAdminQueryPort`），依赖图见
+[docs/architecture.md](docs/architecture.md) §3.2。取当前用户统一用 `@AuthenticationPrincipal CurrentUser`；**越权校验只在 Service 做，别人的数据一律返回 404，不用 403**。
 
 ### 3. 领域模块
 
@@ -408,7 +412,7 @@ cd ~/itsmygo-offline
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | **需求分析** —— 产品定位、角色与场景、功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题 |
 | [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作 |
-| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D62 的内容、理由与现状（编号稳定，只追加） |
+| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D63 的内容、理由与现状（编号稳定，只追加） |
 | [docs/implementation.md](docs/implementation.md) | **代码怎么实现的** —— 请求流转、认证链路、各模块实现要点与取舍 |
 | [HANDOFF.md](HANDOFF.md) | **状态与坑的权威源** —— 具体进度、下一步、踩过的坑、环境与操作 |
 | [docs/api.md](docs/api.md) | **后端接口文档** —— 全部接口、请求 / 响应、权限、限流与 SSE 事件 |

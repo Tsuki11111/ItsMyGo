@@ -17,7 +17,7 @@ jobs:
     # 所以要把这三个依赖也起起来 —— 端口映射到 localhost，
     # 正好与 application.yml 里的连接串一致，无需改任何应用配置。
     #
-    # 库名是 its_mygo_test：测试跑在**独立的库**上（见 src/test/resources/application-test.yml），
+    # 库名是 its_mygo_test：测试跑在**独立的库**上（见 itsmygo-app/src/test/resources/application-test.yml），
     # 跟开发库分开，两边不互相踩。CI 里只跑测试、不跑应用，所以建这一个就够。
     services:
       mysql:
@@ -79,5 +79,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: target/surefire-reports/
+          path: itsmygo-app/target/surefire-reports/
           retention-days: 7

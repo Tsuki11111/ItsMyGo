@@ -17,7 +17,7 @@
 |---|---|
 | 要做什么、做到什么程度、什么不做、怎么验收 | [docs/requirements.md](docs/requirements.md) |
 | 选了什么技术、为什么、整体架构、契约 | [docs/architecture.md](docs/architecture.md) |
-| 每个决策的内容、理由与现状（D1–D62） | [docs/decisions.md](docs/decisions.md) |
+| 每个决策的内容、理由与现状（D1–D63） | [docs/decisions.md](docs/decisions.md) |
 | 每个机制具体怎么实现（认证、越权、库存、缓存、拆单…） | [docs/implementation.md](docs/implementation.md) |
 | 接口清单、请求 / 响应、限流、SSE 事件 | [docs/api.md](docs/api.md) |
 | 部署、端口、联合部署、生产 VM | [docs/deployment.md](docs/deployment.md) |
@@ -44,10 +44,10 @@
 - 装依赖：`./mvnw -q -DskipTests dependency:resolve` ｜ `npm --prefix frontend install`
 - 本地运行：`npm run dev:joint`（中间件 + 前后端 + rag_helper 三进程）；或 `./mvnw spring-boot:run` + `cd frontend && npm run dev`
 - 全部测试：`npm test`（= `./mvnw test`）；前端 `npm --prefix frontend run test`
-- 单跑测试：`./mvnw test -Dtest=StockConcurrencyTest`
+- 单跑测试：`./mvnw test -Dtest=StockConcurrencyTest -Dsurefire.failIfNoSpecifiedTests=false`
 - 类型检查：`npm run type-check`
 - 构建：`npm run build`（前端生产构建 + 后端 jar）
-- 数据库迁移：`src/main/resources/db/migration/V{n}__*.sql`，Flyway 启动自动执行
+- 数据库迁移：`itsmygo-app/src/main/resources/db/migration/V{n}__*.sql`，Flyway 启动自动执行
 - 起依赖：`docker start mysql redis minio`（缺哪个拉哪个）；`cd dev-infra && docker compose --env-file .env up -d`
 
 ## 架构（只写从代码里读不出来的）
@@ -57,7 +57,8 @@
   - 统一响应 `Result<T>`；异常由 `GlobalExceptionHandler` 转统一响应体
   - 认证：Spring Security + JWT，`JwtAuthenticationFilter` 解析，`AuthIdentityService` 按库实时推导角色
   - 外部调用统一经封装层，业务层不直接发请求
-  - 测试目录与源码目录同构；测试配置在 `src/test/resources/application-test.yml`
+  - 测试目录与源码目录同构，全部位于 `itsmygo-app/src/test`；测试配置在 `itsmygo-app/src/test/resources/application-test.yml`
+  - 多模块依赖单向：`app → platform/agent/marketing → commerce → foundation → model → common`（D63，见 architecture §3.2）；反向取数用端口倒置，不得新增反向依赖
 - 生成代码 / 勿改目录：`target/generated-sources`（protobuf 生成）
 - API 文档：`docs/api.md` + Apifox（项目 ID `9087916`）
 - **技术栈已定**（Boot 4.1.1 + MyBatis-Plus + Flyway + MySQL / Redis / MinIO / RabbitMQ）：选型风险已在 M0–M1 实测通过，不要再回头质疑；真正会绊人的是 Boot 4 模块化差异，见 HANDOFF §5.1–§5.4、§5.9。
@@ -156,7 +157,7 @@ API 接口测试优先用 Apifox MCP：
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
 - `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）。
-- `docs/decisions.md`：决策记录 D1–D62（编号稳定，只追加、不改历史行）。
+- `docs/decisions.md`：决策记录 D1–D63（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。
 - `docs/deployment.md`：部署、端口、联合部署、生产 VM。

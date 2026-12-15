@@ -22,7 +22,7 @@
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
    接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
-   决策记录 D1–D62 已抽离到 [docs/decisions.md](docs/decisions.md)。
+   决策记录 D1–D63 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -41,7 +41,8 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
-后端自动化测试 **426 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
+2026-12-15 按大领域拆为 8 个 Maven 模块（D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）。
+后端自动化测试 **429 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
@@ -188,31 +189,25 @@ RBAC P2.1。
 > **本文只记结构，不解释实现** —— 每个机制具体怎么落地的见
 > [docs/implementation.md](docs/implementation.md)。
 
-### 3.1 包结构（单模块 Maven）
+### 3.1 模块与包结构（多模块 Maven）
 
 ```
-src/main/java/com/tsuk1/itsmygo/
-├── ItsMyGoApplication.java      # @SpringBootApplication + @MapperScan("com.tsuk1.itsmygo.mapper")
-├── common/                      # Result / ResultCode / Roles + 子包：
-│   ├── exception/               # BizException / GlobalExceptionHandler
-│   ├── ratelimit/               # @RateLimit + AOP + Redis 固定窗口
-│   ├── audit/                   # @AdminAudit + 切面（管理端审计）
-│   ├── agent/                   # gRPC 客户端、票据、评测 / 知识库导入代理
-│   ├── identity/                # CurrentUser / AuthIdentityService（授权快照）
-│   ├── security/                # TokenIssuer（端口）/ JwtService / JwtAuthenticationFilter
-│   ├── chat/ · order/ · admin/  # 各模块复用的辅助类型
-│   └── logging/                 # RequestIdFilter（traceId）
-├── config/                      # SecurityConfig / MyBatisPlusConfig / MinioConfig /
-│                                # AgentExecutorConfig / OrderTimeoutRabbitConfig
-├── controller/  59 个           # 按功能模块分子包（controller/<module>），按端分组见下表
-├── service/     46 个接口
-│   └── <module>/impl/           # 实现：…ServiceImpl（@Service 标在这层，Controller 注入接口）
-├── mapper/      52 个           # MyBatis-Plus BaseMapper + 少数自定义聚合 Mapper，mapper/<module>
-├── pojo/                        # DTO / VO / 实体，按功能模块分子包（模块名与 controller 对齐）
-│   ├── dto/     101 个          # 请求与非视图响应体，如 pojo/dto/order/
-│   ├── vo/       79 个          # 视图对象（类名 *View），如 pojo/vo/agent/
-│   └── entity/   57 个          # 实体 + 枚举（OrderStatus / ShipmentStatus / AgentActionType…）
+itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流 / 票据 / 日志 / StorageService
+itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举）
+itsmygo-foundation/   auth / user / address / profile / rbac / merchant / notification / chat
+itsmygo-commerce/     product / category / cart / order / aftersale / coupon / review / favorite / footprint / policy
+itsmygo-marketing/    activity / lottery / checkin
+itsmygo-agent/        agent（买小购 gRPC / 动作 / 关注 / 画像 / 知识库与评测代理）+ src/main/proto/agent.proto
+itsmygo-platform/     admin / audit / report / badge
+itsmygo-app/          ItsMyGoApplication / controller(59) / config / task / resources / src/test（全部测试）
 ```
+
+依赖单向：`app → platform/agent/marketing → commerce → foundation → model → common`。
+跨模块反向取数用端口倒置（foundation 的 `ChatCardProvider` 由 commerce 实现、
+`MerchantAdminQueryPort` 由 platform 实现）；`pojo` 全部在 `itsmygo-model` 共享。
+业务包名基本沿用 `com.tsuk1.itsmygo.*`，**模块归属以 Maven 模块目录为准**（例如各模块仍有
+`common/<domain>`、`service/<module>/impl`）；少量移动过包的类见 architecture §3.2。
+依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
 
 **controller 分组**（59 个，代码里按功能模块分子包）：
 
@@ -250,7 +245,7 @@ role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓
 
 ### 3.2 配置与凭据
 
-- 配置文件是 `src/main/resources/application.yml` —— **原来的 `application.properties` 已删除**
+- 配置文件是 `itsmygo-app/src/main/resources/application.yml` —— **原来的 `application.properties` 已删除**
 - 凭据放项目根目录的 **`.env`**，由 `application.yml` 的
   `spring.config.import: optional:file:.env[.properties]` 引入
 - 前端 Vite 也读同一个 `.env`：`vite.config.ts` 的 `envDir` 指向仓库根目录，
@@ -261,7 +256,7 @@ role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓
 ### 3.3 数据库
 
 - 开发库 `its_mygo`、测试库 `its_mygo_test`（都在共用 `mysql` 容器里；为什么分开见 §5.20）
-- 迁移脚本 `src/main/resources/db/migration/V{n}__*.sql`，**当前 v47**，**只增不改** ——
+- 迁移脚本 `itsmygo-app/src/main/resources/db/migration/V{n}__*.sql`，**当前 v49**，**只增不改** ——
   已执行过的脚本再改内容会让 Flyway 校验失败
 - 主要表：`users` / `merchants` / `addresses` / `categories` / `products` / `product_specs` /
   `product_spec_values` / `product_skus` / `cart_items` / `orders` / `order_items` / `payments` /
@@ -367,7 +362,7 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 
 ### 3.5 会话内表单协议（refund_reason，2026-11-07）
 
-`src/main/proto/agent.proto` 从 rag_helper 原样复制；`final.forms` / `formResult` 由
+`itsmygo-agent/src/main/proto/agent.proto` 从 rag_helper 原样复制；`final.forms` / `formResult` 由
 `AgentEventMapper` 与 `AgentChatServiceImpl` 透传，不落 Java 表、无数据库迁移。
 退款原因的选项在 Java 侧用 `AfterSaleService.reasons()` 补全并按同一字典校验；
 `formResult` 用 Redis SETNX 一次性消费（TTL 660 秒，Redis 故障降级放行）；
@@ -488,7 +483,7 @@ docker ps --filter "name=^(mysql|redis|minio)$" --format "table {{.Names}}\t{{.S
 
 **测试库**（为什么这么分见 §5.20）：测试跑在自己的库和 Redis db 上，与开发数据互不影响。
 **库要事先建好** —— Flyway 只建表不建库；建库命令写在
-`src/test/resources/application-test.yml` 顶部的注释里，直接复制执行即可。
+`itsmygo-app/src/test/resources/application-test.yml` 顶部的注释里，直接复制执行即可。
 
 - `mysql` 容器里还有 `dw` / `meta` / `pharma_db` 三个**别的项目**的库，**不要动**
 - **MinIO 是 rag_helper 在用的实例**：它的 bucket 是 `rag-helper-knowledge-files`
@@ -1042,7 +1037,7 @@ addressMapper.delete(null);
 | MySQL | `its_mygo` | `its_mygo_test` |
 | Redis | db 0 | **db 1** |
 
-配置都在 `src/test/resources/` 下，两个文件：
+配置都在 `itsmygo-app/src/test/resources/` 下，两个文件：
 
 - **`application.properties`** —— 只写一句 `spring.profiles.active=test`。
   **刻意不写成测试类上的 `@ActiveProfiles`**：两个并发测试类不继承 `ApiTestBase`
@@ -1721,12 +1716,36 @@ VMware Tools 坏了。
 `upstream server temporarily disabled`。
 
 
+### 5.51 ★ 多模块后 surefire / spring-boot:run 读不到根 `.env`（2026-12-15 踩到）
+
+**症状**：拆多模块后 `./mvnw test` 报
+`PlaceholderResolutionException: Could not resolve placeholder 'JWT_SECRET'`；
+根目录 `./mvnw spring-boot:run` 直接 `Process terminated with exit code: 1`。
+
+**原因**：① Maven 在子模块目录执行 surefire 与 `spring-boot:run`，而 `application.yml` 用
+`optional:file:.env` 按**当前工作目录**找 `.env`，子模块目录下没有它；② 聚合父 POM 上执行
+`spring-boot:run` 会对所有模块逐个跑 goal，没有启动类 / 插件的模块直接失败。
+
+**处理**：`itsmygo-app/pom.xml` 给 `maven-surefire-plugin` 与 `spring-boot-maven-plugin` 都设
+`workingDirectory=${maven.multiModuleProjectDirectory}`；根 `pom.xml` 的 boot 插件 `skip=true`，
+app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecifiedTests=false`
+（`-pl itsmygo-app -am` 会顺带构建无匹配测试的上游模块）。
+
+
 ## 6. 历史记录
 
 > 一行一条，只保留标题与关键点；完整背景 / 改动 / 验证见 `git log`（按日期或标题检索）。
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-15** 按大领域拆 Maven 多模块（D63）—— 单模块拆为 common / model /
+  foundation / commerce / marketing / agent / platform / app 八个模块；chat 留 foundation，
+  marketing 独立，platform 留 admin/audit/report/badge；全部 pojo 放共享 model；
+  foundation 用端口倒置（`ChatCardProvider` 由 commerce 实现、`MerchantAdminQueryPort` 由
+  platform 实现）消除反向依赖；测试与资源集中 app，根 `./mvnw spring-boot:run` 保持可用；
+  Dockerfile 改为多模块构建。包名基本不变。**验证**：重置后的干净测试库全量测试 429 条全绿；
+  `mvn package` 与 `spring-boot:run` 启动成功；前端 type-check + Vitest 95 条通过；
+  未执行 `docker build`。
 - **2026-12-13** implementation 章节顺序修复 —— `3.39–3.66` 曾被追加在 §7 之后
   （§7 早在 M5 就存在，后续新增章节直接写在文件末尾），导致编号顺序断裂、渲染成 §7 的子节。
   已将 `3.39–3.66` 整体移回 §4 之前，内容未改写；并在 implementation 文首补「新增小节按编号

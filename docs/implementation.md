@@ -126,7 +126,7 @@ Authorization: Bearer xxx
 
 ### 2.4 数据库迁移（Flyway）
 
-`src/main/resources/db/migration/V{n}__{name}.sql`，启动时自动执行，已到 **v5**。
+`itsmygo-app/src/main/resources/db/migration/V{n}__{name}.sql`，启动时自动执行，当前已到 **v49**。
 
 **规矩：只增不改。** 已执行过的脚本改内容，Flyway 校验不过会启动失败。
 要改表结构就加新脚本（如 V3 给 users 加 role 就是 ALTER）。
@@ -135,8 +135,9 @@ Flyway 自己建的 `flyway_schema_history` 表是迁移记录，**不要动**�
 
 ### 2.5 容器化部署（Dockerfile / Compose）
 
-**后端镜像**（根 `Dockerfile`）：`maven:3.9.9-eclipse-temurin-17` 里
-`mvn -DskipTests package`，产物拷进 `eclipse-temurin:17-jre`；启动参数
+**后端镜像**（根 `Dockerfile`）：`maven:3.9.9-eclipse-temurin-17` 里先复制根与 8 个子模块的
+`pom.xml`、`src` 及 `docs/policies`，再 `mvn -DskipTests package`；产物取
+`itsmygo-app/target/*.jar` 拷进 `eclipse-temurin:17-jre`；启动参数
 `-XX:MaxRAMPercentage=75`。`.dockerignore` 排除 `target`、`.env`、前端 `node_modules`。
 
 **前端镜像**（`frontend/Dockerfile`）：Node 22 `npm ci && npm run build`，
@@ -1183,6 +1184,9 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 **卡片**：发送请求只传 `productId` / `orderId`，服务端查库校验归属后生成 JSON 快照存
 `messages.card_data`；商品改价、订单改状态都不影响历史消息。图片只接受本系统 MinIO
 `chat/` 前缀 URL，外链直接 400。文本 trim 后非空、≤2000 字。
+卡片快照由 `ChatCardProvider` 端口构建：端口定义在 foundation（`service.chat`），实现在
+commerce（`ChatCardProviderImpl`）；订单支付 / 发货流跨模块通知客服时传共享 DTO
+`ChatOrderNotice`（`pojo/dto/chat`），订单 Mapper 不暴露给 foundation。
 
 **SSE**：
 
@@ -1218,11 +1222,11 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 
 **拓扑**：`浏览器 → Java（/api/agent/**）→ gRPC 8003 → rag_helper Agent 服务`。
 浏览器只跟 Java 说话；agent 只在内网、只允许 Java 调用。
-契约权威在 `rag_helper/proto/agent.proto`，本仓库的 `src/main/proto/agent.proto`
+契约权威在 `rag_helper/proto/agent.proto`，本仓库的 `itsmygo-agent/src/main/proto/agent.proto`
 是原样镜像，**不能单方面修改**。
 
 **Maven/protobuf**：原生 `grpc-java 1.68.2` + `protobuf 3.25.5`，用
-`protobuf-maven-plugin` 生成 `agent.v1.*`。**Boot 4 的依赖管理会把部分 grpc 模块
+`protobuf-maven-plugin` 在 `itsmygo-agent` 模块生成 `agent.v1.*`。**Boot 4 的依赖管理会把部分 grpc 模块
 拉到 1.83.1**，与 netty 1.68.2 混用会在运行时抛 `NoSuchMethodError`（表现为
 `INTERNAL Panic! This is a bug!`），所以子 POM 里用 `grpc-bom` 显式锁死整套版本。
 
@@ -1856,6 +1860,9 @@ error_message/ip/user_agent/trace_id/detail/created_at`；`users` 增加
 - `AdminOperationsMapper` 提供批量商户聚合：
   近 30 天 GMV / 订单数 / 退款订单数，以及在售商品数 / 低库存 SKU 数；
   `MerchantServiceImpl.pageForAdmin` 先分页再按本页 merchantId 批量回填，避免 N+1。
+  多模块下 `MerchantServiceImpl`（foundation）经 `MerchantAdminQueryPort` 端口取这些聚合，
+  由 platform 的 `MerchantAdminQueryPortImpl`（`AdminOperationsMapper` + `OrderMapper`）实现，
+  避免 foundation 反向依赖 platform。
 - `AdminMerchantView` 增加上述统计字段；`GET /api/admin/merchants/{id}/operations`
   返回商户信息、30 天 KPI、近 7 天趋势、热销商品 Top 5、最近 5 笔订单。
 - 前端商户列表增加经营列；`MerchantOperationsDrawer.vue` 展示 KPI、趋势图、
@@ -1944,7 +1951,7 @@ CUSTOMER、拒绝弱密码）；`AdminInvitationControllerTest` 2 条（自批�
 ### 3.33 商户经营看板（M25，2026-10-25）
 
 **接口**：`GET /api/merchant/stats`，merchantId **只来自登录态**，不接受客户端传参；
-`MerchantStatsMapper` 的所有 SQL 都强制带 `merchant_id`，无新表。
+`MerchantStatsMapper`（platform 模块 `mapper.report`）的所有 SQL 都强制带 `merchant_id`，无新表。
 
 **指标口径**：
 - 今日成交 / 近 30 天 GMV：`paid_at` 在区间内且状态为
@@ -2283,6 +2290,8 @@ mutation 2/2 抓住（不调通知 / 通知不发消息）。通知用真实 SSE
 
 - `OrderPaymentService.pay` 事务 `afterCommit`：先 `notifyOrderPaid`（通知商家发货，§3.39），
   再 `ChatService.sendOrderConfirmRequest` —— 各自 try/catch，失败只记 WARN，不影响支付。
+  订单事实用共享 DTO `ChatOrderNotice` 传入，订单卡 / 商品卡由 `ChatCardProvider`
+  （foundation 端口，commerce `ChatCardProviderImpl` 实现）构建，commerce 不暴露 Mapper。
 - `ChatServiceImpl.sendOrderConfirmRequest`：`insertIgnore` 顾客—店铺会话，以
   `sender_type=MERCHANT`（平台自营店取管理员兜底）插入 `contentType=ORDER_CONFIRM`
   的卡片消息（`cardData` 复用 `ChatCard.Order` 快照）；顾客未读 +1，SSE 实时推送。
@@ -2712,7 +2721,11 @@ query 清除、再点同一条可重开；历史通知（订单号 2026110817102
 task/audit → common + service。
 （2026-12-09 更新：`JwtService` / `JwtAuthenticationFilter` 已并入 `common.security`，
 顶层 `security` 包不再存在；`TokenIssuer` 端口与实现同包，业务层仍只依赖接口，
-依赖方向变为 service → common、task/audit → common + service。）
+依赖方向变为 service → common、task/audit → common + service。
+（2026-12-15 多模块更新：`AuthIdentityService` 移至 foundation 的 `service.auth`；
+`ProductBloomFilter` 移至 commerce 的 `common.product`；`LogisticsProperties` 移至 commerce 的
+`common.order`；`AgentOrderWatchListener` 移至 agent 的 `service.agent.impl`；
+`MerchantStats*` 移至 platform 的 `service.report` / `mapper.report`，见 architecture §3.2。）
 
 **R1 订单创建拆分**：`OrderCreationService.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /
@@ -2810,7 +2823,7 @@ Vitest 13/13、`npm run build` 通过。
   `policyKey`：政策只接受单个 `.md`，Java 先 `PlatformPolicyParser.parse` +
   `PlatformPolicyService.importMarkdown` 覆盖 MySQL 原文/章节，再带参数转发 8001
   重建 Milvus；政策不写产品文档去重记录。
-- `pom.xml` 将 `docs/policies` 打进 classpath，`Dockerfile` 同步 `COPY docs/policies`。
+- `itsmygo-app/pom.xml` 将 `docs/policies` 打进 classpath，`Dockerfile` 同步 `COPY docs/policies`。
 
 **前端**：
 - `Knowledge.vue` 改为单页 + `el-tabs`：产品文档知识库（原上传/任务/文档表）、平台政策库。

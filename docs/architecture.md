@@ -5,7 +5,7 @@
 > 「具体怎么实现、代价是什么」在 [docs/implementation.md](implementation.md)（代码的镜像）；
 > 「当前状态 / 坑 / 操作」以 [HANDOFF.md](../HANDOFF.md) 为准；
 > 接口清单与字段见 [docs/api.md](api.md)；部署见 [docs/deployment.md](deployment.md)；
-> 决策记录（D1–D62）见 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D63）见 [docs/decisions.md](decisions.md)。
 >
 > 跨仓库：客服智能体的契约源码是 `rag_helper/proto/agent.proto`，
 > 契约说明见 `rag_helper/docs/architecture.md` §4，对接前提见
@@ -26,7 +26,7 @@
 |---|---|
 | 要做什么 / 验收标准 / 范围外 | [docs/requirements.md](requirements.md) |
 | 选了什么技术、为什么、整体架构、契约对接 | **本文** |
-| 每个决策的内容、理由与现状（D1–D62） | [docs/decisions.md](decisions.md) |
+| 每个决策的内容、理由与现状（D1–D63） | [docs/decisions.md](decisions.md) |
 | 每个机制具体怎么实现 | [docs/implementation.md](implementation.md) |
 | 现在做到哪、有哪些坑、怎么操作 | [HANDOFF.md](../HANDOFF.md) |
 | 接口清单、请求 / 响应、限流 | [docs/api.md](api.md) |
@@ -78,7 +78,7 @@
 
 | 层 | 选型 | 为什么选它 | 被否 / 代价 |
 |---|---|---|---|
-| 后端形态 | **Spring Boot 4.1.1 单体**（单模块 Maven） | 练手项目要的是业务建模与 gRPC 接入，不是分布式治理；单模块构建快、心智负担低 | 不拆微服务；多实例问题留到需要时再说 |
+| 后端形态 | **Spring Boot 4.1.1 模块化单体**（多模块 Maven，单进程单 jar） | 练手项目要的是业务建模与 gRPC 接入，不是分布式治理；按大领域拆 Maven 模块用编译期依赖守边界，构建与调试仍是一个进程 | 不拆微服务；模块只经契约 / 端口交互，不共享 mapper（D63）；多实例问题留到需要时再说 |
 | Web 栈 | **Spring MVC**（不用 WebFlux） | gRPC 走阻塞 stub，事件流用 `SseEmitter`；同步链路调试简单 | 高并发 I/O 不如 WebFlux，但本项目不是 I/O 瓶颈 |
 | ORM | **MyBatis-Plus 3.5.17** | SQL 可控（库存条件更新、复杂聚合），分页 / CRUD 少写样板 | 已实测 Boot 4.1.1 兼容；分页拦截器需**手动注册**，见 HANDOFF §5.3 |
 | 数据库 | **MySQL 8**（复用共用容器） | 本机已有且多项目共用；事务与条件更新是库存真相 | 库 `its_mygo` / 测试库 `its_mygo_test` 分离 |
@@ -91,7 +91,7 @@
 | 前端 | **Vue 3 + Vite + TypeScript + Element Plus + Pinia** | 前后端分离、组件生态成熟 | 无前端自动化测试，手工走查 + build |
 | 流式 | **SSE（`SseEmitter`）** | 浏览器侧只需单向推送；gRPC 事件流 → SSE | SSE 带不了 Authorization：聊天用一次性票据换 SSE（见 D12） |
 | 部署 | **Docker Compose + 离线镜像包** | 一键起全栈；内网 VM 不能拉 Docker Hub | 生产是演示环境，见 deployment.md 的缺口表 |
-| 日志 | **SLF4J + Logback**（Boot 默认；prod 用 logstash JSON encoder，dev 控制台 UTF-8） | 单模块不引入额外日志框架；JSON 便于将来接采集；traceId 由 MDC 统一注入 | 不引入 ELK / Loki / Prometheus（演示环境无集中平台）；详见 §3.5.4 与 implementation §3.28 |
+| 日志 | **SLF4J + Logback**（Boot 默认；prod 用 logstash JSON encoder，dev 控制台 UTF-8） | 单体不引入额外日志框架；JSON 便于将来接采集；traceId 由 MDC 统一注入 | 不引入 ELK / Loki / Prometheus（演示环境无集中平台）；详见 §3.5.4 与 implementation §3.28 |
 | 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.x** | CSV 零依赖、Excel 用户可直接打开；EasyExcel 流式写、API 比裸 POI 简单 | 新增一个依赖（间接带 POI）；只支持同步导出 + 5000 行上限，大数据量需换异步任务（D52） |
 
 **Boot 4 的四个结构化差异**（动手前必读）：自动配置拆成独立模块、Jackson 3 包名 `tools.jackson`、
@@ -103,7 +103,7 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 > 本节按**架构视图**组织，而不是按功能上线顺序：运行形态 → 模块边界 → 领域模型 → 关键链路 →
 > 横切机制 → 数据存储 → 前端 → 演进边界。每个视图只回答一类问题；里程碑、日期与踩坑只记在
-> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D62）见 [decisions.md](decisions.md)。
+> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D63）见 [decisions.md](decisions.md)。
 
 ### 3.1 运行形态与组件
 
@@ -124,48 +124,64 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 ### 3.2 模块地图与依赖规则
 
-包结构按业务域划分，`controller → service → mapper` 是单向依赖；跨模块只通过 service 接口或
-明确的契约交互，不直接访问对方的 mapper / 表。
+代码按**大领域**拆成 8 个 Maven 模块，仍打成一个可执行 jar、跑一个进程（模块化单体，D63）。
+`controller → service → mapper` 是单向依赖；模块依赖只能沿 DAG 向下，跨模块只通过 service 接口或
+端口契约交互，不直接访问对方的 mapper / 表。
 
-| 模块（包） | 职责 | 主要契约 / 边界 |
+**模块依赖图**：
+
+```
+itsmygo-app          启动、controller、config、task、resources、全部测试
+  ├──> itsmygo-platform    admin / audit / report / badge
+  ├──> itsmygo-agent       买小购 gRPC、动作草稿、订单关注、画像、知识库 / 评测代理
+  ├──> itsmygo-marketing   activity / lottery / checkin
+  └──> itsmygo-commerce    商品 / 类目 / 购物车 / 订单 / 售后 / 券 / 评价 / 收藏 / 足迹 / 政策
+          └──> itsmygo-foundation  auth / user / address / profile / rbac / merchant / notification / chat
+                  └──> itsmygo-model   pojo（entity / dto / vo / 枚举，全模块共享）
+                          └──> itsmygo-common  共享内核（Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志 / StorageService）
+```
+
+`platform` / `agent` / `marketing` 都依赖 `commerce` 与 `foundation`；`commerce` 只依赖
+`foundation` / `model` / `common`；`foundation` 只依赖 `model` / `common`；`model` 只依赖
+`common`。不允许反向依赖（例如 `commerce → agent`、`foundation → commerce`、`agent → platform`）。
+
+| Maven 模块 | 职责 | 主要契约 / 边界 |
 |---|---|---|
-| `auth` | 注册、密码登录、短信验证码登录、JWT 签发 | `AuthService`；`JwtAuthenticationFilter` 只解析 token，角色由 `AuthIdentityService` 按库推导 |
-| `user` / `address` / `profile` | 个人资料、改密、收货地址、客服偏好 | `UserService`、`AddressService`；订单只存地址快照，不反向依赖 |
-| `product` / `category` | 商品、SKU、规格、品牌、分类、库存查询、图片上传 | `ProductService`、`CategoryService`、`StockService`、`StorageService` |
-| `cart` | 跨店购物车、加购 / 改量 / 勾选、角标计数 | `CartService`；变更发 `CartChangedEvent`，不直接依赖 UI |
-| `order` | 下单令牌、建单 / 补账、支付、取消、查询、物流 | `OrderService`、`OrderSettlementService`、`OrderTokenService`；状态机集中在 `OrderStatus` |
-| `aftersale` | 售后申请、审核、退货、退款、超时扫描 | `AfterSaleService`；订单 / 客服经契约取数，不直接访问售后表 |
-| `coupon` | 券模板、领券、用户券、抵扣校验 / 占用 / 退回 | `CouponService`；订单只持有用户券 id 与快照 |
-| `activity` / `lottery` / `checkin` | 活动中心、抽奖、奖品领取、签到与宝箱 | 营销域；券类奖品经 `CouponService` 发放，不绕过券规则 |
-| `chat` | 顾客—商家会话、消息、未读数 | `ChatService`；与 AI 客服的 `agent` 模块分开 |
-| `agent` | 买小购 gRPC 接入、会话、动作草稿 / 确认、订单关注、用户画像、知识库 / 评测代理 | `AgentGateway`、`AgentChatService`、`AgentActionService`、`AgentOrderWatchService`；外部契约以 `proto/agent.proto` 为准 |
-| `notification` / `badge` | 站内通知、未读、顶栏角标聚合 | `NotificationService`、`BadgeService`；写通知用 `biz_key` 幂等 |
-| `rbac` | 管理端角色、权限码、用户角色映射 | `RbacService`；`AuthIdentityService` 消费，不反向依赖 |
-| `merchant` | 商家入驻、审核、店铺资料、数据范围 | `MerchantService`；商家端按 `merchant_id` 过滤 |
-| `admin` / `audit` | 管理端运营入口、操作审计 | `@AdminAudit` + `admin_audit_logs`；只做编排，不复制业务规则 |
-| `report` | 四类报表、CSV / Excel 导出 | `ReportProvider` 策略；只读聚合，不写业务表 |
-| `policy` / `review` / `favorite` / `footprint` | 平台规则、评价、收藏、足迹 | 低频内容 / 用户资产；商品清理前检查引用 |
-| `common` | Result、异常、Redis 助手 / 锁、身份快照、事务事件、限流、票据、日志 | **共享内核**：不依赖任何业务模块 |
-| `config` / `security` | 安全链、数据源、MyBatis、MinIO、线程池、Rabbit 拓扑 | 只做装配，不含业务规则 |
-| `task` | 订单超时 / 补账、售后超时、关注投递、商品清理 | 只调 service；`@Scheduled` + Redis 锁 |
-| `mapper` / `pojo` | 持久化接口与实体 / DTO / VO | 不反向依赖 controller |
+| `itsmygo-common` | `Result`、异常、Redis 助手 / 锁、身份快照、事务事件、限流、票据、日志、`StorageService` | **共享内核**：不依赖任何业务模块 |
+| `itsmygo-model` | 全部 `pojo`（DTO / VO / 实体 / 枚举） | 跨模块共享模型；只被依赖，不反向依赖 |
+| `itsmygo-foundation` | `auth`（注册 / 密码登录 / 短信验证码登录 / JWT 签发）、`user` / `address` / `profile`、`rbac`、`merchant`（入驻 / 审核 / 店铺资料 / 数据范围）、`notification`、`chat`（顾客—商家会话、消息、未读数） | `AuthService`、`UserService`、`AddressService`、`RbacService`、`MerchantService`、`NotificationService`、`ChatService`；`JwtAuthenticationFilter` 只解析 token，角色由 `AuthIdentityService`（`service.auth`）按库推导；定义反向取数端口 `ChatCardProvider`、`MerchantAdminQueryPort` |
+| `itsmygo-commerce` | `product` / `category`（商品 / SKU / 分类 / 库存 / 图片上传）、`cart`（跨店购物车 / 角标）、`order`（下单令牌 / 建单 / 补账 / 支付 / 物流）、`aftersale`、`coupon`、`review`、`favorite`、`footprint`、`policy` | `ProductService`、`CategoryService`、`StockService`、`CartService`、`OrderService`、`OrderSettlementService`、`OrderTokenService`、`AfterSaleService`、`CouponService`；`OrderStatus` 集中状态机；实现 `ChatCardProvider`（`ChatCardProviderImpl`） |
+| `itsmygo-marketing` | `activity`（活动中心）、`lottery`（抽奖 / 奖品）、`checkin`（签到与宝箱） | 营销域；券类奖品经 `CouponService` 发放，不绕过券规则 |
+| `itsmygo-agent` | 买小购 gRPC 接入、会话、动作草稿 / 确认、订单关注、用户画像、知识库 / 评测代理；`itsmygo-agent/src/main/proto/agent.proto` 与 protoc 生成 stub | `AgentGateway`、`AgentChatService`、`AgentActionService`、`AgentOrderWatchService`；外部契约以 `proto/agent.proto` 为准 |
+| `itsmygo-platform` | `admin`（管理端运营入口）、`audit`（`@AdminAudit` + `admin_audit_logs`）、`report`（四类报表 / CSV / Excel，`ReportProvider`）、`badge`（顶栏角标聚合） | 只做编排，不复制业务规则；只读聚合不写业务表；实现 `MerchantAdminQueryPort`（`MerchantAdminQueryPortImpl`） |
+| `itsmygo-app` | 启动类 `ItsMyGoApplication`、59 个 `controller`、`config`（安全链 / 数据源 / MyBatis / MinIO / 线程池 / Rabbit 拓扑）、`task`（定时扫描与 MQ 消费）、`resources`（`application.yml`、Flyway 迁移、政策种子）、全部测试 | 接入与装配层；Controller 薄、装配不含业务规则；测试全部集中在 app 模块 |
 
-**依赖方向**：
+**端口倒置（跨模块反向取数）**：
 
-```
-controller ──> service ──> mapper ──> MySQL
-                   │
-                   ├──> common（缓存 / 锁 / 事件 / 票据）
-                   └──> 外部适配器（AgentGateway / StorageService / TokenIssuer）
-task ────────────> service
-config ──────────> 装配上面所有 bean
-```
+- `ChatCardProvider` 定义在 `foundation`（`service.chat`），提供商品卡 / 订单卡快照；
+  `commerce` 的 `ChatCardProviderImpl` 实现，`ChatServiceImpl` 只依赖端口。订单支付 / 发货流
+  跨模块通知客服时传共享 DTO `ChatOrderNotice`，不再把订单 Mapper 暴露给 foundation。
+- `MerchantAdminQueryPort` 定义在 `foundation`（`service.merchant`），提供商户维度的经营
+  聚合与最近订单；`platform` 的 `MerchantAdminQueryPortImpl` 依赖 `AdminOperationsMapper` +
+  `OrderMapper` 实现，`MerchantServiceImpl` 只依赖端口。
+
+**包名说明**：业务源码的包名总体沿用拆分前的 `com.tsuk1.itsmygo.*`（例如 `common.<domain>`
+下的辅助类型仍保留原包名，但物理上归属对应模块）；**模块归属看 Maven 模块目录，不看包名前缀**。
+少量因依赖清理移动了包：`AuthIdentityService` → `service.auth`（foundation）、
+`MerchantStats*` / `MerchantStatsMapper` → `service.report` / `mapper.report`（platform）、
+`ProductBloomFilter` → `common.product`（commerce）、`LogisticsProperties` → `common.order`
+（commerce）、`AgentOrderWatchListener` → `service.agent.impl`（agent）。
+
+**依赖规则**：
 
 - **外部系统一律在边界后**：agent 走 `AgentGateway`，MinIO 走 `StorageService`，JWT 走
   `TokenIssuer`；换实现不改业务层。
 - **跨模块只认契约**：例如订单需要售后状态时调 `AfterSaleService`，客服需要订单时走内部
-  `/internal/agent/orders/query`，不直接 join 对方的表。
-- **测试与源码同构**：测试包名与被测模块一致，避免跨模块测试互相耦合。
+  `/internal/agent/orders/query`，不直接 join 对方的表；需要下游域能力而方向相反时，在调用方
+  模块定义端口、由下游模块实现（依赖倒置），禁止新增反向 Maven 依赖。
+- **新代码放对模块**：业务规则进对应领域模块，`app` 只放接入与装配；新增跨模块 DTO 放
+  `itsmygo-model`，共享工具放 `itsmygo-common`。
+- **测试与源码同构**：测试包名与被测模块一致，全部位于 `itsmygo-app/src/test`。
 
 ### 3.3 核心领域模型与状态机
 
@@ -708,6 +724,8 @@ key 前缀统一 `its-my-go:`，与同实例的其他项目隔离。所有 key �
 
 ### 3.8 演进边界
 
+- **模块依赖只沿 DAG**：新增业务代码放在对应领域模块，`app` 只做接入与装配；跨模块读取走
+  service 契约，方向相反时在调用方定义端口、由下游模块实现，不允许反向 Maven 依赖（D63）。
 - **单实例假设**：SSE 在线注册表、布隆预热、订单 / 售后 / 关注扫描都按单实例实现；
   扩容前需要 Redis Pub/Sub、分布式锁或 MQ。
 - **可靠投递边界**：下单补账与超时关单是「至少一次 + 数据库幂等 + 扫描兜底」，不是严格一次；
@@ -822,7 +840,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 | 决策 | 取舍 | 代价 / 边界 |
 |---|---|---|
-| 单体 + 单模块 | 构建快、边界清晰、调试简单 | 不能水平扩容；多实例问题延后 |
+| 单体 + 多模块 Maven | 编译期强制大领域单向依赖；一个进程、一个库，调试与事务边界不变 | 共享 model 暴露全部 pojo；模块边界仍靠评审防绕过；不能水平扩容，多实例问题延后（D63） |
 | 库存两层防线（Redis 预扣 + DB 条件更新） | 挡流量 + 保证最终真相，并发不超卖 | 同一 SKU 行串行更新带来约百 ms 级延迟（实测 300ms 内） |
 | 缓存与数据库不同事务 | 缓存不参与回滚，必须手动回补 | 回补只补已存在的键，防止凭空造库存 |
 | 提交令牌 + 条件更新 | 防重复提交与重复状态流转 | 前端必须先领令牌，流程多一步 |
@@ -843,7 +861,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ## 6. 决策记录与维护规矩
 
-**决策记录（D1–D62）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
+**决策记录（D1–D63）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
 D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提交记录、rag_helper 对接说明）
 按编号引用，**永不重排、永不复用**；新增决策一律追加到该文档表尾，编号 = 当前最大值 + 1，
 被推翻的决策只改「现状」列并注明替代决策，不删除原行。

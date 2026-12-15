@@ -12,7 +12,7 @@
 >
 > 归并说明：原 `docs/decisions-ecommerce.md` 的需求、验收、范围外、里程碑、待定问题并入本文；
 > 技术选型与架构取舍并入 [docs/architecture.md](architecture.md)；
-> 决策记录（D1–D62）在 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D63）在 [docs/decisions.md](decisions.md)。
 > 原文件已于 2026-11-05 **删除**（原文可用 `git log -- docs/decisions-ecommerce.md` 查）。
 > 本文与 HANDOFF 冲突时以 HANDOFF 为准，并回头修本文。
 

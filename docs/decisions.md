@@ -1,4 +1,4 @@
-# 决策记录（D1–D62）
+# 决策记录（D1–D63）
 
 > **本文定位**：项目关键决策的完整记录（D 编号）。
 > 2026-12-13 从 [architecture.md](architecture.md) §6 抽离为独立文档，表格内容原样迁移。
@@ -15,7 +15,7 @@
 
 | # | 决策 | 理由 | 现状 |
 |---|---|---|---|
-| D1 | 单体 + 单模块 Maven | 练手项目重心在业务建模与 gRPC；分布式治理不是目标 | 一直沿用 |
+| D1 | 单体 + 单模块 Maven | 练手项目重心在业务建模与 gRPC；分布式治理不是目标 | 构建形态由 D63 演进为多模块 Maven（仍为单体、单进程） |
 | D2 | 技术栈定稿：Boot 4.1.1 + MyBatis-Plus + Flyway + MySQL/Redis/MinIO | 本机中间件已就绪、生态成熟；选型风险已在 M0–M1 实测 | 已在生产链路使用 |
 | D3 | 中间件复用 + `its-my-go` 命名 + Redis key 必须 TTL | 本机多项目共用；`volatile-lru` 下无 TTL 的写入会直接失败 | 硬约束，有回归用例守着 |
 | D4 | 库存：Redis Lua 预扣 + `WHERE stock >= ?` 条件更新 | 「先查再改」是并发丢更新的经典错误 | 已落地，压测 10 抢 5 恰好 5 成功 |
@@ -77,3 +77,4 @@
 | D60 | AI 客服**查售后 + 订单商品关键词**：新增内部契约 `POST /internal/agent/after-sales/query`（`X-Agent-Ticket` 鉴权，只查票据用户；参数 `afterSaleNo` / `orderNo` / `status` / `limit`，最多 10 条），售后模块提供 `AfterSaleService.findForAgent(...)`，agent 模块只经契约取数；`POST /internal/agent/orders/query` 新增 `keyword`，用 `EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = orders.id AND oi.product_name LIKE ...)` 过滤本人的订单。rag_helper 新增 `query_after_sales` 工具，`query_orders` 增加 `keyword` | 顾客最常给的是 `AS` 开头的售后单号，原订单查询只认订单号，客服只能反复要单号；「打印机订单」这类自然语言没有商品关键词入口。售后单与订单分离查询符合 D16 单独立模型；EXISTS 走 `order_items.order_id` 索引、最多 10 条，不新增表 / 迁移。工具描述明确「AS 单号用售后查询」，避免模型把售后单号当订单号 | 2026-12-06 落地（implementation §3.64） |
 | D61 | AI 会话「有更新」实时推送：新增 `GET /api/agent/events`（SSE，按当前用户订阅，单实例内存 `SseEmitter` 注册表）；回访消息写入成功后 `AgentOrderWatchServiceImpl` 调 `AgentSessionEventService.notifySessionUpdated`，前端 `subscribeAgentEvents`（fetch 流，可带 Authorization）收到 `session-updated` 后刷新当前会话；更新属于**别的会话**时弹站内提示（点击直达）而不切换当前对话，同一会话 15 秒去重。只推「哪个会话有更新」，不推消息内容；断线 3 秒重连，10 秒轮询保留兜底；30 秒心跳、30 分钟连接超时 | 回访由后台异步写入 Mongo，浏览器没有推送通道，只能靠 10 秒轮询——用户感觉「要点通知 / 刷新才看到」。SSE 复用现有 fetch 流模式（与 D55 对话流同款），不引入 WebSocket；只推信号不推内容，避免两处维护消息与 PII。跨会话提示解决「关注被新会话刷新后，旧会话看不到回访」：既不能把 B 的消息塞进 A，也不能要求用户先点系统通知。单实例内存表与 D55 同口径，多实例需 Redis Pub/Sub 或 MQ | 2026-12-06 落地（implementation §3.65） |
 | D62 | 短信验证码登录：新增匿名接口 `POST /api/auth/sms-code`（6 位码存 Redis `its-my-go:auth:sms-code:<phone>`，TTL 2 分钟；同号 60 秒 SETNX 冷却 + IP 限流；**演示模式响应直接回显 code**）与 `POST /api/auth/sms-login`（Lua 脚本原子「比对 + 删除」，一次性；错 5 次作废；按 phone 查 `users`，不存在则自动建 `CUSTOMER`：username `u<phone>`、随机 BCrypt 密码、昵称「手机用户XXXX」，`uk_username` 兜并发）。复用 JWT / `LoginResponse` / `users` 表，不新增表 / 迁移 | 用户明确要求仿黑马点评且验证码直接显示在顶部提示；演示项目没有短信通道，回显是最小实现。验证码是短生命周期一次性凭证，放 Redis 而不是 session / MySQL，天然 TTL 且多实例可共享；比对与删除必须原子（Lua），否则并发重放能重复登录。自动注册沿用黑马点评体验，但本项目 `users` 的 username / password 非空，需要生成；`phone` 无唯一索引，取最早一条，记为已知限制 | 2026-12-08 落地（implementation §3.66） |
+| D63 | 按**大领域**拆 Maven 多模块（模块化单体，替代 D1 的「单模块」构建形态）：`itsmygo-common`（共享内核）→ `itsmygo-model`（全部 pojo）→ `itsmygo-foundation`（auth/user/address/profile/rbac/merchant/notification/chat）→ `itsmygo-commerce`（商品/类目/购物车/订单/售后/券/评价/收藏/足迹/政策）→ `itsmygo-marketing`（activity/lottery/checkin）→ `itsmygo-platform`（admin/audit/report/badge），`itsmygo-agent` 只放买小购，`itsmygo-app` 只放启动/controller/config/task/资源与全部测试；chat 留在 foundation，营销独立不混入 platform。仍是一个进程、一个数据库、一个可执行 jar；包名基本沿用 `com.tsuk1.itsmygo.*`，模块边界由 Maven 依赖强制。foundation 需要反向取数时用端口倒置（`ChatCardProvider` 由 commerce 实现、`MerchantAdminQueryPort` 由 platform 实现），共享 pojo 全部放 model 避免跨域循环 | 单模块下大领域边界只能靠目录约定，跨域 import 很难挡住；按域拆 Maven 模块让依赖方向在编译期可验证，也把 gRPC 等重依赖收敛在 agent。共享 model 是折中：换来无环且不改包名，代价是任意模块能看到全部 DTO；不拆微服务，保留单体调试与事务边界（D1 的核心取舍不变） | 2026-12-15 落地（architecture §3.2；重置后的 `its_mygo_test` 全量 429 条测试通过） |
