@@ -11,7 +11,7 @@
 #         GRANT ALL PRIVILEGES ON its_mygo_test.* TO \"tsuk1\"@\"%\"; FLUSH PRIVILEGES;"'
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/its_mygo_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/its_mygo_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
   data:
     redis:
       # 和开发分到不同的 database。

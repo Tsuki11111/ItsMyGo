@@ -5,7 +5,7 @@ spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: jdbc:mysql://localhost:3306/its_mygo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:its_mygo}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -15,23 +15,24 @@ spring:
   # 共用 Redis 容器（本机多项目共用，本项目 key 一律以 its-mygo: 开头且必须带 TTL）
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
   # 本项目自有的 RabbitMQ（超时关单）；账号放根目录 .env
   rabbitmq:
     host: ${RABBITMQ_HOST:127.0.0.1}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
-    connection-timeout: 3s
+    connection-timeout: ${RABBITMQ_CONNECTION_TIMEOUT:3s}
     listener:
       simple:
         auto-startup: ${ORDER_TIMEOUT_MQ_ENABLED:true}
   servlet:
     multipart:
       # 知识库 PDF 可能上百 MB；商品图等其它入口仍由 StorageService 单独限额
-      max-file-size: 200MB
-      max-request-size: 210MB
+      max-file-size: ${MAX_FILE_SIZE:200MB}
+      max-request-size: ${MAX_REQUEST_SIZE:210MB}
 
 server:
   # 本机开发端口；8080 常被本机的 Tomcat 占用，改根目录 .env 的 SERVER_PORT 即可。
@@ -48,7 +49,7 @@ mybatis-plus:
 itsmygo:
   jwt:
     secret: ${JWT_SECRET}
-    expire-minutes: 120
+    expire-minutes: ${JWT_EXPIRE_MINUTES:120}
   # 管理端 RBAC（默认关闭 = 管理员拥有全部权限，兼容旧行为；灰度验证后再开）
   rbac:
     enabled: ${RBAC_ENABLED:false}
@@ -69,7 +70,7 @@ itsmygo:
     public-endpoint: ${MINIO_PUBLIC_ENDPOINT:/}
     access-key: ${MINIO_ACCESS_KEY}
     secret-key: ${MINIO_SECRET_KEY}
-    bucket: its-my-go-product-images
+    bucket: ${MINIO_BUCKET:its-my-go-product-images}
   # 买小购客服智能体：内网 gRPC；密钥只放后端 .env
   agent:
     grpc:
@@ -129,4 +130,4 @@ itsmygo:
 # MyBatis-Plus 的 SQL 是运行时生成的，不开日志根本看不见
 logging:
   level:
-    com.tsuk1.itsmygo.mapper: debug
+    com.tsuk1.itsmygo.mapper: ${LOG_LEVEL_MAPPER:debug}
