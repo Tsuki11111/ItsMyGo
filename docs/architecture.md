@@ -476,215 +476,972 @@ MQ 拓扑与消息体细节见 §3.6.3，开关见 §3.5.6。
 
 #### 3.6.1 MySQL：按业务域的表结构
 
-全部表 `InnoDB` + `utf8mb4`，主键 `BIGINT AUTO_INCREMENT`，金额 `DECIMAL(10,2)`，
-时间 `DATETIME`；迁移脚本 `V1–V49` 按时间追加，Flyway 启动自动执行。
+**通用约定**（以下各表不再重复说明）：
 
-**用户、权限与平台**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `users` | `username` 唯一；`password`（BCrypt）、`nickname`、`phone`、`avatar`、`role`、`merchant_id`、`status` | `role` 只是粗粒度用户类型（CUSTOMER / MERCHANT / ADMIN）；细粒度管理权限在 RBAC 表。`phone` 无唯一索引，短信登录按最早一条匹配（D62 已知限制） |
-| `addresses`（V2） | `user_id`、收货人 / 电话 / 省市区 / 详细地址、`is_default` | 下单时复制为订单快照；默认地址唯一性由应用层保证，并发创建默认地址有间隙锁死锁风险（HANDOFF §5） |
-| `roles` / `permissions` / `role_permissions` / `admin_user_roles`（V36） | `permissions.code` 唯一；两张关联表均复合主键 | RBAC1（固定角色 + 权限码）；只约束 ADMIN，商家 / 顾客仍用 `users.role`；`RBAC_ENABLED` 默认关（D26 / D33） |
-| `admin_invitations`（V29） | 邀请 token、目标子角色、过期时间、使用时间 | 管理员邀请制；一次性与过期由服务层校验 |
-| `admin_audit_logs`（V25） | 操作人、动作、目标、明细、时间 | 管理端审计只追加；与业务日志分开（§3.5.4） |
-| `user_agent_preferences`（V33） | 用户客服偏好 | 低频配置，读多写少 |
-| `platform_policy` / `platform_policy_section`（V39） | 规则正文与分节 | 平台规则内容，管理端维护、顾客只读 |
-
-**商品与目录**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `categories`（V4） | 父 id、名称、排序、状态 | 分类树整体缓存（§3.6.2） |
-| `products` | `merchant_id`、`category_id`、`name`、`brand`、`main_image` / `thumb_image`、`price` / `stock` / `sales`、`has_specs`、`detail`、`status`、`archived_at` | **`price` / `stock` / `sales` 是 SKU 的冗余汇总**：只为列表页分页与「¥x 起」展示，避免 join SKU 聚合；价格与库存真相在 `product_skus`（V9）。`archived_at` 支撑「下架 → 归档 → 无引用物理清理」（D27） |
-| `product_specs` / `product_spec_values`（V9） | `product_id` / `spec_id`、名称或值、排序 | 规格定义与候选值；值可改名 / 删除，所以订单侧必须快照 |
-| `product_skus`（V9） | `product_id`、`spec_value_ids`、`spec_text`、`price`、`stock`、`sales`、`image` / `thumb_image`、`status`；唯一键 `(product_id, spec_value_ids)` | **库存真相**。`spec_value_ids` 是升序、逗号分隔的规格值 id，空串代表默认 SKU，唯一键顺带保证每个商品只有一条默认 SKU；写入前必须按数值排序去重 |
-| `product_price_history`（V34） | 商品、旧价、新价、时间 | 改价审计，不参与交易计算 |
-| `reviews`（V14） | 商品、用户、评分、内容、`merchant_id` 快照、状态 | 商家端按店过滤；商品物理清理前检查引用（D30） |
-| `product_questions` / `product_answers`（V30） | 商品、用户、内容、回答、状态 | 商品问答；同样属于商品引用 |
-| `user_favorites` / `user_footprints`（V13） | 用户 + 商品、时间 | 收藏与足迹；商品清理前检查引用 |
-
-**购物车与交易**（核心）
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `cart_items` | `user_id`、`product_id`、`sku_id`、`quantity`、`selected`；`uk_user_product(user_id, product_id)`（V6）、`uk_user_sku(user_id, sku_id)`（V10） | 同一用户同一商品 / 同一 SKU 只占一行；重复加购走数量累加。两个唯一键覆盖「按商品加购」与「按 SKU 改规格」两条入口 |
-| `orders` | 见下方列组 | 平台核心聚合根；按店拆单后一次结算生成多张订单（D9） |
-| `order_items` | 见下方列组 | 订单快照，展示不 join 当前商品 |
-| `payments`（V8） | `payment_no` 唯一；`order_id` **唯一**；`order_no` 冗余；`user_id`、`amount`、`method`、`status`（SUCCESS / REFUNDED）、`paid_at` / `refunded_at` | 一单最多一条成功支付流水；`uk_order_id` 是并发重复支付的最后一道闸，业务状态机在前、唯一键兜底 |
-
-`orders` 的列组：
-
-| 列组 | 列 | 说明 |
-|---|---|---|
-| 身份 | `order_no`（唯一）、`user_id`、`merchant_id` | `merchant_id` 决定商家端可见范围 |
-| 金额 | `original_amount`、`discount_amount`、`total_amount`、`refunded_amount` | `original_amount` 是优惠前商品总额；`total_amount` 是**实付**；`discount_amount` 是优惠额；`refunded_amount` 累计已退，等于 `total_amount` 即整单退完（D17） |
-| 状态 | `status`、`status_before_refund`、`create_error`、`create_attempts` | 状态机集中定义在 `OrderStatus`（含 `CREATING` / `CREATE_FAILED` / `AFTER_SALE`）；`status_before_refund` 供退款驳回 / 售后结束恢复；`create_error` / `create_attempts` 是异步补账失败原因与重投次数（V32） |
-| 收货快照 | `receiver`、`phone`、`address` | 下单时快照；用户改地址 / 删地址不影响历史订单（D8） |
-| 券快照 | `user_coupon_id`、`coupon_name`、`discount_amount` | 券退回后可能被新订单复用，历史订单只能读快照，不能 join `user_coupons` |
-| 旧退款记录 | `refund_reason`、`refund_applied_at`、`refund_handled_at` | 旧整单退款接口保留期间的记录（D20） |
-| 时间 | `paid_at`、`shipped_at`、`completed_at`、`cancelled_at`、`created_at`、`updated_at` | 超时扫描与报表的时间依据 |
-
-`orders` 索引：`uk_order_no`；`idx_user_id`；`idx_status`；
-`idx_merchant_status(merchant_id, status, id)`；`idx_orders_merchant_paid / created`（V26）；
-`idx_orders_status_created(status, created_at)`（V32，补账与超时扫描）；
-`idx_orders_paid_at`、`idx_orders_created_at`（V47，报表）。索引全部跟真实查询走。
-
-`order_items` 的列：`order_id`、`product_id` / `sku_id`（**仅供追溯**）、
-`product_name`、`product_image`、`spec_text`、`unit_price`、`quantity`、`subtotal`；
-索引 `idx_order_id`。商品改名、改价、删规格都不能改变历史订单。
-
-**售后**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `after_sales`（V31） | `after_sale_no` 唯一；`order_id` / `order_no` 快照、`user_id`、`merchant_id`、`type`、`status`、原因、`evidence_images`（JSON 文本）、`apply_amount`、`refund_amount`、`reject_reason`、退货单号 / 承运商、`review_deadline` 与各生命周期时间 | 一次售后诉求的完整生命周期；一个订单可有多条售后（D16）。索引：`idx_after_sale_user(user_id, created_at)`、`idx_after_sale_merchant(merchant_id, status, created_at)`、`idx_after_sale_status(status, review_deadline)`、`idx_after_sale_return(status, shipped_back_at)`、`idx_after_sale_order(order_id)`、报表用的 `refunded_at` / `created_at`（V47） |
-| `after_sale_items` | `after_sale_id`、`order_item_id`、商品 / SKU / 名称 / 图片 / 规格 / 单价快照、`quantity`、`refund_amount`；唯一键 `(after_sale_id, order_item_id)` | 支持按项、按数量部分退款；唯一键防止同一订单项在同一售后单里重复计入 |
-| `after_sale_reasons` | `code` 唯一、`label`、`sort`、`status` | 平台维护的原因字典；申请时按 code 引用，展示按 label |
-
-**优惠券**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `coupons`（V15） | `merchant_id`（NULL = 平台券）、`discount_type`（AMOUNT / RATE）、`threshold_amount`、`discount_amount`、`discount_rate`、`total_count`、`claimed_count`、有效期、`status`、`visible` | 券模板；`visible = 0` 是签到宝箱内部券，不在领券中心展示（D51）；索引 `idx_status_valid(status, valid_to)`、`idx_merchant_status` |
-| `user_coupons` | 用户、模板、名称 / 门槛 / 减免 / 折扣率 / 有效期**快照**、`status`（UNUSED / USED / EXPIRED）、`used_order_id`、`source`（CLAIM / LOTTERY）、`source_id` | 领取时快照，模板后续修改不影响已领券；`uk_user_coupon_source(user_id, coupon_id, source, source_id)` 允许领券中心与抽奖各持一张（D45）；`uk_used_order(used_order_id)` 保证一张订单最多用一张券；`idx_user_status`、`idx_user_merchant` |
-
-**客服、通知与审计**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `conversations`（V19） | `customer_user_id`、`merchant_id`、最后消息 id / 预览 / 时间、双方未读数、双方已读指针 | 一店一客一会话，唯一键 `(customer_user_id, merchant_id)`；未读与已读指针避免每次 count 消息表 |
-| `messages`（V19） | `conversation_id`、发送者、`content_type`、`content`、`card_data`（JSON 快照） | 消息只追加；`idx_conversation(conversation_id, id)` 支撑按会话翻页 |
-| `agent_sessions`（V20） | 用户与 agent 会话映射 | 删除会话时一并清理（D54）；agent 侧消息存 Mongo，不在本库 |
-| `agent_actions`（V21） | `action_no` 唯一、`user_id`、`session_id`、`target_id`、`type`、`status`、`payload_json`、`summary_json`、`result_json`、`expires_at` | `payload_json` 是**服务端执行快照**，确认时只按它执行；状态含待确认 / 执行中 / 成功 / 失败 / 取消 / 过期，以及关注单的 `PENDING`（D57）；索引 `idx_user_status`、`idx_target`、`idx_session` |
-| `notifications`（V35） | `user_id`、`type`、`title`、`content`、`link`、`biz_key`、`read_at` | `uk_notification_user_biz(user_id, biz_key)` 做事件幂等（biz_key 为 NULL 时不受限）；`idx_notification_user_read(user_id, read_at, created_at)` 支撑未读与列表 |
-
-**活动与签到**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `activities`（V40，V42 由 `lottery_activities` 改名） | `type`（LOTTERY）、`description`、`primary_color`、`cover_image`、`start_at`、`end_at`、`status` | 活动主表，抽奖只是第一种类型；`end_at` 允许 `NULL` 表示无限期（D47）；`idx_type_start`、`idx_status_end` |
-| `lottery_prizes` | `activity_id`、名称、`image`、`weight`、`prize_type`（COUPON / PHYSICAL）、`coupon_id`、`stock` | `stock` 是**初始**库存，实时剩余以 Redis 奖池 `SCARD` 为准（D38）；`weight` 决定中奖概率，前端扇区只做视觉（D40） |
-| `lottery_draw_records` | `activity_id`、`user_id`、`draw_date`、`draw_no`、`prize_id`、`prize_code`、`result` | 每次抽奖一条（含谢谢参与）；`uk_activity_user_day_no(activity_id, user_id, draw_date, draw_no)` 是并发资格的最终兜底（D42 / D50）；`uk_prize_code` 防重复发奖 |
-| `lottery_prize_claims`（V44） | `draw_record_id` 唯一、活动 / 奖项 / 用户、`status`（PENDING_ADDRESS / PENDING_SHIPMENT / SHIPPED）、收货地址快照、运单号 | 实物奖品独立领取单，不塞进 `orders`（D44） |
-| `user_lottery_chances`（V46） | `user_id` 主键、`balance` | 额外抽奖次数余额；扣减用条件更新 `balance >= 1` 防超发（D50） |
-| `checkin_records`（V46） | `user_id`、`sign_date`、`energy`；唯一键 `(user_id, sign_date)` | 签到事实源；Redis Bitmap 丢失时从这里重建（D48） |
-| `checkin_chests` / `checkin_chest_rewards` / `checkin_chest_claims`（V46） | 档位 / 能量门槛 / 启用；奖励类型（COUPON / LOTTERY_CHANCE）与数量；领取记录唯一键 `(user_id, claim_month, chest_id)` | 宝箱规则运营可调；领取记录唯一键防重复领取（D51） |
-
-**商家与其他**
-
-| 表 | 关键列 / 约束 | 设计要点 |
-|---|---|---|
-| `merchants`（V16） | 店铺主体、联系人、状态、发货地址（V23） | 商家端数据范围按 `merchant_id` 过滤 |
-| `shipments`（V22） | 订单、承运商、运单号、节点时间 | 演示用虚拟物流，不接真实快递（D19） |
-
-**跨域约定**
-
-- **快照优先**：订单、订单项、售后项、用户券都保存下单 / 领取时的名称、价格、图片、地址；
+- 引擎 `InnoDB`、字符集 `utf8mb4`（`platform_policy` / `platform_policy_section` 显式
+  `COLLATE utf8mb4_0900_ai_ci`）；**不使用外键**，引用完整性由服务层校验、唯一键和条件更新保证。
+- 主键默认 `BIGINT NOT NULL AUTO_INCREMENT`；不是自增主键的表在字段表内注明。
+- 金额统一 `DECIMAL(10,2)`，经纬度 `DECIMAL(10,6)`，时间统一 `DATETIME`（足迹 `viewed_at` 为毫秒精度 `DATETIME(3)`）。
+- 字段表固定四列：**列 | 类型 | 可空 / 默认 | 约束与说明**。`NOT NULL / —` 表示非空且无默认值；
+  `NULL / NULL` 表示可空且默认 `NULL`。唯一键（UK）、主键（PK）在约束列标出，其余索引在每张表末尾统一列出。
+- **快照优先**：订单、订单项、售后项、用户券都保存下单 / 领取时的名称、价格、图片、地址、规格；
   历史数据不依赖当前商品或地址，`product_id` / `sku_id` / `order_item_id` 只用于追溯与关联查询。
-- **唯一约束兜底并发**：`uk_order_no`、`payments.uk_order_id`、`uk_user_coupon_source`、
-  `uk_activity_user_day_no`、`uk_prize_code`、`uk_notification_user_biz`、`uk_user_sku`、
-  `uk_after_sale_no`、`uk_after_sale_item` —— 应用层校验负责体验，唯一键负责最终正确性。
-- **状态流转用 CAS**：`UPDATE ... WHERE id = ? AND status = ?`，影响 0 行视为已被并发处理；
-  合法流转集中在 `OrderStatus` 与各服务入口，不散落到控制器。
-- **Flyway 只增不改**：`V1–V49` 已执行脚本不可修改，新变更追加 `V50+`；
-  改 schema / 删列 / 跑迁移必须先确认（CLAUDE.md 边界）。
+- **并发兜底**：状态流转统一用条件更新 `UPDATE ... WHERE id = ? AND status = ?`，影响 0 行视为已被并发处理；
+  应用层校验负责体验，唯一键负责最终正确性。
+- **Flyway 只增不改**：`V1–V49` 已执行脚本不可修改，新变更追加 `V50+`；改 schema / 删列 / 跑迁移必须先确认（CLAUDE.md 边界）。
 
-#### 3.6.2 Redis：key 目录与失效策略
+##### （1）用户、认证与 RBAC
 
-开发连共用实例的 db0，测试实例连 db1（`SPRING_DATA_REDIS_DATABASE=1`）；
-key 前缀统一 `its-my-go:`，与同实例的其他项目隔离。所有 key 必须带 TTL。
+**`users`** — 用户
 
-**（1）库存、购物车与下单**
-
-| Key 模式 | 类型 | TTL | 用途 / 失效与降级 |
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
 |---|---|---|---|
-| `its-my-go:stock:sku:{skuId}` | String（整数） | 30 分钟 ±5 分钟抖动 | Redis 预扣后的实时库存；未命中从 `product_skus` 懒加载。DB 条件更新才是最终真相；键丢失只影响预判，不产生超卖 |
-| `its-my-go:stock:sku:{skuId}:loading` | Hash（锁） | 5 秒 | 库存回源互斥锁，防热点 key 过期时的缓存击穿 |
-| `its-my-go:order-token:{userId}:{token}` | String | 10 分钟 | 下单一次性令牌；`DEL` 原子消费，两个并发只有一次成功；业务失败时 `restore` 还回令牌 |
-| `its-my-go:cart:count:{userId}` | Hash（`count`、`builtAt`、`sku:{id}`） | 5 分钟 ±20% | 顶栏购物车角标，只服务高频轮询；写路径与下单补账只删 key，不更新；读命中不续期，避免活跃用户永远看到旧值；Redis 故障降级直查 MySQL（D37 / D53） |
+| `id` | BIGINT | NOT NULL / — | PK，自增；用户 ID |
+| `username` | VARCHAR(32) | NOT NULL / — | UK `uk_username`；登录名 |
+| `password` | VARCHAR(100) | NOT NULL / — | BCrypt 哈希 |
+| `nickname` | VARCHAR(32) | NOT NULL / `''` | 昵称 |
+| `phone` | VARCHAR(20) | NOT NULL / `''` | 手机号；无唯一索引，短信登录按最早一条匹配（D62 已知限制） |
+| `avatar` | VARCHAR(255) | NOT NULL / `''` | 头像 URL |
+| `status` | TINYINT | NOT NULL / `1` | `1` 正常 / `0` 禁用 |
+| `role` | VARCHAR(16) | NOT NULL / `'CUSTOMER'` | `CUSTOMER` / `MERCHANT` / `ADMIN`；粗粒度用户类型，细粒度管理权限见 RBAC 表 |
+| `merchant_id` | BIGINT | NULL / NULL | 所属商户；顾客与平台管理员为 `NULL` |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_username (username)`、`KEY idx_merchant (merchant_id)`、`KEY idx_user_role_status (role, status)`。
+
+**`addresses`** — 收货地址
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 所属用户 |
+| `receiver` | VARCHAR(32) | NOT NULL / — | 收货人 |
+| `phone` | VARCHAR(20) | NOT NULL / — | 联系电话 |
+| `province` | VARCHAR(32) | NOT NULL / — | 省 |
+| `city` | VARCHAR(32) | NOT NULL / — | 市 |
+| `district` | VARCHAR(32) | NOT NULL / — | 区 / 县 |
+| `detail` | VARCHAR(128) | NOT NULL / — | 详细地址 |
+| `is_default` | TINYINT | NOT NULL / `0` | `1` 默认地址 / `0` 普通地址；默认唯一性由应用层保证 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_user_id (user_id)`。下单时地址复制为订单快照；并发创建默认地址存在间隙锁死锁风险（HANDOFF §5）。
+
+**`roles`** — 管理端角色（RBAC1）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `code` | VARCHAR(64) | NOT NULL / — | UK `uk_roles_code`；`SUPER_ADMIN` / `OPERATOR` / `CUSTOMER_SERVICE` / `FINANCE` |
+| `name` | VARCHAR(64) | NOT NULL / — | 角色名称 |
+| `description` | VARCHAR(255) | NOT NULL / `''` | 角色说明 |
+| `builtin` | TINYINT | NOT NULL / `1` | v1 固定角色，禁止改码 / 删除 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_roles_code (code)`。仅约束 `users.role = ADMIN` 的管理员；`RBAC_ENABLED` 默认关（D26 / D33）。
+
+**`permissions`** — 权限点
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `code` | VARCHAR(96) | NOT NULL / — | UK `uk_permissions_code`；权限码，如 `admin:order:ship` |
+| `name` | VARCHAR(64) | NOT NULL / — | 权限名称 |
+| `module` | VARCHAR(32) | NOT NULL / — | 所属模块，如 `order` / `aftersale` / `merchant` |
+| `type` | VARCHAR(16) | NOT NULL / — | `API` / `MENU` / `BUTTON` |
+| `description` | VARCHAR(255) | NOT NULL / `''` | 权限说明 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_permissions_code (code)`。
+
+**`role_permissions`** — 角色与权限关联
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `role_id` | BIGINT | NOT NULL / — | 复合 PK；角色 ID |
+| `permission_id` | BIGINT | NOT NULL / — | 复合 PK；权限点 ID |
+
+索引：`PRIMARY KEY (role_id, permission_id)`、`KEY idx_role_permissions_permission (permission_id)`。无时间列。
+
+**`admin_user_roles`** — 管理员与角色关联
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL / — | 复合 PK；管理员用户 ID（`users.role = ADMIN`） |
+| `role_id` | BIGINT | NOT NULL / — | 复合 PK；角色 ID |
+
+索引：`PRIMARY KEY (user_id, role_id)`、`KEY idx_admin_user_roles_role (role_id)`。无时间列；V36 之前创建、没有角色行的历史管理员按 `SUPER_ADMIN` 处理。
+
+**`admin_invitations`** — 管理员邀请
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `token_hash` | CHAR(64) | NOT NULL / — | UK `uk_admin_invitation_token`；邀请 token 的 SHA-256 十六进制 |
+| `target_user_id` | BIGINT | NOT NULL / — | 被邀请的用户 ID |
+| `invited_by` | BIGINT | NOT NULL / — | 发起邀请的管理员 ID |
+| `approved_by` | BIGINT | NULL / NULL | 批准邀请的另一位管理员 ID |
+| `status` | VARCHAR(20) | NOT NULL / `'PENDING_APPROVAL'` | 邀请状态；一次性与过期由服务层校验 |
+| `expires_at` | DATETIME | NOT NULL / — | 过期时间 |
+| `approved_at` | DATETIME | NULL / NULL | 批准时间 |
+| `accepted_at` | DATETIME | NULL / NULL | 被邀请人接受时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_admin_invitation_token (token_hash)`、`KEY idx_admin_invitation_target (target_user_id, status)`、`KEY idx_admin_invitation_status (status)`。
+
+**`admin_audit_logs`** — 管理端操作审计（只追加）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `actor_user_id` | BIGINT | NOT NULL / — | 操作人用户 ID |
+| `actor_username` | VARCHAR(32) | NOT NULL / `''` | 操作人用户名快照 |
+| `action` | VARCHAR(64) | NOT NULL / — | 稳定动作码，如 `ORDER_SHIP` |
+| `target_type` | VARCHAR(32) | NOT NULL / `''` | 目标类型 |
+| `target_id` | BIGINT | NULL / NULL | 目标 ID；无具体目标时为空 |
+| `summary` | VARCHAR(255) | NOT NULL / `''` | 动作中文摘要 |
+| `result` | VARCHAR(16) | NOT NULL / — | `SUCCESS` / `FAILED` |
+| `error_message` | VARCHAR(512) | NOT NULL / `''` | 失败原因 |
+| `ip` | VARCHAR(64) | NOT NULL / `''` | 来源 IP |
+| `user_agent` | VARCHAR(512) | NOT NULL / `''` | 浏览器 UA |
+| `trace_id` | VARCHAR(64) | NOT NULL / `''` | 关联运行日志 traceId |
+| `detail` | TEXT | NULL / NULL | `method + URI + query`，不含请求体 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_audit_created (created_at)`、`KEY idx_audit_action (action, created_at)`、`KEY idx_audit_actor (actor_user_id, created_at)`、`KEY idx_audit_result (result, created_at)`。
+
+**`user_agent_preferences`** — 顾客客服偏好（买小购三开关）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL / — | PK；平台用户 ID |
+| `promotion_enabled` | TINYINT(1) | NOT NULL / `0` | 智能推广：默认关，用户主动开启 |
+| `web_search_enabled` | TINYINT(1) | NOT NULL / `1` | 联网搜索：默认开 |
+| `stream_enabled` | TINYINT(1) | NOT NULL / `0` | 流式输出：默认关 |
+| `last_promotion_date` | DATE | NULL / NULL | 上次智能推广日期（每天最多推荐一次） |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间（无 `created_at`） |
+
+索引：`PRIMARY KEY (user_id)`。没有行 = 未改过设置，读取时用默认值，不预建行。
+
+##### （2）商品与目录
+
+**`categories`** — 商品分类
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `parent_id` | BIGINT | NOT NULL / `0` | 父分类 ID，`0` 表示顶层 |
+| `name` | VARCHAR(32) | NOT NULL / — | 分类名称 |
+| `sort` | INT | NOT NULL / `0` | 排序值，越小越靠前 |
+| `status` | TINYINT | NOT NULL / `1` | `1` 启用 / `0` 停用 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_parent_id (parent_id)`。分类树整体缓存在 Redis（§3.6.2）。
+
+**`products`** — 商品
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `merchant_id` | BIGINT | NOT NULL / `1` | 所属商户；存量默认商户 `1`（平台自营） |
+| `category_id` | BIGINT | NOT NULL / — | 所属分类 |
+| `name` | VARCHAR(128) | NOT NULL / — | 商品名称 |
+| `brand` | VARCHAR(64) | NOT NULL / `''` | 品牌；空串表示未归类 |
+| `subtitle` | VARCHAR(255) | NOT NULL / `''` | 副标题 |
+| `main_image` | VARCHAR(512) | NOT NULL / `''` | 主图 URL |
+| `thumb_image` | VARCHAR(512) | NOT NULL / `''` | 400×400 列表缩略图；空串回落到 `main_image` |
+| `price` | DECIMAL(10,2) | NOT NULL / — | 汇总值：在售 SKU 最低价；真相在 `product_skus.price` |
+| `stock` | INT | NOT NULL / `0` | 汇总值：在售 SKU 库存之和；**库存真相在 `product_skus.stock`** |
+| `sales` | INT | NOT NULL / `0` | 汇总值：各 SKU 销量之和 |
+| `has_specs` | TINYINT | NOT NULL / `0` | `1` 多规格 / `0` 单规格；列表页据此显示「¥x 起」 |
+| `detail` | TEXT | NULL / NULL | 商品详情（HTML / Markdown 正文） |
+| `status` | TINYINT | NOT NULL / `0` | `1` 上架 / `0` 下架 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+| `archived_at` | DATETIME | NULL / NULL | 自动归档时间（长期下架）；归档商品对顾客不可见，可恢复 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_category_id (category_id)`、`KEY idx_status (status)`、`KEY idx_merchant_status (merchant_id, status, id)`、`KEY idx_products_brand_status (brand, status)`、`KEY idx_products_archive (status, archived_at, updated_at)`。`price / stock / sales` 是 SKU 的冗余汇总，只为列表分页与「¥x 起」展示，避免 join SKU 聚合（D9 / D27）。
+
+**`product_specs`** — 规格定义
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `product_id` | BIGINT | NOT NULL / — | 所属商品 |
+| `name` | VARCHAR(32) | NOT NULL / — | 规格名，如「款式」 |
+| `sort` | INT | NOT NULL / `0` | 排序，小的在前 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_product_id (product_id)`。
+
+**`product_spec_values`** — 规格候选值
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `spec_id` | BIGINT | NOT NULL / — | 所属规格 |
+| `value` | VARCHAR(64) | NOT NULL / — | 规格值，如「云宝」 |
+| `sort` | INT | NOT NULL / `0` | 排序，小的在前 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_spec_id (spec_id)`。规格值可改名 / 删除，所以订单侧必须快照 `spec_text`。
+
+**`product_skus`** — 商品 SKU（价格与库存真相）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `product_id` | BIGINT | NOT NULL / — | 所属商品 |
+| `spec_value_ids` | VARCHAR(255) | NOT NULL / `''` | 升序、逗号分隔的规格值 ID，如 `'11,12'`；空串 = 无规格商品的默认 SKU；写入前按数值排序去重 |
+| `spec_text` | VARCHAR(255) | NOT NULL / `''` | 规格展示文本，如「款式:云宝;颜色:白」；下单时快照 |
+| `price` | DECIMAL(10,2) | NOT NULL / — | 售价 |
+| `stock` | INT | NOT NULL / `0` | **库存真相**；Redis 预扣失败时以此为准 |
+| `sales` | INT | NOT NULL / `0` | 销量 |
+| `image` | VARCHAR(512) | NOT NULL / `''` | 规格图；空则回落商品主图 |
+| `thumb_image` | VARCHAR(512) | NOT NULL / `''` | 规格图缩略图；空串回落到 `image` |
+| `status` | TINYINT | NOT NULL / `1` | `1` 在售 / `0` 停用 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_product_specs (product_id, spec_value_ids)`、`KEY idx_product_id (product_id)`、`KEY idx_skus_status_stock (status, stock)`。唯一键顺带保证每个商品只有一条默认 SKU（`spec_value_ids = ''`）。
+
+**`product_price_history`** — 商品价格历史（智能推广降价信号）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID |
+| `sku_id` | BIGINT | NULL / NULL | SKU ID；商品级记录为 `NULL`，规格级带上 |
+| `price` | DECIMAL(10,2) | NOT NULL / — | 当时价格 |
+| `reason` | VARCHAR(32) | NOT NULL / — | `baseline`（存量基线）/ `update`（真实改价） |
+| `changed_at` | DATETIME | NOT NULL / — | 改价时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_product_time (product_id, changed_at)`。无 `created_at` / `updated_at`，只追加。
+
+**`product_questions`** — 商品提问
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID |
+| `user_id` | BIGINT | NOT NULL / — | 提问用户 |
+| `content` | VARCHAR(500) | NOT NULL / — | 提问内容 |
+| `answer_count` | INT | NOT NULL / `0` | 可见回答数（冗余，回答时递增） |
+| `status` | TINYINT | NOT NULL / `1` | `1` 展示 / `0` 管理端隐藏 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_product_status (product_id, status, id)`、`KEY idx_user (user_id)`。
+
+**`product_answers`** — 商品回答
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `question_id` | BIGINT | NOT NULL / — | 提问 ID |
+| `user_id` | BIGINT | NOT NULL / — | 回答用户（必须买过该商品） |
+| `content` | VARCHAR(500) | NOT NULL / — | 回答内容 |
+| `status` | TINYINT | NOT NULL / `1` | `1` 展示 / `0` 管理端隐藏 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_question_status (question_id, status, id)`、`KEY idx_user (user_id)`。
+
+**`reviews`** — 商品评价
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 评价人 |
+| `order_id` | BIGINT | NOT NULL / — | 订单 ID（校验用） |
+| `order_item_id` | BIGINT | NOT NULL / — | UK `uk_order_item`；订单项 ID，一个订单项只能评一次 |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID |
+| `merchant_id` | BIGINT | NOT NULL / `1` | 所属商户（下单时快照） |
+| `sku_id` | BIGINT | NOT NULL / — | SKU ID（仅供追溯） |
+| `rating` | TINYINT | NOT NULL / — | 评分 `1–5` 星 |
+| `content` | VARCHAR(500) | NOT NULL / `''` | 评价内容 |
+| `status` | TINYINT | NOT NULL / `1` | `1` 展示 / `0` 管理端隐藏 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_order_item (order_item_id)`、`KEY idx_product_status (product_id, status, created_at)`、`KEY idx_user (user_id)`、`KEY idx_merchant_status (merchant_id, status, created_at)`。
+
+**`user_favorites`** — 用户收藏
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 收藏时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_product (user_id, product_id)`、`KEY idx_user_created (user_id, created_at)`。重复收藏靠唯一键幂等。
+
+**`user_footprints`** — 用户浏览足迹
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID（按商品去重，不区分 SKU） |
+| `viewed_at` | DATETIME(3) | NOT NULL / `CURRENT_TIMESTAMP(3)` | 最近一次浏览时间（毫秒精度） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_product (user_id, product_id)`、`KEY idx_user_viewed (user_id, viewed_at, id)`。每个用户只保留最近 100 条。
+
+##### （3）购物车、订单、支付与物流
+
+**`cart_items`** — 购物车行
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 所属用户 |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID |
+| `sku_id` | BIGINT | NOT NULL / `0` | SKU ID；同一商品不同规格各占一行 |
+| `quantity` | INT | NOT NULL / — | 数量 |
+| `selected` | TINYINT | NOT NULL / `1` | `1` 勾选 / `0` 未勾选 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_sku (user_id, sku_id)`（V10 已删除旧的 `uk_user_product`）。重复加购走数量累加，不插新行。
+
+**`orders`** — 订单（核心聚合根）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增；订单 ID |
+| `order_no` | VARCHAR(32) | NOT NULL / — | UK `uk_order_no`；对外展示的订单号 |
+| `user_id` | BIGINT | NOT NULL / — | 下单用户 |
+| `merchant_id` | BIGINT | NOT NULL / `1` | 所属商户（按店拆单后一单一商户） |
+| `total_amount` | DECIMAL(10,2) | NOT NULL / — | 订单总额（**实付**） |
+| `original_amount` | DECIMAL(10,2) | NOT NULL / `0` | 优惠前商品总额 |
+| `discount_amount` | DECIMAL(10,2) | NOT NULL / `0` | 优惠金额 |
+| `refunded_amount` | DECIMAL(10,2) | NOT NULL / `0` | 累计已退金额；等于 `total_amount` 表示整单退完（D17） |
+| `user_coupon_id` | BIGINT | NULL / NULL | 使用的用户券 ID |
+| `coupon_name` | VARCHAR(64) | NOT NULL / `''` | 券名称快照（券退回后可能复用，历史订单不 join 用户券表） |
+| `status` | VARCHAR(16) | NOT NULL / — | 状态机见 `OrderStatus`：`CREATING` / `CREATE_FAILED` / `PENDING_PAYMENT` / `PAID` / `SHIPPED` / `COMPLETED` / `CANCELLED` / `REFUNDING` / `REFUNDED` / `AFTER_SALE` |
+| `status_before_refund` | VARCHAR(16) | NULL / NULL | 申请退款前的状态，仅 `REFUNDING` 期间有值，供驳回时恢复 |
+| `refund_reason` | VARCHAR(255) | NOT NULL / `''` | 旧整单退款原因 |
+| `refund_applied_at` | DATETIME | NULL / NULL | 退款申请时间 |
+| `refund_handled_at` | DATETIME | NULL / NULL | 退款处理时间（同意 / 驳回） |
+| `create_error` | VARCHAR(200) | NOT NULL / `''` | 异步补账失败原因（`CREATE_FAILED` 时非空） |
+| `create_attempts` | INT | NOT NULL / `0` | 扫描重投次数 |
+| `tracking_no` | VARCHAR(64) | NOT NULL / `''` | 物流单号 |
+| `receiver` | VARCHAR(32) | NOT NULL / — | 收货人（下单快照） |
+| `phone` | VARCHAR(20) | NOT NULL / — | 联系电话（下单快照） |
+| `address` | VARCHAR(255) | NOT NULL / — | 完整收货地址（下单快照，D8） |
+| `paid_at` | DATETIME | NULL / NULL | 支付时间 |
+| `shipped_at` | DATETIME | NULL / NULL | 发货时间 |
+| `completed_at` | DATETIME | NULL / NULL | 完成时间 |
+| `cancelled_at` | DATETIME | NULL / NULL | 取消时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_order_no (order_no)`、`KEY idx_user_id (user_id)`、`KEY idx_status (status)`、`KEY idx_merchant_status (merchant_id, status, id)`、`KEY idx_orders_merchant_paid (merchant_id, paid_at)`、`KEY idx_orders_merchant_created (merchant_id, created_at)`、`KEY idx_orders_status_created (status, created_at)`、`KEY idx_orders_paid_at (paid_at)`、`KEY idx_orders_created_at (created_at)`。所有索引都跟真实查询走（商家统计、超时 / 补账扫描、报表聚合）。
+
+**`order_items`** — 订单项（下单快照）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `order_id` | BIGINT | NOT NULL / — | 所属订单 |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID（仅供追溯，展示不 join 当前商品） |
+| `sku_id` | BIGINT | NOT NULL / `0` | SKU ID（仅供追溯） |
+| `product_name` | VARCHAR(128) | NOT NULL / — | 商品名快照 |
+| `product_image` | VARCHAR(512) | NOT NULL / `''` | 主图快照 |
+| `spec_text` | VARCHAR(255) | NOT NULL / `''` | 规格快照，如「颜色:黑色」 |
+| `unit_price` | DECIMAL(10,2) | NOT NULL / — | 单价快照 |
+| `quantity` | INT | NOT NULL / — | 数量 |
+| `subtotal` | DECIMAL(10,2) | NOT NULL / — | 小计 = `unit_price × quantity` |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_order_id (order_id)`。
+
+**`payments`** — 支付流水
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `payment_no` | VARCHAR(32) | NOT NULL / — | UK `uk_payment_no`；对外展示的支付流水号 |
+| `order_id` | BIGINT | NOT NULL / — | UK `uk_order_id`；对应订单，一单最多一条成功支付流水 |
+| `order_no` | VARCHAR(32) | NOT NULL / — | 订单号冗余，排查时不用 join |
+| `user_id` | BIGINT | NOT NULL / — | 付款用户 |
+| `amount` | DECIMAL(10,2) | NOT NULL / — | 支付金额 |
+| `method` | VARCHAR(16) | NOT NULL / — | `MOCK` / `ALIPAY` / `WECHAT` |
+| `status` | VARCHAR(16) | NOT NULL / — | `SUCCESS` / `REFUNDED` |
+| `paid_at` | DATETIME | NOT NULL / — | 支付时间 |
+| `refunded_at` | DATETIME | NULL / NULL | 退款时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_payment_no (payment_no)`、`UNIQUE KEY uk_order_id (order_id)`、`KEY idx_user_id (user_id)`。`uk_order_id` 是并发重复支付的最后一道闸，业务状态机在前、唯一键兜底。
+
+**`shipments`** — 虚拟物流运单（一单一运单）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `order_id` | BIGINT | NOT NULL / — | UK `uk_order_id`；订单 ID |
+| `tracking_no` | VARCHAR(64) | NOT NULL / `''` | 快递单号 |
+| `carrier` | VARCHAR(32) | NOT NULL / `''` | 虚拟快递公司 |
+| `courier_name` | VARCHAR(32) | NOT NULL / `''` | 虚拟快递员 |
+| `courier_phone` | VARCHAR(20) | NOT NULL / `''` | 虚拟快递员电话 |
+| `origin_name` | VARCHAR(64) | NOT NULL / `''` | 虚拟发货仓 |
+| `origin_lng` | DECIMAL(10,6) | NOT NULL / `0` | 发货仓经度 |
+| `origin_lat` | DECIMAL(10,6) | NOT NULL / `0` | 发货仓纬度 |
+| `status` | VARCHAR(32) | NOT NULL / — | `PICKED_UP` / `IN_TRANSIT` / `OUT_FOR_DELIVERY` / `DELIVERED` / `CANCELLED` |
+| `shipped_at` | DATETIME | NOT NULL / — | 发货时间 |
+| `eta` | DATETIME | NOT NULL / — | 预计送达 = 模拟实际送达时间 |
+| `delivered_at` | DATETIME | NULL / NULL | 实际送达时间（到点写 `eta`） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_order_id (order_id)`、`KEY idx_status_eta (status, eta)`。演示用确定性模拟，不接真实快递（D19）。
+
+##### （4）售后
+
+**`after_sales`** — 售后单
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `after_sale_no` | VARCHAR(32) | NOT NULL / — | UK `uk_after_sale_no`；售后单号 |
+| `order_id` | BIGINT | NOT NULL / — | 订单 ID；一个订单可有多条售后（D16） |
+| `order_no` | VARCHAR(32) | NOT NULL / `''` | 订单号快照 |
+| `user_id` | BIGINT | NOT NULL / — | 申请顾客 |
+| `merchant_id` | BIGINT | NOT NULL / — | 所属商户（审核方） |
+| `type` | VARCHAR(20) | NOT NULL / — | `REFUND_ONLY` 仅退款 / `RETURN_REFUND` 退货退款 |
+| `status` | VARCHAR(24) | NOT NULL / — | `PENDING_REVIEW` / `WAITING_RETURN` / `RETURN_SHIPPED` / `REFUNDED` / `REJECTED` / `CANCELLED` |
+| `reason_code` | VARCHAR(32) | NOT NULL / `''` | 原因字典 code |
+| `reason_text` | VARCHAR(200) | NOT NULL / `''` | 补充说明 |
+| `evidence_images` | VARCHAR(1000) | NOT NULL / `''` | 凭证图片 URL 的 JSON 数组文本 |
+| `apply_amount` | DECIMAL(10,2) | NOT NULL / `0` | 申请时估算退款额（优惠等比分摊） |
+| `refund_amount` | DECIMAL(10,2) | NOT NULL / `0` | 实际退款额（执行时定稿，含尾差） |
+| `reject_reason` | VARCHAR(255) | NOT NULL / `''` | 驳回理由 |
+| `return_tracking_no` | VARCHAR(64) | NOT NULL / `''` | 买家退货单号 |
+| `return_carrier` | VARCHAR(32) | NOT NULL / `''` | 买家退货快递公司 |
+| `review_deadline` | DATETIME | NULL / NULL | 商家审核截止时间（超时自动同意） |
+| `reviewed_at` | DATETIME | NULL / NULL | 审核时间（同意 / 驳回） |
+| `shipped_back_at` | DATETIME | NULL / NULL | 买家寄回时间 |
+| `received_at` | DATETIME | NULL / NULL | 商家确认收货时间 |
+| `refunded_at` | DATETIME | NULL / NULL | 退款完成时间 |
+| `cancelled_at` | DATETIME | NULL / NULL | 买家撤销时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_after_sale_no (after_sale_no)`、`KEY idx_after_sale_user (user_id, created_at)`、`KEY idx_after_sale_merchant (merchant_id, status, created_at)`、`KEY idx_after_sale_status (status, review_deadline)`、`KEY idx_after_sale_return (status, shipped_back_at)`、`KEY idx_after_sale_order (order_id)`、`KEY idx_after_sale_refunded (refunded_at)`、`KEY idx_after_sale_created (created_at)`。状态机：`PENDING_REVIEW` 同意（仅退款）→ `REFUNDED`；同意（退货退款）→ `WAITING_RETURN` → 买家填单号 → `RETURN_SHIPPED` → 商家确认收货 → `REFUNDED`；驳回 → `REJECTED`（可再次申请）；买家撤销 → `CANCELLED`。
+
+**`after_sale_items`** — 售后单明细（支持按项 / 按数量部分退款）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `after_sale_id` | BIGINT | NOT NULL / — | 售后单 ID |
+| `order_item_id` | BIGINT | NOT NULL / — | 订单项 ID |
+| `product_id` | BIGINT | NOT NULL / — | 商品 ID（快照） |
+| `sku_id` | BIGINT | NOT NULL / — | SKU ID |
+| `product_name` | VARCHAR(128) | NOT NULL / `''` | 商品名快照 |
+| `product_image` | VARCHAR(512) | NOT NULL / `''` | 图片快照 |
+| `spec_text` | VARCHAR(255) | NOT NULL / `''` | 规格快照 |
+| `unit_price` | DECIMAL(10,2) | NOT NULL / `0` | 单价快照 |
+| `quantity` | INT | NOT NULL / — | 退款数量 |
+| `refund_amount` | DECIMAL(10,2) | NOT NULL / `0` | 该项实际退款额（含分摊与尾差） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_after_sale_item (after_sale_id, order_item_id)`、`KEY idx_after_sale_item_order_item (order_item_id)`。唯一键防止同一订单项在同一售后单里重复计入。
+
+**`after_sale_reasons`** — 售后原因字典（平台维护）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `code` | VARCHAR(32) | NOT NULL / — | UK `uk_after_sale_reason_code`；稳定编码 |
+| `label` | VARCHAR(64) | NOT NULL / — | 展示名称 |
+| `sort` | INT | NOT NULL / `0` | 排序（小的在前） |
+| `status` | TINYINT | NOT NULL / `1` | `1` 启用 / `0` 停用 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_after_sale_reason_code (code)`。预置 `QUALITY` / `NOT_AS_DESCRIBED` / `DAMAGED` / `WRONG_ITEM` / `NO_LONGER_NEEDED` / `OTHER`。
+
+##### （5）优惠券
+
+**`coupons`** — 优惠券模板
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `merchant_id` | BIGINT | NULL / NULL | 所属商户；`NULL` = 平台券 |
+| `name` | VARCHAR(64) | NOT NULL / — | 券名称 |
+| `discount_type` | VARCHAR(16) | NOT NULL / `'AMOUNT'` | `AMOUNT` 满减 / `RATE` 折扣 |
+| `threshold_amount` | DECIMAL(10,2) | NOT NULL / `0` | 满多少可用 |
+| `discount_amount` | DECIMAL(10,2) | NOT NULL / — | 满减金额（`AMOUNT` 时生效） |
+| `discount_rate` | DECIMAL(4,2) | NULL / NULL | 折扣率，如 `0.70` 表示 7 折；仅 `RATE` 有效 |
+| `total_count` | INT | NOT NULL / — | 发放总量 |
+| `claimed_count` | INT | NOT NULL / `0` | 已领取数 |
+| `valid_from` | DATETIME | NOT NULL / — | 可领取 / 可使用开始时间 |
+| `valid_to` | DATETIME | NOT NULL / — | 可领取 / 可使用结束时间 |
+| `status` | TINYINT | NOT NULL / `1` | `1` 可领 / `0` 停用 |
+| `visible` | TINYINT | NOT NULL / `1` | `1` 领券中心展示 / `0` 内部券（签到宝箱专用，D51） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_status_valid (status, valid_to)`、`KEY idx_merchant_status (merchant_id, status)`。
+
+**`user_coupons`** — 用户优惠券（领取时快照）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `coupon_id` | BIGINT | NOT NULL / — | 券模板 ID |
+| `merchant_id` | BIGINT | NULL / NULL | 领取时的商户快照；`NULL` = 平台券 |
+| `source` | VARCHAR(16) | NOT NULL / `'CLAIM'` | `CLAIM` 领券中心 / `LOTTERY` 抽奖 |
+| `source_id` | BIGINT | NOT NULL / `0` | 来源业务 ID；抽奖为抽奖记录 ID |
+| `coupon_name` | VARCHAR(64) | NOT NULL / — | 领取时的券名称快照 |
+| `discount_type` | VARCHAR(16) | NOT NULL / `'AMOUNT'` | 领取时的类型快照 |
+| `threshold_amount` | DECIMAL(10,2) | NOT NULL / — | 领取时的门槛快照 |
+| `discount_amount` | DECIMAL(10,2) | NOT NULL / — | 领取时的减免快照 |
+| `discount_rate` | DECIMAL(4,2) | NULL / NULL | 领取时的折扣率快照 |
+| `valid_from` | DATETIME | NOT NULL / — | 领取时的有效期开始快照 |
+| `valid_to` | DATETIME | NOT NULL / — | 领取时的有效期结束快照 |
+| `status` | VARCHAR(16) | NOT NULL / `'UNUSED'` | `UNUSED` / `USED` / `EXPIRED` |
+| `used_order_id` | BIGINT | NULL / NULL | 使用它的订单 ID |
+| `used_at` | DATETIME | NULL / NULL | 使用时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_coupon_source (user_id, coupon_id, source, source_id)`、`UNIQUE KEY uk_used_order (used_order_id)`、`KEY idx_user_status (user_id, status, valid_to)`、`KEY idx_user_merchant (user_id, merchant_id, status)`。`uk_user_coupon_source` 允许领券中心与抽奖各持一张（D45）；`uk_used_order` 保证一张订单最多用一张券（MySQL 唯一索引允许多个 `NULL`）。
+
+##### （6）客服、智能体动作与通知
+
+**`conversations`** — 顾客与商家会话（一店一客一会话）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `customer_user_id` | BIGINT | NOT NULL / — | 顾客用户 ID |
+| `merchant_id` | BIGINT | NOT NULL / — | 店铺 ID |
+| `last_message_id` | BIGINT | NULL / NULL | 最后一条消息 ID；空会话为 `NULL` |
+| `last_message_preview` | VARCHAR(200) | NOT NULL / `''` | 会话列表预览 |
+| `last_message_at` | DATETIME | NULL / NULL | 最后消息时间，列表排序用 |
+| `customer_unread` | INT | NOT NULL / `0` | 顾客未读数 |
+| `merchant_unread` | INT | NOT NULL / `0` | 商家未读数 |
+| `customer_last_read_message_id` | BIGINT | NOT NULL / `0` | 顾客已读指针，只前进 |
+| `merchant_last_read_message_id` | BIGINT | NOT NULL / `0` | 商家已读指针，只前进 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_customer_merchant (customer_user_id, merchant_id)`、`KEY idx_customer_activity (customer_user_id, last_message_at)`、`KEY idx_merchant_activity (merchant_id, last_message_at)`。未读与已读指针避免每次 count 消息表。
+
+**`messages`** — 聊天消息（只追加）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `conversation_id` | BIGINT | NOT NULL / — | 会话 ID |
+| `sender_user_id` | BIGINT | NOT NULL / — | 发送者用户 ID；`AGENT` / `SYSTEM` 消息记发起顾客 |
+| `sender_type` | VARCHAR(16) | NOT NULL / — | `CUSTOMER` / `MERCHANT` / `AGENT` / `SYSTEM` |
+| `content_type` | VARCHAR(16) | NOT NULL / — | `TEXT` / `IMAGE` / `PRODUCT` / `ORDER` / `ORDER_CONFIRM` |
+| `content` | VARCHAR(2000) | NOT NULL / `''` | 文本、图片 URL 或卡片标题快照 |
+| `card_data` | TEXT | NULL / NULL | 商品 / 订单卡片 JSON 快照；非卡片为 `NULL` |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_conversation (conversation_id, id)`。卡片内容冻结快照，不回查商品 / 订单当前值。
+
+**`agent_sessions`** — 买小购会话归属
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 平台用户 ID |
+| `session_id` | VARCHAR(64) | NOT NULL / — | UK `uk_session_id`；买小购会话 ID（UUID） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `last_active_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 最近活跃时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_session_id (session_id)`、`KEY idx_user (user_id)`。删除会话时一并清理（D54）；agent 侧消息存 Mongo，不在本库。
+
+**`agent_actions`** — 客服智能体动作 / 待确认快照
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `action_no` | VARCHAR(32) | NOT NULL / — | UK `uk_action_no`；对外动作号 |
+| `user_id` | BIGINT | NOT NULL / — | 发起用户 |
+| `session_id` | VARCHAR(64) | NOT NULL / `''` | 客服会话 ID |
+| `target_id` | BIGINT | NULL / NULL | 关联业务对象（如订单 ID） |
+| `type` | VARCHAR(32) | NOT NULL / — | `CREATE_ORDER` / `APPLY_REFUND` / `URGE_SHIPMENT` / `URGE_REFUND` / `ORDER_WATCH` |
+| `status` | VARCHAR(32) | NOT NULL / — | 动作状态机：`PENDING_CONFIRM` / `EXECUTING` / `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED`；`ORDER_WATCH` 另有 `PENDING`（等待订单事件） |
+| `payload_json` | TEXT | NOT NULL / — | 服务端执行快照（浏览器与模型均不可改） |
+| `summary_json` | TEXT | NOT NULL / — | 确认卡片展示快照 |
+| `result_json` | TEXT | NULL / NULL | 执行结果 JSON |
+| `error_message` | VARCHAR(255) | NOT NULL / `''` | 失败原因 |
+| `expires_at` | DATETIME | NOT NULL / — | 确认截止时间 |
+| `confirmed_at` | DATETIME | NULL / NULL | 用户确认时间 |
+| `executed_at` | DATETIME | NULL / NULL | 执行完成时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_action_no (action_no)`、`KEY idx_user_status (user_id, status)`、`KEY idx_target (user_id, type, target_id, status)`、`KEY idx_session (session_id, id)`。确认接口只收 `action_no`，只按 `payload_json` 执行（D57）；`URGE_SHIPMENT` / `URGE_REFUND` 已改为免确认直接通知商家，旧待确认草稿由 V49 作废。
+
+**`notifications`** — 站内通知
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 接收人 `users.id` |
+| `type` | VARCHAR(40) | NOT NULL / — | `ORDER_PAID` / `AFTER_SALE_APPLIED` / `AFTER_SALE_RESULT` / `MERCHANT_APPLY` / `AGENT_EVAL_DONE` 等 |
+| `title` | VARCHAR(120) | NOT NULL / — | 标题 |
+| `content` | VARCHAR(500) | NOT NULL / `''` | 正文 |
+| `link` | VARCHAR(255) | NOT NULL / `''` | 点击跳转的前端路由 |
+| `biz_key` | VARCHAR(120) | NULL / NULL | 业务幂等键（同一接收人 + 键只插一次） |
+| `read_at` | DATETIME | NULL / NULL | 已读时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_notification_user_biz (user_id, biz_key)`、`KEY idx_notification_user_read (user_id, read_at, created_at)`。
+
+##### （7）活动、抽奖与签到
+
+**`activities`** — 平台活动主表（V40 建为 `lottery_activities`，V42 改名）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `type` | VARCHAR(32) | NOT NULL / `'LOTTERY'` | 活动类型；抽奖是第一种类型 |
+| `name` | VARCHAR(100) | NOT NULL / — | 活动名称 |
+| `description` | VARCHAR(255) | NOT NULL / `''` | 活动卡片副标题 |
+| `primary_color` | VARCHAR(16) | NOT NULL / `'#e8638f'` | 活动主色调 |
+| `cover_image` | VARCHAR(255) | NOT NULL / `''` | 活动封面图 URL |
+| `status` | TINYINT | NOT NULL / `1` | `1` 进行中 / `2` 已结束 |
+| `start_at` | DATETIME | NOT NULL / — | 开始时间 |
+| `end_at` | DATETIME | NULL / NULL | 结束时间；`NULL` 表示无限期（D47） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_status_end (status, end_at)`、`KEY idx_type_start (type, start_at)`。
+
+**`lottery_prizes`** — 抽奖奖项
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `activity_id` | BIGINT | NOT NULL / — | 所属活动 |
+| `name` | VARCHAR(100) | NOT NULL / — | 奖项名称 |
+| `image` | VARCHAR(255) | NOT NULL / `''` | 奖品实物图 URL；空串用优惠券图标兜底 |
+| `level` | INT | NOT NULL / `1` | 奖项等级（仅展示） |
+| `weight` | INT | NOT NULL / `1` | 中奖权重，越大越容易中（D40） |
+| `prize_type` | VARCHAR(16) | NOT NULL / `'PHYSICAL'` | `COUPON` 优惠券 / `PHYSICAL` 实物 |
+| `coupon_id` | BIGINT | NULL / NULL | 券类奖品关联的券模板 ID |
+| `stock` | INT | NOT NULL / — | **初始**库存；实时剩余以 Redis 奖池 `SCARD` 为准（D38） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_activity (activity_id)`。
+
+**`lottery_draw_records`** — 抽奖记录（每次一条，含谢谢参与）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `activity_id` | BIGINT | NOT NULL / — | 活动 ID |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `draw_date` | DATE | NOT NULL / — | 抽奖日期（每人每天一次） |
+| `draw_no` | INT | NOT NULL / `1` | 当天第几次抽奖，`1` 为基础机会（V46） |
+| `prize_id` | BIGINT | NULL / NULL | 奖项 ID；`NULL` 表示谢谢参与 |
+| `prize_code` | VARCHAR(64) | NULL / NULL | UK `uk_prize_code`；奖券码 `LOT-{prizeId}-{seq}`；谢谢参与为 `NULL` |
+| `result` | VARCHAR(16) | NOT NULL / — | `WIN` / `THANKS` |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_activity_user_day_no (activity_id, user_id, draw_date, draw_no)`、`UNIQUE KEY uk_prize_code (prize_code)`、`KEY idx_activity_prize (activity_id, prize_id)`。资格唯一键是并发资格判断的最终兜底（D42 / D50）；`uk_prize_code` 防重复发奖。
+
+**`lottery_prize_claims`** — 实物奖品领取单
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `draw_record_id` | BIGINT | NOT NULL / — | UK `uk_draw_record`；中奖记录 ID |
+| `activity_id` | BIGINT | NOT NULL / — | 活动 ID |
+| `prize_id` | BIGINT | NOT NULL / — | 奖项 ID |
+| `user_id` | BIGINT | NOT NULL / — | 中奖用户 |
+| `status` | VARCHAR(24) | NOT NULL / `'PENDING_ADDRESS'` | `PENDING_ADDRESS` 待填地址 / `PENDING_SHIPMENT` 待发货 / `SHIPPED` 已发货 |
+| `receiver_name` | VARCHAR(32) | NOT NULL / `''` | 收货人快照 |
+| `receiver_phone` | VARCHAR(20) | NOT NULL / `''` | 收货电话快照 |
+| `receiver_address` | VARCHAR(255) | NOT NULL / `''` | 完整收货地址快照 |
+| `tracking_no` | VARCHAR(64) | NOT NULL / `''` | 快递单号 |
+| `shipped_at` | DATETIME | NULL / NULL | 发货时间 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_draw_record (draw_record_id)`、`KEY idx_activity_status (activity_id, status)`、`KEY idx_user (user_id)`。实物奖品独立领取单，不塞进 `orders`（D44）。
+
+**`user_lottery_chances`** — 用户额外抽奖次数余额
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `user_id` | BIGINT | NOT NULL / — | PK；用户 ID |
+| `balance` | INT | NOT NULL / `0` | 剩余额外抽奖次数 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间（无 `created_at`） |
+
+索引：`PRIMARY KEY (user_id)`。扣减用条件更新 `balance >= 1` 防超发（D50）。
+
+**`checkin_records`** — 签到记录（签到事实源）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `sign_date` | DATE | NOT NULL / — | 签到日期 |
+| `energy` | INT | NOT NULL / — | 当次签到获得的能量（工作日 10 / 周末 20） |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_date (user_id, sign_date)`。Redis 签到 Bitmap 丢失时从这里重建（D48）。
+
+**`checkin_chests`** — 签到宝箱配置
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `level` | INT | NOT NULL / — | UK `uk_level`；宝箱档位 `1–5` |
+| `energy_threshold` | INT | NOT NULL / — | 解锁所需本月能量 |
+| `enabled` | TINYINT | NOT NULL / `1` | `1` 启用 / `0` 停用 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_level (level)`。默认 5 档门槛：50 / 100 / 150 / 200 / 300。
+
+**`checkin_chest_rewards`** — 签到宝箱奖励配置
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `chest_id` | BIGINT | NOT NULL / — | 宝箱配置 ID |
+| `reward_type` | VARCHAR(32) | NOT NULL / — | `COUPON` 优惠券 / `LOTTERY_CHANCE` 抽奖机会 |
+| `coupon_id` | BIGINT | NULL / NULL | `reward_type = COUPON` 时的券模板 ID |
+| `amount` | INT | NOT NULL / `1` | 券张数或抽奖次数 |
+
+索引：`PRIMARY KEY (id)`、`KEY idx_chest (chest_id)`。无时间列。
+
+**`checkin_chest_claims`** — 签到宝箱领取记录
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `user_id` | BIGINT | NOT NULL / — | 用户 ID |
+| `claim_month` | CHAR(7) | NOT NULL / — | 所属月份 `yyyy-MM` |
+| `chest_id` | BIGINT | NOT NULL / — | 宝箱配置 ID |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间（无 `updated_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_user_month_chest (user_id, claim_month, chest_id)`、`KEY idx_user_month (user_id, claim_month)`。唯一键防重复领取（D51）。
+
+##### （8）商家与平台内容
+
+**`merchants`** — 商户 / 店铺
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增；`1` = 平台自营默认商户 |
+| `name` | VARCHAR(64) | NOT NULL / — | UK `uk_name`；店铺名 |
+| `logo` | VARCHAR(512) | NOT NULL / `''` | 店铺 Logo URL |
+| `description` | VARCHAR(500) | NOT NULL / `''` | 店铺简介 |
+| `contact_name` | VARCHAR(32) | NOT NULL / — | 联系人 |
+| `contact_phone` | VARCHAR(20) | NOT NULL / — | 联系电话 |
+| `ship_province` | VARCHAR(32) | NOT NULL / `''` | 发货地址-省 |
+| `ship_city` | VARCHAR(32) | NOT NULL / `''` | 发货地址-市 |
+| `ship_district` | VARCHAR(32) | NOT NULL / `''` | 发货地址-区县 |
+| `ship_address` | VARCHAR(128) | NOT NULL / `''` | 发货地址-详细 |
+| `ship_lng` | DECIMAL(10,6) | NULL / NULL | 发货地经度；未设置时回退虚拟转运中心 |
+| `ship_lat` | DECIMAL(10,6) | NULL / NULL | 发货地纬度 |
+| `status` | VARCHAR(16) | NOT NULL / `'PENDING'` | `PENDING` / `ACTIVE` / `REJECTED` / `DISABLED` |
+| `owner_user_id` | BIGINT | NULL / NULL | UK `uk_owner`；店主用户；默认商户为 `NULL` |
+| `reject_reason` | VARCHAR(255) | NOT NULL / `''` | 驳回原因 |
+| `created_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP` | 创建时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_name (name)`、`UNIQUE KEY uk_owner (owner_user_id)`、`KEY idx_status (status)`。默认商户 `1` 只能由平台管理员管理，不允许审核、禁用或转让。
+
+**`platform_policy`** — 平台政策正文（MySQL 为事实源）
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `policy_key` | VARCHAR(64) | NOT NULL / — | UK `uk_platform_policy_key`；政策短标识，如 `terms` / `privacy` / `refund` / `merchant` |
+| `title` | VARCHAR(255) | NOT NULL / — | 标题 |
+| `category` | VARCHAR(64) | NOT NULL / — | 分类 |
+| `version` | VARCHAR(32) | NOT NULL / `'1.0'` | 版本号 |
+| `status` | VARCHAR(16) | NOT NULL / `'ACTIVE'` | 状态 |
+| `content_md` | MEDIUMTEXT | NOT NULL / — | 完整 Markdown 原文 |
+| `effective_at` | DATETIME | NULL / NULL | 生效时间 |
+| `updated_at` | DATETIME | NOT NULL / `CURRENT_TIMESTAMP ON UPDATE` | 更新时间（无 `created_at`） |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_platform_policy_key (policy_key)`。字符集排序规则 `utf8mb4_0900_ai_ci`；Milvus 只做章节语义召回。
+
+**`platform_policy_section`** — 平台政策章节
+
+| 列 | 类型 | 可空 / 默认 | 约束与说明 |
+|---|---|---|---|
+| `id` | BIGINT | NOT NULL / — | PK，自增 |
+| `policy_id` | BIGINT | NOT NULL / — | 所属政策 ID |
+| `section_no` | INT | NOT NULL / — | 章节序号 |
+| `heading` | VARCHAR(255) | NOT NULL / — | 章节标题 |
+| `content` | TEXT | NOT NULL / — | 章节正文 |
+
+索引：`PRIMARY KEY (id)`、`UNIQUE KEY uk_platform_policy_section (policy_id, section_no)`、`KEY idx_platform_policy_section_policy (policy_id)`。无时间列；字符集排序规则 `utf8mb4_0900_ai_ci`。
+
+**跨域约束补充**：
+
+- 关键唯一键清单：`uk_order_no`、`payments.uk_order_id`、`uk_user_coupon_source`、`uk_activity_user_day_no`、
+  `uk_prize_code`、`uk_notification_user_biz`、`uk_user_sku`、`uk_after_sale_no`、`uk_after_sale_item`、
+  `uk_order_item`、`uk_draw_record` —— 应用层校验负责体验，唯一键负责最终正确性。
+- 商品物理清理前检查订单 / 售后 / 评价 / 问答 / 收藏 / 足迹等引用（D30）；有引用只能下架或归档。
+
+#### 3.6.2 Redis：key 目录、值结构与失效策略
+
+**通用约定**：
+
+- 客户端为 `StringRedisTemplate`，所有值按 UTF-8 字符串存储；下文的 Hash 是 field / value 均为字符串的字典，
+  Bitmap 是对 String 值做 `SETBIT` / `GETBIT`，Set 成员全部存字符串。
+- 连接共用实例：开发环境 db0，测试环境 db1（`SPRING_DATA_REDIS_DATABASE=1`）；key 统一以 `its-my-go:` 开头，
+  与同实例的其他项目隔离。**所有 key 必须带 TTL**（实例策略 `--volatile-lru`）。
+- 缓存一律 Cache-Aside（`RedisCacheHelper`）：读未命中时抢 `{key}:loading` 锁（`RedisLock`，5 秒），
+  锁内双重检查后回源，写回 `SET key JSON EX ttl` 并加 **±20% TTL 抖动**；未抢到锁的线程自旋 10 次 × 50ms，
+  仍等不到则本次直接回源；坏 JSON 删除后当未命中处理；更新数据库后调用 `evict` **删除缓存而不是更新缓存**。
+- 分布式锁 `RedisLock` 的值结构固定：Hash，`field = "{实例UUID}:{线程ID}"`，`value = 重入次数`（整数）；
+  `ACQUIRE` Lua 对不存在的 key `HSET field 1 + PEXPIRE ttlMs`，同持有者 `HINCRBY +1 + PEXPIRE`，否则失败；
+  `RELEASE` Lua `HINCRBY -1`，减到 `≤ 0` 才 `DEL`。可重入、无看门狗，TTL 必须远大于一次业务耗时。
+- 多步写入一律用 Lua 把「写值 + 设过期」放进一次执行（库存预扣、角标重建、限流 `INCR + EXPIRE`、
+  签到 `SETBIT + EXPIRE`、奖池 / 名单 `SADD + EXPIRE`、锁的 `HSET + PEXPIRE`）。
+
+**（1）缓存与基础数据**
+
+| Key 模式 | 类型与值结构 | TTL | 读写、失效与降级 |
+|---|---|---|---|
+| `its-my-go:product:{id}` | String（JSON：`Product` 实体，含装配字段 `specs[]`、`skus[]`）。示例：`{"id":101,"merchantId":1,"categoryId":3,"name":"奔图 P2500","brand":"奔图","subtitle":"","mainImage":"/its-my-go-product-images/products/101.png","thumbImage":"...","price":999.00,"stock":28,"sales":12,"hasSpecs":1,"detail":"...","status":1,"archivedAt":null,"createdAt":"2026-12-01T10:00:00","updatedAt":"2026-12-01T10:00:00","specs":[{"id":11,"productId":101,"name":"颜色","sort":0,"values":[{"id":21,"specId":11,"value":"白","sort":0}]}],"skus":[{"id":201,"productId":101,"specValueIds":"21","specText":"颜色:白","price":999.00,"stock":28,"sales":12,"image":"","thumbImage":"","status":1}]}`。缓存中的 `stock` 会滞后，读路径用库存 key 的实时值覆盖返回副本，不回写缓存（示例只列主要字段，实际为完整 `Product` 及其 `specs[]` / `skus[]` 的 Jackson 序列化，嵌套对象同样带 `createdAt` / `updatedAt`） | 10 分钟 ±20% | 商品详情 Cache-Aside；编辑 / 上架 / 下架 / 删除后 `evict`。缓存故障直接回源，不影响正确性；未命中前会先过布隆过滤器 |
+| `its-my-go:category:tree` | String（JSON：`CategoryNode[]` 数组，节点含 `children` 递归）。示例：`[{"id":1,"parentId":0,"name":"办公设备","sort":10,"status":1,"children":[{"id":3,"parentId":1,"name":"打印机","sort":1,"status":1,"children":[]}]}]` | 30 分钟 ±20% | 启用分类的整棵树；增删改分类后 `evict`，TTL 兜底 |
+| `its-my-go:bloom:product` | Bitmap：`2^20` 位（128 KiB），对商品 ID 做 6 个 MurmurHash3 哈希定位；值为位图本身，非 JSON。`mayContain(id)` 读 6 个 `GETBIT`，全为 1 才「可能存在」 | 7 天，每次 `add` 通过 Lua 同时 `SETBIT` 并 `EXPIRE` 续期 | 商品 ID 布隆过滤器，防缓存穿透；启动时从 MySQL 预热；每天 04:17 全量重建：先写临时 key `its-my-go:bloom:product:rebuilding`，完成后 `RENAME` 原子切换，避免重建窗口把全部商品判为不存在；新建商品立即 `add` |
+| `its-my-go:auth:user:{userId}` | String（JSON：`AuthSnapshot`）。示例：`{"userId":1001,"username":"alice","status":1,"role":"CUSTOMER","merchantId":null,"merchantName":"","merchantStatus":""}`。字段类型：`userId:long`、`username:string`、`status:int`（1 正常 / 0 禁用）、`role:string`（CUSTOMER / MERCHANT / ADMIN）、`merchantId:long\|null`、`merchantName:string`、`merchantStatus:string` | 60 秒 ±20% | 每请求的授权快照；用户禁用 / 角色变更 / 商户审核或禁用后主动 `evict`，60 秒是兜底（D10）。用户不存在时不写负缓存；`MERCHANT` 且店铺非 `ACTIVE` 时降级为 `CUSTOMER` |
+| `its-my-go:rbac:perm:{adminUserId}` | String（CSV：权限码列表）。示例：`"admin:dashboard:view,admin:order:view"`；无权限时为 `""` | 60 秒 | 管理员权限码集合；权限变更后 `evict` |
+| `its-my-go:rbac:roles:{adminUserId}` | String（CSV：角色码列表）。示例：`"SUPER_ADMIN"`；无角色时 `""` | 60 秒 | 管理员角色码；权限变更后 `evict` |
+| `its-my-go:rbac:all-permissions` | String（CSV：全量权限码）。示例：`"admin:dashboard:view,admin:order:view,..."` | 5 分钟 | RBAC 关闭时管理员视为拥有全部权限码，从该 key 取；低频读 |
+
+**（2）库存、购物车与下单**
+
+| Key 模式 | 类型与值结构 | TTL | 读写、失效与降级 |
+|---|---|---|---|
+| `its-my-go:stock:sku:{skuId}` | String（十进制整数，当前可售库存）。示例：`"28"` | 30 分钟 ±5 分钟抖动 | Redis 预扣后的实时库存；未命中时经 `:loading` 锁从 `product_skus.stock` 懒加载并回写。预扣用 Lua：`GET` 判断存在且 `>= qty` 后 `DECRBY`，返回余量，键不存在或库存不足返回 `-1`；释放时先 `hasKey` 确认键存在，再 `INCRBY` 并刷新 TTL（不凭空造键）；改库存时 `reload` 写 DB 当前值。DB 条件更新才是最终真相，键丢失只影响预判，不产生超卖；坏值删除重建 |
+| `its-my-go:stock:sku:{skuId}:loading` | Hash（锁，结构见通用约定） | 5 秒 | 库存回源互斥锁，防热点 key 过期时缓存击穿 |
+| `its-my-go:cart:count:{userId}` | Hash，field / value 均为字符串：`count` = 所有行数量之和；`builtAt` = 重建毫秒时间戳；`sku:{skuId}` = 该 SKU 数量。示例：`HSET its-my-go:cart:count:1001 count 3 builtAt 1765840000000 sku:201 2 sku:202 1` | 5 分钟 ±20%（可配 `itsmygo.cart-count.ttl`） | 顶栏购物车角标，只服务高频轮询；加购 / 改数量 / 删除 / 下单补账只 `DEL` key 不更新；读命中不续期（避免活跃用户永远看到旧值）；未命中抢 `:loading` 锁（5 秒）后用一个 Lua `DEL + HSET(...) + EXPIRE` 整体重建；Redis 故障降级直查 MySQL（D37 / D53） |
 | `its-my-go:cart:count:{userId}:loading` | Hash（锁） | 5 秒 | 角标重建互斥锁 |
+| `its-my-go:order-token:{userId}:{token}` | String，固定写 `"1"`；`token` 为 32 位无横线 UUID（前端从结算页领取） | 10 分钟 | 下单一次性令牌；`DEL` 原子消费，两个并发请求只有一个返回 1；业务失败时 `restore` 重新 `SET "1"` + 10 分钟，让用户可修正后重试 |
 
-**（2）缓存与身份**
+**（3）身份票据、一次性凭证与用户画像**
 
-| Key 模式 | 类型 | TTL | 用途 / 失效与降级 |
+| Key 模式 | 类型与值结构 | TTL | 读写、失效与降级 |
 |---|---|---|---|
-| `its-my-go:product:{id}` | String（JSON） | 10 分钟 ±20% | 商品详情 Cache-Aside；更新 / 归档后删缓存。缓存故障直接回源，不影响正确性 |
-| `its-my-go:category:tree` | String（JSON） | 30 分钟 ±20% | 分类树；变更时删缓存，TTL 兜底 |
-| `its-my-go:bloom:product` | Bitmap（2²⁰ 位，6 个哈希） | 7 天，写入时续期 | 商品 ID 布隆过滤器，防缓存穿透；每天 04:17 从 MySQL 全量重建，先写 `:rebuilding` 临时 key 再 `RENAME`，避免重建窗口把全部商品判为不存在 |
-| `its-my-go:auth:user:{userId}` | String（JSON） | 60 秒 | 认证身份快照（role / merchantId / status）；角色变更主动 evict，60 秒是兜底（D10） |
-| `its-my-go:rbac:perm:{adminUserId}` / `its-my-go:rbac:roles:{adminUserId}` | String（CSV） | 60 秒 | 管理端子角色与权限码；权限变更 evict |
-| `its-my-go:rbac:all-permissions` | String（CSV） | 5 分钟 | 权限码全量列表，管理端低频读 |
+| `its-my-go:chat:ticket:{ticket}` | String（用户 ID）。示例：`"1001"` | 60 秒 | SSE 连接票据；`GETDEL` 一次性消费，避免 JWT 进 URL（D12） |
+| `its-my-go:agent:tool-ticket:{ticket}` | String（`userId` 与 `sessionId` 用竖线拼接）。示例：`1001\|9f3c2a7e-...` | 10 分钟 | gRPC 工具票据；一轮内可多次回调，随轮次过期（D14）；`resolve` 按分隔符解析 |
+| `its-my-go:agent:action-token:{actionNo}` | String（下单令牌，32 位无横线 UUID）。示例：`"8f14e45fceea167a5a36dedd4bea2543"` | 600 秒（`itsmygo.agent.actions.expiry-seconds` 可配） | 智能体下单动作确认时 `GETDEL` 一次性消费，取出后交给订单服务当作下单令牌；草稿过期后即使被确认也拿不到令牌 |
+| `its-my-go:agent:form:{userId}:{formId}` | String，固定写 `"1"` | 660 秒 | 会话内表单一次性提交；`SETNX` 原子占位，成功才允许提交；Redis 故障降级放行（返回可提交） |
+| `its-my-go:agent:profile:{userId}` | String（JSON：`UserProfileView`）。示例：`{"coldStart":false,"orderCount":3,"paidAmount":128.50,"avgOrderAmount":42.83,"lastOrderAt":"2026-12-01","topCategories":[{"categoryId":3,"name":"打印机","count":2,"amount":99.00}],"topBrands":[{"name":"奔图","count":2}],"priceBand":{"min":9.90,"avg":42.83,"max":99.00},"recentViews":[],"favoriteCategories":[],"avgRating":4.5}` | 30 分钟 | 客服导购用的规则统计用户画像（只含聚合事实，不含订单号 / 地址 / 聊天原文）；读写 Redis 异常时回退实时计算，不阻断请求；`coldStart=true` 时调用方回退通用推荐 |
+| `its-my-go:auth:sms-code:{phone}` | String（6 位数字验证码）。示例：`"384920"` | 2 分钟 | 短信验证码；校验用 Lua 原子「比对 + 删除」，通过后同时删 `sms-fail`；错误时 `INCR` 失败计数并刷新 TTL，累计 5 次作废验证码（D62） |
+| `its-my-go:auth:sms-cooldown:{phone}` | String，固定写 `"1"` | 60 秒 | 同号发送冷却；`SETNX` 成功才发送新码，新码发送时删除 `sms-fail` |
+| `its-my-go:auth:sms-fail:{phone}` | String（十进制计数）。示例：`"2"` | 2 分钟（每次失败刷新） | 验证码错误次数；超过 5 次验证码作废 |
 
-**（3）票据、一次性凭证与限流**
+**（4）限流与并发锁**
 
-| Key 模式 | 类型 | TTL | 用途 / 失效与降级 |
+| Key 模式 | 类型与值结构 | TTL | 读写、失效与降级 |
 |---|---|---|---|
-| `its-my-go:chat:ticket:{ticket}` | String（userId） | 60 秒 | SSE 连接票据；`GETDEL` 一次性消费，避免 JWT 进 URL（D12） |
-| `its-my-go:agent:tool-ticket:{ticket}` | String（`userId` / `sessionId`） | 10 分钟 | gRPC 工具票据；一轮内可多次回调，随轮次过期（D14） |
-| `its-my-go:agent:action-token:{actionNo}` | String | 600 秒（可配） | 动作确认令牌；`GETDEL` 一次性消费 |
-| `its-my-go:agent:form:{userId}:{formId}` | String | 660 秒 | 会话内表单一次性提交；`SETNX` 抢占，Redis 故障降级放行 |
-| `its-my-go:agent:profile:{userId}` | String（JSON） | 30 分钟 | 客服用的用户画像缓存 |
-| `its-my-go:auth:sms-code:{phone}` | String | 2 分钟 | 短信验证码；Lua 原子「比对 + 删除」，错 5 次作废（D62） |
-| `its-my-go:auth:sms-cooldown:{phone}` | String | 60 秒 | 同号发送冷却（`SETNX`） |
-| `its-my-go:auth:sms-fail:{phone}` | String（计数） | 2 分钟 | 验证码错误次数，新码重置 |
-| `its-my-go:rate:{scene}:{identity}` | String（计数） | 窗口长度（如 60 秒） | 固定窗口限流；`INCR + EXPIRE` 一条 Lua；Redis 故障 fail-open（D7） |
+| `its-my-go:rate:{scene}:{identity}` | String（十进制计数，首次 `INCR` 为 `"1"`）。`scene` 为 `@RateLimit.scene()`（如 `register` / `upload` / `after-sale-apply` / `after-sale-evidence` / `agent-converse` / `agent-action`）；`identity` 为 `u{userId}` 或 `ip{ip}`。示例：`its-my-go:rate:agent-converse:u1001` 值 `"3"` | 窗口长度（由 `@RateLimit.windowSeconds` 指定，如 60 秒） | 固定窗口限流：Lua 一次执行 `INCR`、首次 `EXPIRE windowSeconds`、`count > limit` 返回拒绝；窗口边界可能放行接近 2 倍配额（D7）；Redis 异常 **fail-open**（放行）；拿不到身份时不限流 |
+| `its-my-go:after-sale:scan-lock`、`its-my-go:order-timeout:scan-lock`、`its-my-go:order-create:scan-lock`、`its-my-go:product-cleanup:scan-lock` | Hash（锁）；field 为持有者、value 为 1 | 默认 240 秒（`scan-lock-ttl-seconds` 可配） | 各扫描任务互斥，保证单实例内只有一个执行者；抢不到锁直接跳过本轮 |
+| `its-my-go:agent:watch-scan-lock` | Hash（锁） | 55 秒 | 订单关注扫描任务互斥（`AgentOrderWatchScanJob`） |
+| `its-my-go:agent:watch:{actionNo}` | Hash（锁） | 30 秒 | 订单关注事件投递防重；关注单本身在 MySQL，锁过期后扫描会重试 |
+| `its-my-go:agent:urge-prepare:{type}:{userId}:{orderId}` | Hash（锁）；`type` 为 `URGE_SHIPMENT` / `URGE_REFUND` | 30 秒 | 催办动作 prepare 防并发重复建单 |
+| `its-my-go:agent:urge-send:{actionNo}`、`its-my-go:agent:urge-refund-send:{actionNo}` | Hash（锁） | 30 秒 | 催发货 / 催退款发送锁，保证一个动作只通知商家一次 |
+| `its-my-go:product:{id}:loading`、`its-my-go:category:tree:loading`、`its-my-go:cart:count:{userId}:loading`、`its-my-go:stock:sku:{skuId}:loading` | Hash（锁） | 5 秒 | 各类 Cache-Aside 回源互斥锁，防缓存击穿 |
 
-**（4）锁、抽奖与签到**
+**（5）活动、抽奖与签到**
 
-| Key 模式 | 类型 | TTL | 用途 / 失效与降级 |
+| Key 模式 | 类型与值结构 | TTL | 读写、失效与降级 |
 |---|---|---|---|
-| `its-my-go:after-sale:scan-lock` / `its-my-go:order-timeout:scan-lock` / `its-my-go:order-create:scan-lock` / `its-my-go:product-cleanup:scan-lock` | Hash（锁） | 默认 240 秒（可配） | 各扫描任务互斥，保证单实例内只有一个执行者 |
-| `its-my-go:agent:watch-scan-lock` | Hash（锁） | 55 秒 | 订单关注扫描互斥 |
-| `its-my-go:agent:watch:{actionNo}` | Hash（锁） | 30 秒 | 关注投递防重；关注单本身在 MySQL，锁过期后扫描会重试 |
-| `its-my-go:agent:urge-prepare:{type}:{userId}:{orderId}` / `its-my-go:agent:urge-send:{actionNo}` / `its-my-go:agent:urge-refund-send:{actionNo}` | Hash（锁） | 30 秒 | 催办 prepare 与发送的并发防重 |
-| `its-my-go:lottery:participants:{activityId}:{yyyyMMdd}` | Set | 2 天 | 当天已抽奖用户，按天分 key，跨天自动失效（D42） |
-| `its-my-go:lottery:prize-pool:{activityId}:{prizeId}` | Set（奖券码） | 活动结束 +1 天；无限期活动 365 天 | 实时奖池；`SPOP` 原子领奖不超发；MySQL 写入失败时把奖券放回（D38 / D46 / D47） |
-| `its-my-go:lottery:winners:{activityId}` | Set | 同上 | 中奖名单缓存，MySQL 是权威 |
-| `its-my-go:lottery:initialized:{activityId}:{prizeId}` | String | 同上 | 奖池已初始化标记；过期后按 MySQL 已发奖券排除重建 |
-| `its-my-go:lottery:init-lock:{activityId}` | Hash（锁） | 初始化期 | 同一活动奖池只灌一次 |
-| `its-my-go:checkin:{yyyyMM}:{userId}` | Bitmap | 次月 8 号 | 第 1 天 = bit 0；MySQL `checkin_records` 是事实源，位图丢失按当月记录重建（D48） |
+| `its-my-go:lottery:participants:{activityId}:{yyyyMMdd}` | Set，成员为用户 ID 字符串。示例：`SADD its-my-go:lottery:participants:5:20261216 1001 1002` | 2 天（`PARTICIPANT_TTL_SECONDS`） | 当天已抽奖用户；按天分 key，跨天自动失效（D42）；写入用 `SADD + EXPIRE` Lua；Redis 资格集合丢失时由 MySQL `uk_activity_user_day_no` 兜底 |
+| `its-my-go:lottery:prize-pool:{activityId}:{prizeId}` | Set，成员为奖券码字符串，格式 `LOT-{prizeId}-{seq}`。示例：`"LOT-12-1"`、`"LOT-12-2"` | 活动 `end_at + 1 天`（至少 60 秒）；无限期活动 365 天 | 实时奖池；抽奖用 `SPOP` 原子领奖不超发；MySQL 写入失败时 `SADD + EXPIRE` 把奖券放回（D38 / D46 / D47）；Redis 丢失后按 MySQL 已发出的 `prize_code` 排除已发码再重建 |
+| `its-my-go:lottery:winners:{activityId}` | Set，成员为中奖用户 ID 字符串。示例：`SADD its-my-go:lottery:winners:5 1001` | 同活动奖池 | 中奖名单缓存，MySQL 是权威，丢了可重建 |
+| `its-my-go:lottery:initialized:{activityId}:{prizeId}` | String，固定写 `"1"` | 同活动奖池 | 标记奖池已灌入；过期后按 MySQL 已发奖券排除重建 |
+| `its-my-go:lottery:init-lock:{activityId}` | Hash（锁） | 10 秒 | 同一活动奖池只灌一次；抢不到锁的请求等待初始化标记出现 |
+| `its-my-go:checkin:{yyyyMM}:{userId}` | Bitmap：当月第 `d` 天映射到 bit `d - 1`（bit 0 = 1 日，bit 30 = 31 日），值为位图本身；读取 Lua 从 `GETBIT 0..days-1` 拼出 `"0101..."` | 到次月 8 日 00:00（至少 60 秒） | 当月签到位图；写入统一走 `SETBIT + EXPIRE` Lua；MySQL `checkin_records` 是事实源，key 不存在或写入失败时按当月记录重建（D48） |
 
-**Redis 使用约定**
+**Redis 降级与取舍**：
 
-- 缓存一律 Cache-Aside：读未命中抢锁回源，写库后**删缓存而不是更新缓存**，TTL 兜底；
-  商品 / 分类 TTL 加 ±20% 抖动，库存加 ±5 分钟抖动，避免同批 key 集体过期（D5）。
 - 限流、表单消费等保护性组件在 Redis 故障时 fail-open；缓存与角标故障降级查库；
-  库存预扣依赖 Redis，Redis 不可用时下单失败 —— 宁可不可用，不可超卖。
-- 所有多步写入用 Lua：库存预扣、角标重建、限流 `INCR + EXPIRE`、签到 `SETBIT + EXPIRE`、
-  奖池 `SADD + EXPIRE`、锁的 `HSET + PEXPIRE`。
-- 分布式锁 `RedisLock` 的结构是 Hash：field = 实例 id + 线程 id，value = 重入次数；
-  可重入、无看门狗，TTL 必须远大于一次业务耗时。
+  用户画像读写失败回退实时计算；库存预扣依赖 Redis，Redis 不可用时下单失败 ——
+  宁可不可用，不可超卖。
+- 商品详情缓存里的库存有意不随下单失效（否则高频下单会把缓存打穿），读路径用库存 key 的实时值覆盖后再返回；
+  商品 / 分类 TTL 加 ±20% 抖动，库存加 ±5 分钟抖动，避免同批 key 集体过期（D5）。
 
-#### 3.6.3 RabbitMQ：拓扑、消息体与可靠性
+#### 3.6.3 RabbitMQ：拓扑、消息结构与可靠性
 
-本项目自有容器 `its-my-go-rabbitmq`；只有两条拓扑，均为 direct exchange + durable queue。
+本项目自有容器 `its-my-go-rabbitmq`（端口 5672 / 15672，账号来自 `.env` 的
+`RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD`）；只有两条拓扑，均为 **Direct Exchange**（durable=true、
+autoDelete=false）+ **durable Queue**，默认交换机不参与业务。
 
-| 用途 | Exchange | Queue | Routing key | TTL / 死信 |
+**拓扑**
+
+| 用途 | Exchange | Queue | Routing key | 队列参数 / 死信 |
 |---|---|---|---|---|
-| 超时关单（延迟） | `its-my-go-order-timeout-exchange` | `its-my-go-order-timeout-delay-queue` | `order-timeout-delay` | 队列级 `x-message-ttl = order-timeout.minutes`（默认 30 分钟，上限 3 天）；到期死信到同一 exchange 的 `order-timeout-work` |
-| 超时关单（消费） | 同上 | `its-my-go-order-timeout-work-queue` | `order-timeout-work` | 无 TTL；消费者按 orderId 幂等取消（D11） |
-| 下单异步补账 | `its-my-go-order-created-exchange` | `its-my-go-order-created-queue` | `order-created` | 无 TTL / 无死信（D21 / D22） |
+| 超时关单（延迟） | `its-my-go-order-timeout-exchange`（direct, durable） | `its-my-go-order-timeout-delay-queue`（durable） | `order-timeout-delay` | 队列级 `x-message-ttl = order-timeout.minutes`（默认 30 分钟，上限 3 天，单位毫秒）；`x-dead-letter-exchange` 指向同一 exchange，`x-dead-letter-routing-key = order-timeout-work` |
+| 超时关单（消费） | 同上 | `its-my-go-order-timeout-work-queue`（durable） | `order-timeout-work` | 无 TTL / 无死信；消费者按 `orderId` 幂等取消（D11） |
+| 下单异步补账 | `its-my-go-order-created-exchange`（direct, durable） | `its-my-go-order-created-queue`（durable） | `order-created` | 无 TTL / 无死信（D21 / D22） |
 
-**消息体**
+**消息结构**
 
-| 消息 | Body | Header / properties | 消费语义 |
+超时关单消息（发送到 `order-timeout-delay`，TTL 到期后由 broker 死信转发到 `order-timeout-work`）：
+
+| 部分 | 结构 / 示例 | 说明 |
+|---|---|---|
+| Body | 纯文本 UTF-8 十进制订单 ID。示例：`"847"` | 只传订单 ID；消费端反序列化为 `long`，解析失败直接忽略并 ack |
+| Properties | `messageId = orderNo`。示例：`"IM20261216103000123456"` | 便于日志与排查关联订单 |
+| Headers | `X-Trace-Id: traceId`（发送时有 MDC traceId 才写） | 消费端校验为空时生成 `mq-{uuid}` 放入 MDC |
+
+订单已创建事件消息（发送到 `order-created`）：
+
+| 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| 超时关单 | `String.valueOf(orderId)` | `messageId = orderNo`；`X-Trace-Id = traceId` | `cancelIfExpired(orderId, minutes)`：按状态 + `NOW()` 幂等；已支付 / 已取消 / 未到期正常 ack |
-| 订单创建 | JSON `OrderCreatedEvent { orderIds, cartItemIds }` | `X-Trace-Id = traceId` | `settle`：先 CAS `CREATING → PENDING_PAYMENT` 抢到订单，再扣 DB 库存 / 占券 / 清购物车行；重复消费在 CAS 处被挡掉。事件只传引用，不传需要信任的业务数值 |
+| `orderIds` | `long[]`（JSON 数组） | 是 | 本次待补账的订单 ID 列表（一次结算按商户拆出的多张订单）；为空时消费端直接忽略 |
+| `cartItemIds` | `long[]`（JSON 数组） | 否 | 需清理的购物车行 ID 列表；缺失或 `null` 按空数组处理 |
+
+| 部分 | 结构 / 示例 | 说明 |
+|---|---|---|
+| Body | JSON。示例：`{"orderIds":[846,847],"cartItemIds":[12,13]}` | 由 `tools.jackson.databind.ObjectMapper` 序列化 `OrderCreatedEvent` record |
+| Properties | `messageId = "order-created-" + orderIds`（如 `order-created-[846, 847]`）；Spring AMQP 默认 `content_type = application/json` | 便于排查；不保证一次幂等，幂等靠 DB |
+| Headers | `X-Trace-Id: traceId`（发送时有 MDC traceId 才写） | 消费端缺失时生成 `mq-{uuid}` |
+
+**消费语义**
+
+| 消息 | 消费入口 | 幂等与失败处理 |
+|---|---|---|
+| 超时关单 | `OrderTimeoutConsumer.onMessage` | 调 `orderService.cancelIfExpired(orderId, minutes)`：按订单状态 + `NOW()` 判断是否到期望到达时间；已支付 / 已取消 / 未到期都正常 ack； DB 等临时故障抛 `AmqpRejectAndDontRequeueException`（reject 不重投），交给 `OrderTimeoutScanJob` 扫描兜底 |
+| 订单创建 | `OrderCreatedConsumer.onMessage` | 调 `settlementService.settle(orderIds, cartItemIds)`：先 CAS `CREATING → PENDING_PAYMENT` 抢到订单，再扣 DB 库存 / 占券 / 清购物车行；重复消费在 CAS 处被挡掉。补账异常先调用 `failCreation` 做失败收尾（`CREATE_FAILED` + 回补 Redis / 券），再 reject 不重投，避免无限重投；收尾也失败时交扫描兜底。事件只传引用，不传需要信任的业务数值 |
 
 **可靠性设计**
 
-- **发送侧**：超时关单发送失败只记日志，`OrderTimeoutScanJob`（默认 5 分钟、Redis 锁）兜底；
-  下单补账消息在同步事务提交后发送，`OrderCreationScanJob`（默认 60 秒、`CREATING` 超时
-  120 秒、最多重投 3 次）兜底。
-- **消费侧**：业务失败先做失败收尾（`CREATE_FAILED` + 回补 Redis / 券），再 `reject` 且不重投，
-  避免无限重投；临时异常也直接 reject，交给扫描。
+- **发送侧**：超时关单发送失败只记日志，`OrderTimeoutScanJob`（默认每 5 分钟、Redis 锁 `its-my-go:order-timeout:scan-lock`）
+  兜底；下单补账消息在同步事务提交后发送（`TransactionCallbacks.afterCommit`），发送失败不阻断下单，
+  `OrderCreationScanJob`（默认每 60 秒、`CREATING` 超时 120 秒、最多重投 3 次、
+  Redis 锁 `its-my-go:order-create:scan-lock`）兜底。
+- **消费侧**：无手动 ack 配置时 Spring AMQP 默认 AUTO ack；业务失败或临时异常均 reject 不重投，交给扫描；
+  解析失败的消息直接忽略 ack。
 - **不追求严格一次**：至少一次投递 + 数据库状态幂等；失败最坏延迟 = 扫描间隔。
-- **队列级 TTL**：所有延迟消息超时时间一致，先进先过期，不会有「长 TTL 消息堵住短 TTL 消息」
-  的队头阻塞；代价是改 `order-timeout.minutes` 需要重建队列（HANDOFF §5）。
-- **开关**：`ORDER_TIMEOUT_MQ_ENABLED=false` 关闭超时 MQ，`ORDER_CREATE_ASYNC=false`
-  退回同步补账；测试与无 MQ 环境两个都关，扫描与同步路径仍可工作。
+- **队列级 TTL**：所有延迟消息超时时间一致，先进先过期，不会出现「长 TTL 消息堵住短 TTL 消息」
+  的队头阻塞；代价是修改 `order-timeout.minutes` 需要重建队列（HANDOFF §5）。
+- **开关**：`itsmygo.order-timeout.mq-enabled`（`ORDER_TIMEOUT_MQ_ENABLED=false` 关闭超时 MQ）、
+  `itsmygo.order-create.async`（`ORDER_CREATE_ASYNC=false` 退回同步补账）；测试与无 MQ 环境两个都关，
+  扫描与同步路径仍可工作。
 - **进程内事件不走 MQ**：`OrderStatusChangedEvent`（订单关注）、`CartChangedEvent`（角标失效）
   是 Spring 事务事件，单实例可用；多实例要换 MQ / outbox（§7 已知限制）。
 
