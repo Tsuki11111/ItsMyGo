@@ -39,6 +39,6 @@
 ## 与文档的对应关系
 
 - 机制实现细节：[docs/implementation.md](../implementation.md)
-- 选型：[docs/architecture.md](../architecture.md)；决策记录 D1–D63：[docs/decisions.md](../decisions.md)
+- 选型：[docs/architecture.md](../architecture.md)；决策记录 D1–D64：[docs/decisions.md](../decisions.md)
 - 接口契约：[docs/api.md](../api.md) 与 Apifox 项目 `9087916`
 - 当前状态与待办：[HANDOFF.md](../../HANDOFF.md)

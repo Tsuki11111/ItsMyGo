@@ -22,7 +22,7 @@
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
    接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
-   决策记录 D1–D63 已抽离到 [docs/decisions.md](docs/decisions.md)。
+   决策记录 D1–D64 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -42,7 +42,8 @@
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
 2026-12-15 按大领域拆为 8 个 Maven 模块（D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）。
-后端自动化测试 **429 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
+2026-12-16 订单号 / 支付流水号改用雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字、支付号 `PAY` 前缀，节点号走 `.env` 的 `SNOWFLAKE_*`）。
+后端自动化测试 **434 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
 
 - **交易**：商品 / SKU、跨店购物车、按店拆单、支付、发货、收货、取消、超时关单、退款；
@@ -146,7 +147,7 @@ RBAC P2.1。
 - **售后 P3**：AI 客服查售后进度 / 代申请售后（跨仓库契约）；
   以及把旧整单退款接口统一下线（两者并存的技术债，见 architecture §7）。
 - **M14 导购增强**（商品对比 / 加购）。
-- **技术债**：CI 里 MinIO 镜像拉不到（`SKIP_MINIO_TESTS` 跳过 4 条）、订单号冲突重试、
+- **技术债**：CI 里 MinIO 镜像拉不到（`SKIP_MINIO_TESTS` 跳过 4 条）、
   连接池默认值；**测试库自污染**（2026-12-06 发现并修复）：`BadgeControllerTest` /
   `CartControllerTest` / 下单清车用例的 `NOT_SUPPORTED` 用例会真实提交商品 / 分类 / 用户 / 订单，
   重复跑全量会污染期望空库的断言；三条用例已在 `finally` 里调用
@@ -253,7 +254,8 @@ role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓
 - 前端 Vite 也读同一个 `.env`：`vite.config.ts` 的 `envDir` 指向仓库根目录，
   `envPrefix` 限定 `VITE_`，后端密钥不会被注入浏览器
 - `.env` 已被 `.gitignore` 排除；仓库里只留 `.env.example`
-- 变量名：`DB_USERNAME`、`DB_PASSWORD`
+- 变量名：`DB_USERNAME`、`DB_PASSWORD`；雪花节点号 `SNOWFLAKE_WORKER_ID` / `SNOWFLAKE_DATACENTER_ID`
+  （0–31，默认 0，多实例必须各不相同，D64）
 
 ### 3.3 数据库
 
@@ -870,7 +872,7 @@ git ls-files -s mvnw        # 应该显示 100755
 | ~~缓存雪崩~~ | ✅ 已解决 | 缓存 TTL 统一带 ±抖动，见 implementation §3.9 |
 | ~~查询无缓存~~ | ✅ 已解决 | 商品详情 + 分类树上 Cache-Aside，见 implementation §3.10 |
 | ~~库存显示滞后~~ | ✅ 已解决 | 独立库存接口，直读 Redis 计数器，见 implementation §3.10 |
-| 订单号冲突 | ⚠️ 靠唯一索引兜底 | `yyyyMMddHHmmss` + 6 位随机，高并发下会撞，目前是直接报错而非重试 |
+| ~~订单号冲突~~ | ✅ 已解决 | 雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字 / 支付号 `PAY` 前缀），见 implementation §3.7 |
 | 连接池 | ⚠️ 用默认 | HikariCP 默认 10 连接，压测前要调 |
 | 限流多实例 | ⚠️ 单体无碍 | 当前限流按 IP/用户计数，多实例下共享 Redis 所以正确；但 `@Scheduled` 建布隆过滤器会各跑一遍 |
 
@@ -1740,6 +1742,15 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-16** 订单号 / 支付流水号改用雪花 ID（D64）—— `OrderNoGenerator` 从 `yyyyMMddHHmmss` + 6 位随机数
+  改为 MyBatis-Plus 3.5.17 自带的 `Sequence`（41 位毫秒时间戳 + 5 位 datacenterId + 5 位 workerId + 12 位序列），
+  订单号 19 位数字、支付流水号 `PAY` + 雪花 ID；节点号 `itsmygo.snowflake.worker-id` / `datacenter-id`
+  收口到 `.env` 的 `SNOWFLAKE_WORKER_ID` / `SNOWFLAKE_DATACENTER_ID`（0–31，默认 0，多实例必须不同），
+  application.yml / .env.example / docker-compose.yml 同步；数据库 `uk_order_no` / `uk_payment_no` 保留兜底。
+  时钟回拨 ≤5ms 由 `Sequence` 等待重试、>5ms 抛异常拒绝生成。
+  **验证**：新增 `OrderNoGeneratorTest` 5 条（格式、16 线程 × 500 并发唯一、小回拨重试、大回拨抛错）全绿；
+  `OrderControllerTest`(33) / `OrderAsyncCreationTest`(6) / `OrderSplitTest`(4) / `PaymentConcurrencyTest`(2) 全绿；
+  同步 requirements / architecture / implementation / decisions / deployment / CLAUDE / README / diagrams。
 - **2026-12-15** 按大领域拆 Maven 多模块（D63）—— 单模块拆为 common / model /
   foundation / commerce / marketing / agent / platform / app 八个模块；chat 留 foundation，
   marketing 独立，platform 留 admin/audit/report/badge；全部 pojo 放共享 model；

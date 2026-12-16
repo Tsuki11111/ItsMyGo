@@ -463,7 +463,14 @@ item.setSpecText(sku.getSpecText());        // 「颜色:黑色;版本:静音版
 收货信息同理：`orders.receiver / phone / address` 也是下单时的快照，
 用户事后改地址或删地址都不影响历史订单。
 
-**订单号**：`yyyyMMddHHmmss` + 6 位随机数，冲突由 `uk_order_no` 唯一索引兜底。
+**订单号 / 支付流水号**：雪花 ID（D64），由 `OrderNoGenerator` 封装 MyBatis-Plus `Sequence`
+本机生成 —— 41 位毫秒时间戳 + 5 位 `datacenterId` + 5 位 `workerId` + 12 位毫秒内序列。
+订单号为 19 位数字字符串，支付流水号为 `PAY` + 雪花 ID；`workerId` / `datacenterId` 从
+`itsmygo.snowflake.worker-id` / `datacenter-id` 读取（`.env` 的 `SNOWFLAKE_WORKER_ID` /
+`SNOWFLAKE_DATACENTER_ID`，取值 0–31，默认 0，多实例必须各不相同）。`Sequence.nextId()`
+带同步锁，单实例 4096 ID/ms；时钟回拨 ≤5ms 时等待后重试，>5ms 直接抛异常拒绝生成；
+数据库 `uk_order_no` / `uk_payment_no` 唯一索引保留兜底。测试见 `OrderNoGeneratorTest`
+（格式、16 线程并发唯一、小回拨重试、大回拨抛错）。
 
 ### 3.7.1 状态流转必须是原子的（M4 补）
 

@@ -12,7 +12,7 @@
 >
 > 归并说明：原 `docs/decisions-ecommerce.md` 的需求、验收、范围外、里程碑、待定问题并入本文；
 > 技术选型与架构取舍并入 [docs/architecture.md](architecture.md)；
-> 决策记录（D1–D63）在 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D64）在 [docs/decisions.md](decisions.md)。
 > 原文件已于 2026-11-05 **删除**（原文可用 `git log -- docs/decisions-ecommerce.md` 查）。
 > 本文与 HANDOFF 冲突时以 HANDOFF 为准，并回头修本文。
 
@@ -484,6 +484,9 @@ SKU 同步删除；有订单/评价/收藏引用的商品只归档不删除；�
 - **限流**：注解式（AOP + Redis 固定窗口）按 IP / 用户维度，`itsmygo.ratelimit.enabled=false`
   可一键关闭止血。
 - **状态流转原子**：条件更新（CAS），并发支付 / 退款只成功一次。
+- **订单号 / 支付流水号唯一**：雪花 ID 本机生成（MyBatis-Plus `Sequence`；订单号为纯数字，支付流水号为
+  `PAY` 前缀），不依赖 Redis；`worker-id` / `datacenter-id` 按环境配置（多实例必须唯一），
+  数据库 `uk_order_no` / `uk_payment_no` 保留兜底。
 - **购物车角标不直查库**：顶栏 30 秒轮询走 Redis Hash 计数缓存（TTL 5 分钟 + 抖动），
   写操作 / 下单补账后失效；购物车页与下单始终实时查 MySQL。角标最多旧 5 分钟，
   且不参与成交判断。
@@ -582,7 +585,6 @@ SKU 同步删除；有订单/评价/收藏引用的商品只归档不删除；�
 
 - **多实例**：SSE 在线状态与 `@Scheduled` 布隆过滤 / 订单扫描都按单实例写；
   扩容需要 Redis Pub/Sub 或粘性会话。
-- **订单号冲突重试**：目前 `yyyyMMddHHmmss` + 6 位随机，撞唯一索引直接报错而非重试。
 - **连接池**：HikariCP 默认 10 连接，压测前需调大。
 - **智能体评测 / 知识库导入**：属于 rag_helper 的管理端行为，Java 只代理，不建独立服务。
 - **售后 P3**：AI 客服代申请售后（需新增内部接口与 rag_helper 工具，跨仓库契约变更；
@@ -613,7 +615,7 @@ SKU 同步删除；有订单/评价/收藏引用的商品只归档不删除；�
 
 1. 可选 **M14 导购增强**；售后 P3（AI 客服代申请售后、售后通知；查售后进度与订单商品
    关键词已于 2026-12-06 落地）；
-2. 技术债：CI 里 MinIO 镜像拉不到（用 `SKIP_MINIO_TESTS` 跳过 4 条）、订单号冲突重试、连接池默认值。
+2. 技术债：CI 里 MinIO 镜像拉不到（用 `SKIP_MINIO_TESTS` 跳过 4 条）、连接池默认值。
 
 > **已确认不做（2026-11-08）**：商户与商品运营二期（商品审核 / 券运营 / 对账）、RBAC P2.1。
 

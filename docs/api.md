@@ -250,7 +250,7 @@ Authorization: Bearer <token>
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `id` / `orderNo` | number/string | 订单 ID / 订单号 |
+| `id` / `orderNo` | number/string | 订单 ID / 订单号（19 位数字字符串，雪花 ID，D64） |
 | `userId` / `merchantId` | number | 买家 / 店铺 |
 | `merchantName` | string | 店铺名快照（部分接口回填） |
 | `totalAmount` | number | 实付 |

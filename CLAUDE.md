@@ -17,7 +17,7 @@
 |---|---|
 | 要做什么、做到什么程度、什么不做、怎么验收 | [docs/requirements.md](docs/requirements.md) |
 | 选了什么技术、为什么、整体架构、契约 | [docs/architecture.md](docs/architecture.md) |
-| 每个决策的内容、理由与现状（D1–D63） | [docs/decisions.md](docs/decisions.md) |
+| 每个决策的内容、理由与现状（D1–D64） | [docs/decisions.md](docs/decisions.md) |
 | 每个机制具体怎么实现（认证、越权、库存、缓存、拆单…） | [docs/implementation.md](docs/implementation.md) |
 | 接口清单、请求 / 响应、限流、SSE 事件 | [docs/api.md](docs/api.md) |
 | 部署、端口、联合部署、生产 VM | [docs/deployment.md](docs/deployment.md) |
@@ -157,7 +157,7 @@ API 接口测试优先用 Apifox MCP：
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
 - `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）。
-- `docs/decisions.md`：决策记录 D1–D63（编号稳定，只追加、不改历史行）。
+- `docs/decisions.md`：决策记录 D1–D64（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。
 - `docs/deployment.md`：部署、端口、联合部署、生产 VM。

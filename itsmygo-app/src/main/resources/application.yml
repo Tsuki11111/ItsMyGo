@@ -47,6 +47,10 @@ mybatis-plus:
       id-type: auto
 
 itsmygo:
+  # 订单号 / 支付流水号雪花 ID 节点号（各 0–31）；多实例部署必须各不相同
+  snowflake:
+    worker-id: ${SNOWFLAKE_WORKER_ID:0}
+    datacenter-id: ${SNOWFLAKE_DATACENTER_ID:0}
   jwt:
     secret: ${JWT_SECRET}
     expire-minutes: ${JWT_EXPIRE_MINUTES:120}

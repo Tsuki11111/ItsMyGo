@@ -1,27 +1,37 @@
 package com.tsuk1.itsmygo.service.order.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Sequence;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.concurrent.ThreadLocalRandom;
-
-/** 订单号 / 支付流水号：时间到秒 + 6 位随机数，支付号带 PAY 前缀。 */
+/**
+ * 订单号 / 支付流水号：雪花 ID 本地生成，支付号带 PAY 前缀。
+ * 多实例部署时每个实例必须配置不同的 workerId / datacenterId，避免同一毫秒生成重复 ID。
+ */
 @Component
 public class OrderNoGenerator {
 
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final String PAYMENT_PREFIX = "PAY";
+
+    private final Sequence sequence;
+
+    @Autowired
+    public OrderNoGenerator(@Value("${itsmygo.snowflake.worker-id:0}") long workerId,
+                            @Value("${itsmygo.snowflake.datacenter-id:0}") long datacenterId) {
+        this(new Sequence(workerId, datacenterId));
+    }
+
+    /** 包级可见：测试注入自定义时钟的 Sequence 验证时钟回拨。 */
+    OrderNoGenerator(Sequence sequence) {
+        this.sequence = sequence;
+    }
 
     public String nextOrderNo() {
-        return generate("");
+        return String.valueOf(sequence.nextId());
     }
 
     public String nextPaymentNo() {
-        return generate("PAY");
-    }
-
-    private String generate(String prefix) {
-        return prefix + TIME_FORMAT.format(LocalDateTime.now())
-                + String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+        return PAYMENT_PREFIX + sequence.nextId();
     }
 }

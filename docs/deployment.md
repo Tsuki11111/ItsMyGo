@@ -94,7 +94,8 @@ PowerShell 用 `./deploy.ps1`，参数相同；跳过演示数据用 `./deploy.p
   MySQL 用 `DB_HOST` / `DB_PORT` / `DB_NAME`、Redis 用 `REDIS_HOST` / `REDIS_PORT` / `REDIS_DATABASE`、
   MinIO 用 `MINIO_ENDPOINT` / `MINIO_BUCKET` / `MINIO_*`、RabbitMQ 用 `RABBITMQ_*`、JWT 有效期用
   `JWT_EXPIRE_MINUTES`、上传限制用 `MAX_FILE_SIZE` / `MAX_REQUEST_SIZE`、SQL 明细日志级别用
-  `LOG_LEVEL_MAPPER`。测试 profile 固定连接 `its_mygo_test` 与 Redis db1，不受 `DB_NAME` / `REDIS_DATABASE` 影响。
+  `LOG_LEVEL_MAPPER`；雪花 ID 节点号用 `SNOWFLAKE_WORKER_ID` / `SNOWFLAKE_DATACENTER_ID`（0–31，单实例保持 0，
+  多实例必须各不相同）。测试 profile 固定连接 `its_mygo_test` 与 Redis db1，不受 `DB_NAME` / `REDIS_DATABASE` 影响。
 - `MINIO_PUBLIC_ENDPOINT`：生成图片 URL 用的前缀，**默认 `/`**（同源相对路径）。
   容器内后端始终用 `http://minio:9000` 连接 MinIO，两者不能混。
   保持 `/` 即可；配成绝对地址会把主机名固化进数据库，换 IP 后历史图片全部失效

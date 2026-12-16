@@ -5,7 +5,7 @@
 > 「具体怎么实现、代价是什么」在 [docs/implementation.md](implementation.md)（代码的镜像）；
 > 「当前状态 / 坑 / 操作」以 [HANDOFF.md](../HANDOFF.md) 为准；
 > 接口清单与字段见 [docs/api.md](api.md)；部署见 [docs/deployment.md](deployment.md)；
-> 决策记录（D1–D63）见 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D64）见 [docs/decisions.md](decisions.md)。
 >
 > 跨仓库：客服智能体的契约源码是 `rag_helper/proto/agent.proto`，
 > 契约说明见 `rag_helper/docs/architecture.md` §4，对接前提见
@@ -26,7 +26,7 @@
 |---|---|
 | 要做什么 / 验收标准 / 范围外 | [docs/requirements.md](requirements.md) |
 | 选了什么技术、为什么、整体架构、契约对接 | **本文** |
-| 每个决策的内容、理由与现状（D1–D63） | [docs/decisions.md](decisions.md) |
+| 每个决策的内容、理由与现状（D1–D64） | [docs/decisions.md](decisions.md) |
 | 每个机制具体怎么实现 | [docs/implementation.md](implementation.md) |
 | 现在做到哪、有哪些坑、怎么操作 | [HANDOFF.md](../HANDOFF.md) |
 | 接口清单、请求 / 响应、限流 | [docs/api.md](api.md) |
@@ -103,7 +103,7 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 > 本节按**架构视图**组织，而不是按功能上线顺序：运行形态 → 模块边界 → 领域模型 → 关键链路 →
 > 横切机制 → 数据存储 → 前端 → 演进边界。每个视图只回答一类问题；里程碑、日期与踩坑只记在
-> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D63）见 [decisions.md](decisions.md)。
+> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D64）见 [decisions.md](decisions.md)。
 
 ### 3.1 运行形态与组件
 
@@ -817,7 +817,7 @@ MQ 拓扑与消息体细节见 §3.6.3，开关见 §3.5.6。
 | 列 | 类型 | 可空 / 默认 | 约束与说明 |
 |---|---|---|---|
 | `id` | BIGINT | NOT NULL / — | PK，自增；订单 ID |
-| `order_no` | VARCHAR(32) | NOT NULL / — | UK `uk_order_no`；对外展示的订单号 |
+| `order_no` | VARCHAR(32) | NOT NULL / — | UK `uk_order_no`；对外展示的订单号（雪花 ID，19 位数字字符串） |
 | `user_id` | BIGINT | NOT NULL / — | 下单用户 |
 | `merchant_id` | BIGINT | NOT NULL / `1` | 所属商户（按店拆单后一单一商户） |
 | `total_amount` | DECIMAL(10,2) | NOT NULL / — | 订单总额（**实付**） |
@@ -869,7 +869,7 @@ MQ 拓扑与消息体细节见 §3.6.3，开关见 §3.5.6。
 | 列 | 类型 | 可空 / 默认 | 约束与说明 |
 |---|---|---|---|
 | `id` | BIGINT | NOT NULL / — | PK，自增 |
-| `payment_no` | VARCHAR(32) | NOT NULL / — | UK `uk_payment_no`；对外展示的支付流水号 |
+| `payment_no` | VARCHAR(32) | NOT NULL / — | UK `uk_payment_no`；对外展示的支付流水号（`PAY` + 雪花 ID，22 位） |
 | `order_id` | BIGINT | NOT NULL / — | UK `uk_order_id`；对应订单，一单最多一条成功支付流水 |
 | `order_no` | VARCHAR(32) | NOT NULL / — | 订单号冗余，排查时不用 join |
 | `user_id` | BIGINT | NOT NULL / — | 付款用户 |
@@ -1618,7 +1618,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ## 6. 决策记录与维护规矩
 
-**决策记录（D1–D63）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
+**决策记录（D1–D64）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
 D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提交记录、rag_helper 对接说明）
 按编号引用，**永不重排、永不复用**；新增决策一律追加到该文档表尾，编号 = 当前最大值 + 1，
 被推翻的决策只改「现状」列并注明替代决策，不删除原行。
@@ -1648,8 +1648,7 @@ D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提
 
 | 限制 | 影响 | 备注 |
 |---|---|---|
-| 单实例 | SSE 在线状态、布隆预热、订单扫描都按单实例写 | 扩容前需 Redis Pub/Sub 或粘性会话 |
-| 订单号冲突 | 高并发下会撞唯一索引，当前直接报错不重试 | 概率低，暂不处理 |
+| 单实例 | SSE 在线状态、布隆预热、订单扫描都按单实例写 | 扩容前需 Redis Pub/Sub 或粘性会话；多实例还须为每个实例配置不同的雪花节点号（D64） |
 | 连接池默认 10 | 压测前必须调大 | 只在压测时用启动参数覆盖 |
 | CI 无 MinIO | 4 条依赖 MinIO 的用例被跳过 | 已知缺口，非遗漏（`SKIP_MINIO_TESTS`） |
 | 前端仅纯逻辑测试 | 页面/交互回归仍依赖手工走查 | T5 已覆盖状态 tag、权限指令、登录态；页面级 Playwright smoke 未做 |
