@@ -44,6 +44,18 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 
 <img src="docs/screenshots/order-logistics.webp" alt="订单详情与物流轨迹" width="100%">
 
+**买小购 · AI 智能客服（商品推荐与订单查询）**
+
+<img src="docs/screenshots/agent-chat.webp" alt="买小购智能客服：商品推荐与订单查询" width="100%">
+
+**买小购 · 产品手册问答（带步骤配图）**
+
+<img src="docs/screenshots/agent-manual-qa.webp" alt="买小购智能客服：产品手册问答" width="100%">
+
+**买小购 · 品牌形象**
+
+<img src="docs/screenshots/agent-poster.webp" alt="买小购：一次买够 AI 智能客服" width="100%">
+
 **管理后台 · 数据概览**
 
 <img src="docs/screenshots/admin-dashboard.webp" alt="管理后台数据概览" width="100%">
