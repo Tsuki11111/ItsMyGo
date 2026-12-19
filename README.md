@@ -106,13 +106,13 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 
 ```
 itsmygo-app          控制器 59 个 · config · task · resources · 全部测试
-itsmygo-platform     管理端 / 审计 / 报表 / 角标
+itsmygo-platform     管理端 / 报表 / 角标（含审计落库）
 itsmygo-agent        买小购 gRPC 接入 · 动作草稿 · 订单关注
 itsmygo-marketing    活动中心 / 抽奖 / 签到
 itsmygo-commerce     商品 / 类目 / 购物车 / 订单 / 售后 / 券 / 评价 / 收藏 / 足迹
 itsmygo-foundation   认证 / 用户 / 地址 / 商家 / 通知 / 客服会话
 itsmygo-model        全部 DTO / VO / 实体（跨模块共享）
-itsmygo-common       Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志
+itsmygo-common       Result / 异常 / Redis 助手 / 锁 / 限流 / 切面 aspect / 票据 / 日志
 ```
 
 分层约定：Controller 薄、Service 厚（46 个接口 + 50 个实现）；mapper 52 个（MyBatis-Plus

@@ -195,13 +195,13 @@ RBAC P2.1。
 ### 3.1 模块与包结构（多模块 Maven）
 
 ```
-itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流 / 票据 / 日志 / StorageService
+itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流 / 切面 aspect（RateLimitAspect / AdminAuditAspect）/ 票据 / 日志 / StorageService
 itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举）
 itsmygo-foundation/   auth / user / address / profile / rbac / merchant / notification / chat
 itsmygo-commerce/     product / category / cart / order / aftersale / coupon / review / favorite / footprint / policy
 itsmygo-marketing/    activity / lottery / checkin
 itsmygo-agent/        agent（买小购 gRPC / 动作 / 关注 / 画像 / 知识库与评测代理）+ src/main/proto/agent.proto
-itsmygo-platform/     admin / audit / report / badge
+itsmygo-platform/     admin / report / badge
 itsmygo-app/          ItsMyGoApplication / controller(59) / config / task / resources / src/test（全部测试）
 ```
 
@@ -1742,6 +1742,13 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-19** 切面统一收口到 `common/aspect` —— `RateLimitAspect` 从 `common.ratelimit` 移入
+  `com.tsuk1.itsmygo.common.aspect`；`AdminAuditAspect` 移入同一包，切点由
+  `execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))` 改为
+  `bean(*admin*Controller)`（common 看不到 app 的 controller 包，原写法 IDE 解析不到、标红）；
+  新增 common 端口 `AdminAuditRecorder` + 数据载体 `AdminAuditRecord`，platform 的
+  `AdminAuditRecorderImpl` 实现落库，保持 common 不反向依赖 platform / model。
+  **验证**：`./mvnw -DskipTests compile` 通过；按要求本次未运行测试。
 - **2026-12-16** 订单号 / 支付流水号改用雪花 ID（D64）—— `OrderNoGenerator` 从 `yyyyMMddHHmmss` + 6 位随机数
   改为 MyBatis-Plus 3.5.17 自带的 `Sequence`（41 位毫秒时间戳 + 5 位 datacenterId + 5 位 workerId + 12 位序列），
   订单号 19 位数字、支付流水号 `PAY` + 雪花 ID；节点号 `itsmygo.snowflake.worker-id` / `datacenter-id`

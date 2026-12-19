@@ -772,9 +772,9 @@ cacheHelper.evict(cacheKey(id));                         // ② 再删缓存
 **管理端那份分类树不缓存** —— 管理员操作本来就少，缓存只会让「改完看不到自己改的」
 变成困惑。
 
-### 3.11 接口限流（`common/ratelimit`）
+### 3.11 接口限流（`common/ratelimit`，切面在 `common/aspect`）
 
-**用法**：在 Controller 方法上标注解，`RateLimitAspect` 拦截。
+**用法**：在 Controller 方法上标注解，`common.aspect.RateLimitAspect` 拦截。
 
 ```java
 @RateLimit(scene = "register", limit = 5, windowSeconds = 60, byIp = true)
@@ -1846,7 +1846,10 @@ error_message/ip/user_agent/trace_id/detail/created_at`；`users` 增加
 
 **审计切面**：
 - `@AdminAudit(action, label, targetType)` 标在 Controller 写方法上；
-- `AdminAuditAspect` 切所有 `Admin*Controller`，GET/HEAD/OPTIONS/TRACE 放行；
+- `AdminAuditAspect`（`common` 的 `common.aspect` 包）按 `bean(*admin*Controller)` 切所有
+  `Admin*Controller`（切面在 common，看不到 app 的 controller 包，所以用 bean 名匹配），
+  GET/HEAD/OPTIONS/TRACE 放行；审计经 common 的 `AdminAuditRecorder` 端口写入，由 platform 的
+  `AdminAuditRecorderImpl` 落库；
   有注解用注解，无注解写方法用 `HTTP方法 + URI` 兜底；
 - 成功且 `Result.code == 200` → SUCCESS；业务 code 非 200 或抛异常 → FAILED，
   异常仍原样抛出，由 GlobalExceptionHandler 处理；

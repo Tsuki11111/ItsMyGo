@@ -132,13 +132,13 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 ```
 itsmygo-app          启动、controller、config、task、resources、全部测试
-  ├──> itsmygo-platform    admin / audit / report / badge
+  ├──> itsmygo-platform    admin / report / badge
   ├──> itsmygo-agent       买小购 gRPC、动作草稿、订单关注、画像、知识库 / 评测代理
   ├──> itsmygo-marketing   activity / lottery / checkin
   └──> itsmygo-commerce    商品 / 类目 / 购物车 / 订单 / 售后 / 券 / 评价 / 收藏 / 足迹 / 政策
           └──> itsmygo-foundation  auth / user / address / profile / rbac / merchant / notification / chat
                   └──> itsmygo-model   pojo（entity / dto / vo / 枚举，全模块共享）
-                          └──> itsmygo-common  共享内核（Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志 / StorageService）
+                          └──> itsmygo-common  共享内核（Result / 异常 / Redis 助手 / 锁 / 限流 / 切面 aspect / 票据 / 日志 / StorageService）
 ```
 
 `platform` / `agent` / `marketing` 都依赖 `commerce` 与 `foundation`；`commerce` 只依赖
@@ -147,13 +147,13 @@ itsmygo-app          启动、controller、config、task、resources、全部测
 
 | Maven 模块 | 职责 | 主要契约 / 边界 |
 |---|---|---|
-| `itsmygo-common` | `Result`、异常、Redis 助手 / 锁、身份快照、事务事件、限流、票据、日志、`StorageService` | **共享内核**：不依赖任何业务模块 |
+| `itsmygo-common` | `Result`、异常、Redis 助手 / 锁、身份快照、事务事件、限流、**切面 `aspect/`（`RateLimitAspect`、`AdminAuditAspect`）**、票据、日志、`StorageService` | **共享内核**：不依赖任何业务模块；定义审计写入端口 `AdminAuditRecorder`（`common.audit`） |
 | `itsmygo-model` | 全部 `pojo`（DTO / VO / 实体 / 枚举） | 跨模块共享模型；只被依赖，不反向依赖 |
 | `itsmygo-foundation` | `auth`（注册 / 密码登录 / 短信验证码登录 / JWT 签发）、`user` / `address` / `profile`、`rbac`、`merchant`（入驻 / 审核 / 店铺资料 / 数据范围）、`notification`、`chat`（顾客—商家会话、消息、未读数） | `AuthService`、`UserService`、`AddressService`、`RbacService`、`MerchantService`、`NotificationService`、`ChatService`；`JwtAuthenticationFilter` 只解析 token，角色由 `AuthIdentityService`（`service.auth`）按库推导；定义反向取数端口 `ChatCardProvider`、`MerchantAdminQueryPort` |
 | `itsmygo-commerce` | `product` / `category`（商品 / SKU / 分类 / 库存 / 图片上传）、`cart`（跨店购物车 / 角标）、`order`（下单令牌 / 建单 / 补账 / 支付 / 物流）、`aftersale`、`coupon`、`review`、`favorite`、`footprint`、`policy` | `ProductService`、`CategoryService`、`StockService`、`CartService`、`OrderService`、`OrderSettlementService`、`OrderTokenService`、`AfterSaleService`、`CouponService`；`OrderStatus` 集中状态机；实现 `ChatCardProvider`（`ChatCardProviderImpl`） |
 | `itsmygo-marketing` | `activity`（活动中心）、`lottery`（抽奖 / 奖品）、`checkin`（签到与宝箱） | 营销域；券类奖品经 `CouponService` 发放，不绕过券规则 |
 | `itsmygo-agent` | 买小购 gRPC 接入、会话、动作草稿 / 确认、订单关注、用户画像、知识库 / 评测代理；`itsmygo-agent/src/main/proto/agent.proto` 与 protoc 生成 stub | `AgentGateway`、`AgentChatService`、`AgentActionService`、`AgentOrderWatchService`；外部契约以 `proto/agent.proto` 为准 |
-| `itsmygo-platform` | `admin`（管理端运营入口）、`audit`（`@AdminAudit` + `admin_audit_logs`）、`report`（四类报表 / CSV / Excel，`ReportProvider`）、`badge`（顶栏角标聚合） | 只做编排，不复制业务规则；只读聚合不写业务表；实现 `MerchantAdminQueryPort`（`MerchantAdminQueryPortImpl`） |
+| `itsmygo-platform` | `admin`（管理端运营入口、审计落库与查询 `admin_audit_logs`）、`report`（四类报表 / CSV / Excel，`ReportProvider`）、`badge`（顶栏角标聚合） | 只做编排，不复制业务规则；只读聚合不写业务表；实现 `MerchantAdminQueryPort`（`MerchantAdminQueryPortImpl`）、`AdminAuditRecorder`（`AdminAuditRecorderImpl`） |
 | `itsmygo-app` | 启动类 `ItsMyGoApplication`、59 个 `controller`、`config`（安全链 / 数据源 / MyBatis / MinIO / 线程池 / Rabbit 拓扑）、`task`（定时扫描与 MQ 消费）、`resources`（`application.yml`、Flyway 迁移、政策种子）、全部测试 | 接入与装配层；Controller 薄、装配不含业务规则；测试全部集中在 app 模块 |
 
 **端口倒置（跨模块反向取数）**：
@@ -164,13 +164,17 @@ itsmygo-app          启动、controller、config、task、resources、全部测
 - `MerchantAdminQueryPort` 定义在 `foundation`（`service.merchant`），提供商户维度的经营
   聚合与最近订单；`platform` 的 `MerchantAdminQueryPortImpl` 依赖 `AdminOperationsMapper` +
   `OrderMapper` 实现，`MerchantServiceImpl` 只依赖端口。
+- `AdminAuditRecorder` 定义在 `common`（`common.audit`），供 `common.aspect.AdminAuditAspect`
+  写入审计；`platform` 的 `AdminAuditRecorderImpl` 把 `AdminAuditRecord` 转成 `AdminAuditLog`
+  落库，避免 common 反向依赖 platform / model。
 
 **包名说明**：业务源码的包名总体沿用拆分前的 `com.tsuk1.itsmygo.*`（例如 `common.<domain>`
 下的辅助类型仍保留原包名，但物理上归属对应模块）；**模块归属看 Maven 模块目录，不看包名前缀**。
 少量因依赖清理移动了包：`AuthIdentityService` → `service.auth`（foundation）、
 `MerchantStats*` / `MerchantStatsMapper` → `service.report` / `mapper.report`（platform）、
 `ProductBloomFilter` → `common.product`（commerce）、`LogisticsProperties` → `common.order`
-（commerce）、`AgentOrderWatchListener` → `service.agent.impl`（agent）。
+（commerce）、`AgentOrderWatchListener` → `service.agent.impl`（agent）、
+`RateLimitAspect` / `AdminAuditAspect` → `common.aspect`（common，全部切面统一收口）。
 
 **依赖规则**：
 

@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 接口限流。标在 Controller 方法上，由 {@link RateLimitAspect} 拦截。
+ * 接口限流。标在 Controller 方法上，由 {@link com.tsuk1.itsmygo.common.aspect.RateLimitAspect} 拦截。
  *
  * <pre>
  * byUser = true  → 按登录用户限流（下单、上传这类要登录的接口）
