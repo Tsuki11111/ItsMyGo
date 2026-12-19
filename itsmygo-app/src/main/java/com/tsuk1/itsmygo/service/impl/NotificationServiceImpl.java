@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.vo.NotificationListView;
-import com.tsuk1.itsmygo.pojo.vo.NotificationView;
-import com.tsuk1.itsmygo.pojo.entity.Merchant;
-import com.tsuk1.itsmygo.pojo.entity.Notification;
-import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.vo.NotificationListView;
+import com.tsuk1.itsmygo.vo.NotificationView;
+import com.tsuk1.itsmygo.entity.Merchant;
+import com.tsuk1.itsmygo.entity.Notification;
+import com.tsuk1.itsmygo.entity.User;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.NotificationMapper;
 import com.tsuk1.itsmygo.mapper.UserMapper;

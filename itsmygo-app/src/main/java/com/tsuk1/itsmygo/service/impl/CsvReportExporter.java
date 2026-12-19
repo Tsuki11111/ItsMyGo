@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.pojo.dto.ExportFormat;
-import com.tsuk1.itsmygo.pojo.dto.ReportData;
+import com.tsuk1.itsmygo.enums.ExportFormat;
+import com.tsuk1.itsmygo.dto.ReportData;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.service.ReportExporter;
 import org.springframework.stereotype.Component;

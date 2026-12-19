@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.LoginRequest;
-import com.tsuk1.itsmygo.pojo.dto.LoginResponse;
-import com.tsuk1.itsmygo.pojo.dto.RegisterRequest;
-import com.tsuk1.itsmygo.pojo.dto.SmsCodeRequest;
-import com.tsuk1.itsmygo.pojo.vo.SmsCodeView;
-import com.tsuk1.itsmygo.pojo.dto.SmsLoginRequest;
+import com.tsuk1.itsmygo.dto.LoginRequest;
+import com.tsuk1.itsmygo.dto.LoginResponse;
+import com.tsuk1.itsmygo.dto.RegisterRequest;
+import com.tsuk1.itsmygo.dto.SmsCodeRequest;
+import com.tsuk1.itsmygo.vo.SmsCodeView;
+import com.tsuk1.itsmygo.dto.SmsLoginRequest;
 
 public interface AuthService {
 

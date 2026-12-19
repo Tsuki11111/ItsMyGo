@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.AdminDashboardView;
+import com.tsuk1.itsmygo.vo.AdminDashboardView;
 
 /** 管理后台数据概览 */
 public interface AdminDashboardService {

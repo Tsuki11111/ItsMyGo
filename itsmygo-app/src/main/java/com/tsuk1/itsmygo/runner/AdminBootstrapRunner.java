@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.runner;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.entity.User;
 import com.tsuk1.itsmygo.mapper.UserMapper;
 import com.tsuk1.itsmygo.common.constants.AdminConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import com.tsuk1.itsmygo.common.constants.UserConstants;
-import com.tsuk1.itsmygo.common.properties.AdminGovernanceProperties;
+import com.tsuk1.itsmygo.properties.AdminGovernanceProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;

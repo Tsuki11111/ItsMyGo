@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.ConsumptionReportView;
+import com.tsuk1.itsmygo.vo.ConsumptionReportView;
 
 /** 个人消费报告：按用户 + 期间聚合已有订单数据，不写库、不调模型。 */
 public interface ConsumptionReportService {

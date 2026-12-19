@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.NotificationListView;
+import com.tsuk1.itsmygo.vo.NotificationListView;
 
 /** 站内通知：写入（业务事件触发）与读取（铃铛接口）。 */
 public interface NotificationService {

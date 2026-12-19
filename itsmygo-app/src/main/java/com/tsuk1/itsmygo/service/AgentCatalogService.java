@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.CategoryNode;
-import com.tsuk1.itsmygo.pojo.vo.AgentActionView;
-import com.tsuk1.itsmygo.pojo.dto.AgentAddressEditRequest;
-import com.tsuk1.itsmygo.pojo.vo.AgentAddressView;
-import com.tsuk1.itsmygo.pojo.dto.AgentProductSearchRequest;
-import com.tsuk1.itsmygo.pojo.vo.AgentProductView;
+import com.tsuk1.itsmygo.dto.CategoryNode;
+import com.tsuk1.itsmygo.vo.AgentActionView;
+import com.tsuk1.itsmygo.dto.AgentAddressEditRequest;
+import com.tsuk1.itsmygo.vo.AgentAddressView;
+import com.tsuk1.itsmygo.dto.AgentProductSearchRequest;
+import com.tsuk1.itsmygo.vo.AgentProductView;
 
 import java.util.List;
 

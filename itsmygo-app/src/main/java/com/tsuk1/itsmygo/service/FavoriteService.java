@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.FavoriteView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
+import com.tsuk1.itsmygo.vo.FavoriteView;
+import com.tsuk1.itsmygo.dto.PageResponse;
 
 /** 商品收藏 */
 public interface FavoriteService {

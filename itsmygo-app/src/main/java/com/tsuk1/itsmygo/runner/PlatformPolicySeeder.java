@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.runner;
 
-import com.tsuk1.itsmygo.pojo.entity.PlatformPolicy;
-import com.tsuk1.itsmygo.pojo.entity.PlatformPolicySection;
+import com.tsuk1.itsmygo.entity.PlatformPolicy;
+import com.tsuk1.itsmygo.entity.PlatformPolicySection;
 import com.tsuk1.itsmygo.mapper.PlatformPolicyMapper;
 import com.tsuk1.itsmygo.mapper.PlatformPolicySectionMapper;
-import com.tsuk1.itsmygo.common.util.PlatformPolicyParser;
+import com.tsuk1.itsmygo.util.PlatformPolicyParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

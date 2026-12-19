@@ -105,18 +105,20 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 **多模块 Maven**（一个进程、一个可执行 jar，依赖单向）：
 
 ```
-itsmygo-app          启动 · controller(59) · service(48 接口) / service.impl(80) · mapper(52) · aspect · config
-                     · task(8) · mq · runner · listener · cache · event · security · agent(9，买小购) · resources · 全部测试
-itsmygo-model        全部 DTO / VO / 实体（pojo.dto / pojo.entity / pojo.vo，按包平铺）
-itsmygo-common       Result / 异常 / constants / properties / cache / event / security / util / storage / ratelimit / audit / logging / identity
+itsmygo-app          启动 · controller(59：admin/merchant/internal/api) · service(48 接口) / service.impl(52) / service.support(25)
+                     · mapper(52) · aspect · config · task(8) · mq(9) · runner(3) · listener(2) · cache(5) · security(3)
+                     · properties(13) · util(2) · agent(client 5 / support 4，买小购) · resources · 全部测试
+itsmygo-model        dto(100) / entity(46) / vo(80) / enums(11)（包根 com.tsuk1.itsmygo.*，无 pojo 中间层）
+itsmygo-common       Result / 异常 / constants / cache / event / security / storage / util / ratelimit / audit / logging
 ```
 
-分层约定：按标准 Spring Boot 技术层平铺，**不再按业务域分子包**（D67）；Controller 薄、Service 厚
-（48 个接口 + 80 个实现，接口在 `service`、实现在 `service.impl`）；mapper 52 个（MyBatis-Plus
-BaseMapper + 少量聚合 SQL）；pojo 在共享 `itsmygo-model`（dto 101 / vo 79 / entity 57）；公共配置统一在
-`itsmygo-common` 的 `common.properties`（含 Agent 4 个配置），公共缓存 / 事件 / 安全 / 工具 / 存储在
-`common.cache` / `common.event` / `common.security` / `common.util` / `common.storage`；买小购 gRPC /
-运行时适配保留在 app 的 `agent` 包。
+分层约定：按标准 Spring Boot 技术层组织，**不按业务域分子包**（D67、D68）；Controller 按访问面分
+`admin` / `merchant` / `internal` / `api`；Service 48 个接口在 `service`、52 个接口实现在 `service.impl`、
+25 个无接口协作组件在 `service.support`；mapper 52 个（MyBatis-Plus BaseMapper + 少量聚合 SQL）；
+model 在共享 `itsmygo-model`（`dto` / `entity` / `vo` / `enums`）；业务配置统一在 app 的 `properties`
+（13 个 `@ConfigurationProperties`），业务缓存在 app 的 `cache`，通用 Redis 设施在 `common.cache`；
+定时任务只在 `task`、RabbitMQ 拓扑 / 发送 / 消费只在 `mq`、事件监听只在 `listener`、启动初始化只在 `runner`；
+买小购 gRPC / 运行时适配在 app 的 `agent.client` / `agent.support`。
 `ChatCardProvider`、`MerchantAdminQueryPort` 等接口保留为域间契约，依赖图见
 [docs/architecture.md](docs/architecture.md) §3.2。取当前用户统一用 `@AuthenticationPrincipal CurrentUser`；**越权校验只在 Service 做，别人的数据一律返回 404，不用 403**。
 
@@ -412,7 +414,7 @@ cd ~/itsmygo-offline
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | **需求分析** —— 产品定位、角色与场景、功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题 |
 | [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作 |
-| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D67 的内容、理由与现状（编号稳定，只追加） |
+| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D68 的内容、理由与现状（编号稳定，只追加） |
 | [docs/implementation.md](docs/implementation.md) | **代码怎么实现的** —— 请求流转、认证链路、各模块实现要点与取舍 |
 | [HANDOFF.md](HANDOFF.md) | **状态与坑的权威源** —— 具体进度、下一步、踩过的坑、环境与操作 |
 | [docs/api.md](docs/api.md) | **后端接口文档** —— 全部接口、请求 / 响应、权限、限流与 SSE 事件 |

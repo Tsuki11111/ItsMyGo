@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.properties.RbacProperties;
-import com.tsuk1.itsmygo.pojo.entity.AdminUserRole;
-import com.tsuk1.itsmygo.pojo.entity.Permission;
-import com.tsuk1.itsmygo.pojo.entity.Role;
-import com.tsuk1.itsmygo.pojo.entity.RolePermission;
+import com.tsuk1.itsmygo.properties.RbacProperties;
+import com.tsuk1.itsmygo.entity.AdminUserRole;
+import com.tsuk1.itsmygo.entity.Permission;
+import com.tsuk1.itsmygo.entity.Role;
+import com.tsuk1.itsmygo.entity.RolePermission;
 import com.tsuk1.itsmygo.mapper.AdminUserRoleMapper;
 import com.tsuk1.itsmygo.mapper.PermissionMapper;
 import com.tsuk1.itsmygo.mapper.RoleMapper;

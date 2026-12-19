@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.pojo.dto.ConsumptionMonthlyRow;
-import com.tsuk1.itsmygo.pojo.dto.ConsumptionRankRow;
-import com.tsuk1.itsmygo.pojo.vo.ConsumptionReportView;
-import com.tsuk1.itsmygo.pojo.dto.ConsumptionSummaryRow;
+import com.tsuk1.itsmygo.dto.ConsumptionMonthlyRow;
+import com.tsuk1.itsmygo.dto.ConsumptionRankRow;
+import com.tsuk1.itsmygo.vo.ConsumptionReportView;
+import com.tsuk1.itsmygo.dto.ConsumptionSummaryRow;
 import com.tsuk1.itsmygo.mapper.ReportMapper;
 import com.tsuk1.itsmygo.service.ConsumptionReportService;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;

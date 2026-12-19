@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.mapper;
 
-import com.tsuk1.itsmygo.pojo.dto.ProfileBrandRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfileCategoryRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfilePriceRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfileSummaryRow;
+import com.tsuk1.itsmygo.dto.ProfileBrandRow;
+import com.tsuk1.itsmygo.dto.ProfileCategoryRow;
+import com.tsuk1.itsmygo.dto.ProfilePriceRow;
+import com.tsuk1.itsmygo.dto.ProfileSummaryRow;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

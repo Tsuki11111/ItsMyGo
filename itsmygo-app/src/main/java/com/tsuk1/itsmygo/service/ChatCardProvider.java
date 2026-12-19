@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.ChatCard;
+import com.tsuk1.itsmygo.dto.ChatCard;
 
 /**
  * 聊天域获取商品 / 订单卡片的端口。

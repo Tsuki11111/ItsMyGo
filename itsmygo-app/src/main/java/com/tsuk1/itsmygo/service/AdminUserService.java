@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.AdminUserView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
+import com.tsuk1.itsmygo.vo.AdminUserView;
+import com.tsuk1.itsmygo.dto.PageResponse;
 
 public interface AdminUserService {
 

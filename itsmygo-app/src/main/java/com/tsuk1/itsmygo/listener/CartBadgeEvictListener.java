@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.listener;
 
 import com.tsuk1.itsmygo.common.event.CartChangedEvent;
-import com.tsuk1.itsmygo.common.cache.CartCountCache;
+import com.tsuk1.itsmygo.cache.CartCountCache;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;

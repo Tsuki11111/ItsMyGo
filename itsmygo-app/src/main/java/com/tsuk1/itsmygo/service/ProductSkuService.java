@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.ProductSkuView;
-import com.tsuk1.itsmygo.pojo.dto.SkuSaveRequest;
-import com.tsuk1.itsmygo.pojo.entity.Product;
-import com.tsuk1.itsmygo.pojo.entity.ProductSku;
+import com.tsuk1.itsmygo.vo.ProductSkuView;
+import com.tsuk1.itsmygo.dto.SkuSaveRequest;
+import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.entity.ProductSku;
 
 /** 商品的规格与 SKU */
 public interface ProductSkuService {

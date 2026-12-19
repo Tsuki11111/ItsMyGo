@@ -1,8 +1,7 @@
 package com.tsuk1.itsmygo.security;
 
 import io.jsonwebtoken.JwtException;
-import com.tsuk1.itsmygo.service.impl.AuthIdentityService;
-import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.common.security.CurrentUser;
 import com.tsuk1.itsmygo.common.security.PermissionReader;
 import com.tsuk1.itsmygo.common.constants.SecurityConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;

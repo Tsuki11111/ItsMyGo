@@ -6,11 +6,11 @@ import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.mapper.OrderItemMapper;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
-import com.tsuk1.itsmygo.pojo.dto.ChatCard;
-import com.tsuk1.itsmygo.pojo.entity.Order;
-import com.tsuk1.itsmygo.pojo.entity.OrderItem;
-import com.tsuk1.itsmygo.pojo.entity.OrderStatus;
-import com.tsuk1.itsmygo.pojo.entity.Product;
+import com.tsuk1.itsmygo.dto.ChatCard;
+import com.tsuk1.itsmygo.entity.Order;
+import com.tsuk1.itsmygo.entity.OrderItem;
+import com.tsuk1.itsmygo.enums.OrderStatus;
+import com.tsuk1.itsmygo.entity.Product;
 import com.tsuk1.itsmygo.service.ChatCardProvider;
 import org.springframework.stereotype.Service;
 

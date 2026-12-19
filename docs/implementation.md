@@ -375,7 +375,7 @@ ON DUPLICATE KEY UPDATE quantity = quantity + #{quantity}
 
 **总价只算「已勾选 且 可购买」的项**，且用 `BigDecimal` 累加。
 
-**角标计数缓存**（`GET /api/cart/count`，`itsmygo-common` 的 `common.cache.CartCountCache`）：
+**角标计数缓存**（`GET /api/cart/count`，app 的 `cache.CartCountCache`）：
 
 顶栏 30 秒轮询是购物车最热的读路径，但它只需要一个数字。所以单独开一条缓存：
 
@@ -1209,7 +1209,7 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 `chat/` 前缀 URL，外链直接 400。文本 trim 后非空、≤2000 字。
 卡片快照由 `ChatCardProvider` 接口构建：接口在 `service` 包，实现在
 `service.impl.ChatCardProviderImpl`；订单支付 / 发货流通知客服时传共享 DTO
-`ChatOrderNotice`（`pojo.dto` 包），`ChatServiceImpl` 只依赖接口，订单 Mapper 不暴露给客服域。
+`ChatOrderNotice`（`dto` 包），`ChatServiceImpl` 只依赖接口，订单 Mapper 不暴露给客服域。
 
 **SSE**：
 
@@ -2176,7 +2176,7 @@ PENDING_PAYMENT 出现；CREATE_FAILED 显示 `createError` 并提示重新下�
 - `KnowledgeGapClient`：复用 `itsmygo.knowledge.*`（8001 + `AGENT_IMPORT_KEY`），
   `RestClient` + JDK `HttpClient`，读超时 3 分钟（草稿要调模型、周报可能算 embedding）。
   非 2xx 转 `BizException`：400/409 → BAD_REQUEST、404 → NOT_FOUND、其余 INTERNAL_ERROR。
-- DTO/VO 在 `pojo/{dto,vo}/knowledgegap/`：列表项、周报、草稿请求/响应、状态请求/响应、发布请求/响应。
+- DTO/VO 在 `dto` / `vo` 包（知识缺口相关 DTO / VO 按技术层平铺）：列表项、周报、草稿请求/响应、状态请求/响应、发布请求/响应。
   草稿与发布请求用 Bean Validation（缺口数、标题长度、状态枚举、草稿非空）。
 
 **前端**：
@@ -2228,7 +2228,7 @@ rag_helper 8001 侧已单独验证「列表 → 周报 → 草稿 → 状态 →
 
 **评审增量（2026-11-07，评审稿 §9）**：
 
-1. **一次性消费**（app 的 `agent.AgentFormGuard`）：转发 `formResult` 前先
+1. **一次性消费**（app 的 `agent.support.AgentFormGuard`）：转发 `formResult` 前先
    `SETNX its-my-go:agent:form:{userId}:{formId}`，TTL 固定 **660 秒**
    （gRPC 只回 `formId/values`，拿不到 `expiresInSeconds`；按 600+60 计且不超过 1 小时）。
    只做一次原子 SETNX，不存在「先 EXISTS 再 SETNX」的窗口；返回值不是明确的 true
@@ -2648,7 +2648,7 @@ PROMOTION 类型与渲染已移除。
 - 生产只由 `BOOTSTRAP_ADMIN_*` 创建管理员，不创建 testuser。
 
 **3. 商品硬删除引用保护**
-- 新增 `service.impl.ProductReferenceChecker`（订单/售后明细、购物车、评价、问大家、收藏、足迹），
+- 新增 `service.support.ProductReferenceChecker`（订单/售后明细、购物车、评价、问大家、收藏、足迹），
   自动清理任务与硬删除共用；
 - `ProductServiceImpl.delete`：有引用 → `CONFLICT(409)`；无引用才删商品 + SKU + 规格/规格值，
   清商品缓存；图片不删；
@@ -2756,6 +2756,11 @@ task/audit → common + service。
 依赖业务层的组件归入 app 的 `service.impl` / `mq` / `task` / `runner` / `listener` / `cache` /
 `event` / `security`；买小购运行时类保留在 app 的 `agent` 包。`controller` / `mapper` / `task` /
 `service` + `service.impl` 与 model 的 `pojo.dto` / `pojo.entity` / `pojo.vo` 全部按技术层平铺。）
+（2026-12-19 分层收口（D68）：app.common 的业务配置移 app `properties`、业务缓存移 app `cache`，
+common 只留通用设施；`service.impl` 只留接口实现，协作类移 `service.support`；监听 / MQ / 调度 /
+启动初始化 / 测试分别收口到 `listener` / `mq` / `task` / `runner` / `integration`；model 去掉 `pojo`
+层改 `dto` / `entity` / `vo` / `enums`；controller 按访问面分 `admin` / `merchant` / `internal` / `api`；
+agent 分 `client` / `support`，见 architecture §3.2 与 decisions D68。）
 
 **R1 订单创建拆分**：`OrderCreationService.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /

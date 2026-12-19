@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import tools.jackson.databind.ObjectMapper;
-import com.tsuk1.itsmygo.pojo.dto.ProfileBrandRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfileCategoryRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfilePriceRow;
-import com.tsuk1.itsmygo.pojo.dto.ProfileSummaryRow;
-import com.tsuk1.itsmygo.pojo.vo.UserProfileView;
+import com.tsuk1.itsmygo.dto.ProfileBrandRow;
+import com.tsuk1.itsmygo.dto.ProfileCategoryRow;
+import com.tsuk1.itsmygo.dto.ProfilePriceRow;
+import com.tsuk1.itsmygo.dto.ProfileSummaryRow;
+import com.tsuk1.itsmygo.vo.UserProfileView;
 import com.tsuk1.itsmygo.mapper.UserProfileMapper;
 import com.tsuk1.itsmygo.service.UserProfileService;
 import com.tsuk1.itsmygo.common.constants.UserConstants;

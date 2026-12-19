@@ -1,14 +1,14 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.ChatMessagePage;
-import com.tsuk1.itsmygo.pojo.vo.ChatMessageView;
-import com.tsuk1.itsmygo.pojo.vo.ChatUnreadView;
-import com.tsuk1.itsmygo.pojo.vo.ConversationView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
-import com.tsuk1.itsmygo.pojo.dto.ChatOrderNotice;
-import com.tsuk1.itsmygo.pojo.dto.SendChatMessageRequest;
-import com.tsuk1.itsmygo.pojo.dto.StartConversationRequest;
-import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.dto.ChatMessagePage;
+import com.tsuk1.itsmygo.vo.ChatMessageView;
+import com.tsuk1.itsmygo.vo.ChatUnreadView;
+import com.tsuk1.itsmygo.vo.ConversationView;
+import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.dto.ChatOrderNotice;
+import com.tsuk1.itsmygo.dto.SendChatMessageRequest;
+import com.tsuk1.itsmygo.dto.StartConversationRequest;
+import com.tsuk1.itsmygo.common.security.CurrentUser;
 
 public interface ChatService {
 

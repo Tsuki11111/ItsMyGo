@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.constants;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
 
 import java.time.Duration;
 import java.util.List;

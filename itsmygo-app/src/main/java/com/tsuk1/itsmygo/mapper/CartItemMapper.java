@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tsuk1.itsmygo.pojo.entity.CartItem;
+import com.tsuk1.itsmygo.entity.CartItem;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 

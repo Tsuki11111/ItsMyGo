@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.BrandView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
-import com.tsuk1.itsmygo.pojo.dto.ProductRequest;
-import com.tsuk1.itsmygo.pojo.vo.StockView;
-import com.tsuk1.itsmygo.pojo.entity.Product;
+import com.tsuk1.itsmygo.vo.BrandView;
+import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.dto.ProductRequest;
+import com.tsuk1.itsmygo.vo.StockView;
+import com.tsuk1.itsmygo.entity.Product;
 
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.task;
 
-import com.tsuk1.itsmygo.common.RedisLock;
-import com.tsuk1.itsmygo.common.properties.OrderTimeoutProperties;
+import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.properties.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.service.OrderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;

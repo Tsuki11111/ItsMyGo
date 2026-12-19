@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.task;
 
-import com.tsuk1.itsmygo.common.RedisLock;
-import com.tsuk1.itsmygo.common.properties.AfterSaleProperties;
+import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.properties.AfterSaleProperties;
 import com.tsuk1.itsmygo.service.AfterSaleService;
 import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;

@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.AdminDailySales;
-import com.tsuk1.itsmygo.pojo.dto.AdminMerchantInventoryRow;
-import com.tsuk1.itsmygo.pojo.dto.AdminMerchantSalesRow;
-import com.tsuk1.itsmygo.pojo.dto.AdminTopProductRow;
-import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.dto.AdminDailySales;
+import com.tsuk1.itsmygo.dto.AdminMerchantInventoryRow;
+import com.tsuk1.itsmygo.dto.AdminMerchantSalesRow;
+import com.tsuk1.itsmygo.dto.AdminTopProductRow;
+import com.tsuk1.itsmygo.entity.Order;
 
 import java.time.LocalDateTime;
 import java.util.List;

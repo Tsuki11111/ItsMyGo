@@ -2,17 +2,18 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.pojo.dto.MerchantAmountRow;
-import com.tsuk1.itsmygo.pojo.dto.ReportData;
-import com.tsuk1.itsmygo.pojo.dto.ReportQuery;
-import com.tsuk1.itsmygo.pojo.dto.ReportScope;
-import com.tsuk1.itsmygo.pojo.dto.ReportType;
-import com.tsuk1.itsmygo.pojo.entity.Merchant;
+import com.tsuk1.itsmygo.dto.MerchantAmountRow;
+import com.tsuk1.itsmygo.dto.ReportData;
+import com.tsuk1.itsmygo.dto.ReportQuery;
+import com.tsuk1.itsmygo.dto.ReportScope;
+import com.tsuk1.itsmygo.enums.ReportType;
+import com.tsuk1.itsmygo.entity.Merchant;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import com.tsuk1.itsmygo.service.ReportProvider;
+import com.tsuk1.itsmygo.util.ReportFormats;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;

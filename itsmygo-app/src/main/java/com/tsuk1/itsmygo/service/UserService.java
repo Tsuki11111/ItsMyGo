@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.ChangePasswordRequest;
-import com.tsuk1.itsmygo.pojo.vo.ProfileView;
-import com.tsuk1.itsmygo.pojo.dto.UpdateProfileRequest;
+import com.tsuk1.itsmygo.dto.ChangePasswordRequest;
+import com.tsuk1.itsmygo.vo.ProfileView;
+import com.tsuk1.itsmygo.dto.UpdateProfileRequest;
 import org.springframework.web.multipart.MultipartFile;
 
 /** 用户中心：个人资料与密码 */

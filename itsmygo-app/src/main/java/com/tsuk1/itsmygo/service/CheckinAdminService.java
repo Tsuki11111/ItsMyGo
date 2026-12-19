@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.CheckinChestAdminView;
-import com.tsuk1.itsmygo.pojo.dto.CheckinChestUpdateRequest;
+import com.tsuk1.itsmygo.vo.CheckinChestAdminView;
+import com.tsuk1.itsmygo.dto.CheckinChestUpdateRequest;
 
 import java.util.List;
 

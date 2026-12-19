@@ -2,8 +2,8 @@ package com.tsuk1.itsmygo.aspect;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.audit.AdminAudit;
-import com.tsuk1.itsmygo.common.identity.CurrentUser;
-import com.tsuk1.itsmygo.pojo.entity.AdminAuditLog;
+import com.tsuk1.itsmygo.common.security.CurrentUser;
+import com.tsuk1.itsmygo.entity.AdminAuditLog;
 import com.tsuk1.itsmygo.service.AdminAuditService;
 import com.tsuk1.itsmygo.common.constants.AdminConstants;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;

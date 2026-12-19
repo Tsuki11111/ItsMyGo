@@ -1,15 +1,19 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.pojo.dto.AfterSaleApplyRequest;
-import com.tsuk1.itsmygo.pojo.dto.AfterSaleReasonRequest;
-import com.tsuk1.itsmygo.pojo.dto.AfterSaleRejectRequest;
-import com.tsuk1.itsmygo.pojo.dto.AfterSaleShipRequest;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
-import com.tsuk1.itsmygo.pojo.vo.AfterSaleReasonView;
-import com.tsuk1.itsmygo.pojo.vo.AfterSaleStatsView;
-import com.tsuk1.itsmygo.pojo.vo.AfterSaleView;
-import com.tsuk1.itsmygo.pojo.vo.OrderView;
+import com.tsuk1.itsmygo.dto.AfterSaleApplyRequest;
+import com.tsuk1.itsmygo.dto.AfterSaleReasonRequest;
+import com.tsuk1.itsmygo.dto.AfterSaleRejectRequest;
+import com.tsuk1.itsmygo.dto.AfterSaleShipRequest;
+import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.vo.AfterSaleReasonView;
+import com.tsuk1.itsmygo.vo.AfterSaleStatsView;
+import com.tsuk1.itsmygo.vo.AfterSaleView;
+import com.tsuk1.itsmygo.vo.OrderView;
 import com.tsuk1.itsmygo.service.AfterSaleService;
+import com.tsuk1.itsmygo.service.support.AfterSaleApplyService;
+import com.tsuk1.itsmygo.service.support.AfterSaleQueryService;
+import com.tsuk1.itsmygo.service.support.AfterSaleReasonService;
+import com.tsuk1.itsmygo.service.support.AfterSaleReviewService;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;

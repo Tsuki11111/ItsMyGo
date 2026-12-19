@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.ReportData;
-import com.tsuk1.itsmygo.pojo.dto.ReportQuery;
-import com.tsuk1.itsmygo.pojo.dto.ReportScope;
-import com.tsuk1.itsmygo.pojo.dto.ReportType;
+import com.tsuk1.itsmygo.dto.ReportData;
+import com.tsuk1.itsmygo.dto.ReportQuery;
+import com.tsuk1.itsmygo.dto.ReportScope;
+import com.tsuk1.itsmygo.enums.ReportType;
 
 /**
  * 一类报表的数据提供者。

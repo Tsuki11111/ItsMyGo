@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.CategoryNode;
-import com.tsuk1.itsmygo.pojo.dto.CategoryRequest;
-import com.tsuk1.itsmygo.pojo.entity.Category;
+import com.tsuk1.itsmygo.dto.CategoryNode;
+import com.tsuk1.itsmygo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.entity.Category;
 
 import java.util.List;
 

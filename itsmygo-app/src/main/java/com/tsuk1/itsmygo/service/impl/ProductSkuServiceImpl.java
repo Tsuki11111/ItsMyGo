@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.pojo.vo.ProductSkuView;
-import com.tsuk1.itsmygo.pojo.dto.SkuSaveRequest;
-import com.tsuk1.itsmygo.pojo.entity.Product;
-import com.tsuk1.itsmygo.pojo.entity.ProductSku;
-import com.tsuk1.itsmygo.pojo.entity.ProductSpec;
-import com.tsuk1.itsmygo.pojo.entity.ProductSpecValue;
+import com.tsuk1.itsmygo.vo.ProductSkuView;
+import com.tsuk1.itsmygo.dto.SkuSaveRequest;
+import com.tsuk1.itsmygo.entity.Product;
+import com.tsuk1.itsmygo.entity.ProductSku;
+import com.tsuk1.itsmygo.entity.ProductSpec;
+import com.tsuk1.itsmygo.entity.ProductSpecValue;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.ProductSpecMapper;

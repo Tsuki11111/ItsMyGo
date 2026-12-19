@@ -1,18 +1,14 @@
 package com.tsuk1.itsmygo.cache;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.entity.Product;
+import com.tsuk1.itsmygo.entity.Product;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +31,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
-public class ProductBloomFilter implements ApplicationRunner {
+public class ProductBloomFilter {
 
     /** 一次往返把 6 个 bit 全写上并续期，避免 6 次网络调用。ARGV[1] 是 TTL，其后是各位的偏移 */
     private static final RedisScript<List> ADD_SCRIPT = new DefaultRedisScript<>("""
@@ -64,29 +60,6 @@ public class ProductBloomFilter implements ApplicationRunner {
     public ProductBloomFilter(StringRedisTemplate redisTemplate, ProductMapper productMapper) {
         this.redisTemplate = redisTemplate;
         this.productMapper = productMapper;
-    }
-
-    /**
-     * 启动时把库里已有的商品 ID 灌进去。
-     * 不做这一步，重启后（或 Redis 过期后）过滤器是空的，
-     * 会**把所有请求都判为「不存在」** —— 比没有过滤器还糟。
-     */
-    @Override
-    @Transactional(readOnly = true)
-    public void run(ApplicationArguments args) {
-        try {
-            List<Product> products = productMapper.selectList(null);
-            if (products.isEmpty()) {
-                return;
-            }
-            for (Product product : products) {
-                add(product.getId());
-            }
-            log.info("布隆过滤器已预热 {} 个商品 ID", products.size());
-        } catch (Exception e) {
-            // 预热失败不该拦住应用启动；之后新商品仍会被增量加入
-            log.warn("布隆过滤器预热失败，将退化为不放行过滤: {}", e.getMessage());
-        }
     }
 
     public void add(Long productId) {
@@ -155,22 +128,6 @@ public class ProductBloomFilter implements ApplicationRunner {
             values.add(String.valueOf(bitOffset(productId, i)));
         }
         redisTemplate.execute(ADD_SCRIPT, List.of(key), values.toArray());
-    }
-
-    /**
-     * 兜底：即使有人手工插库后忘了调重建接口，每天也会自动修一次。
-     *
-     * ⚠️ 多实例部署时这个任务会在每个实例上各跑一遍。目前项目是单体所以无所谓；
-     * 将来上多实例要么加分布式锁，要么只在指定实例上执行。
-     */
-    @Scheduled(cron = "0 17 4 * * ?")
-    public void scheduledRebuild() {
-        try {
-            rebuild();
-        } catch (Exception e) {
-            // 定时任务抛异常会让后续调度静默失效，这里必须自己兜住
-            log.error("定时重建布隆过滤器失败", e);
-        }
     }
 
     /**

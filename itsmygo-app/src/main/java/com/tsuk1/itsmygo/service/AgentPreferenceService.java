@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.AgentPreferenceRequest;
-import com.tsuk1.itsmygo.pojo.vo.AgentPreferenceView;
+import com.tsuk1.itsmygo.dto.AgentPreferenceRequest;
+import com.tsuk1.itsmygo.vo.AgentPreferenceView;
 
 /** 顾客的客服设置：读取（无行给默认值）/ 保存（upsert）。 */
 public interface AgentPreferenceService {

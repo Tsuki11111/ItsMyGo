@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.AgentActionView;
-import com.tsuk1.itsmygo.pojo.dto.AgentOrderDraftRequest;
-import com.tsuk1.itsmygo.pojo.dto.AgentRefundDraftRequest;
-import com.tsuk1.itsmygo.pojo.dto.AgentUrgeRefundRequest;
-import com.tsuk1.itsmygo.pojo.dto.AgentUrgeShipmentRequest;
+import com.tsuk1.itsmygo.vo.AgentActionView;
+import com.tsuk1.itsmygo.dto.AgentOrderDraftRequest;
+import com.tsuk1.itsmygo.dto.AgentRefundDraftRequest;
+import com.tsuk1.itsmygo.dto.AgentUrgeRefundRequest;
+import com.tsuk1.itsmygo.dto.AgentUrgeShipmentRequest;
 
 import java.util.List;
 

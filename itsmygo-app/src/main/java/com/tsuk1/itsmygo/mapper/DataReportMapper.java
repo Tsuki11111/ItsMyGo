@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.mapper;
 
-import com.tsuk1.itsmygo.pojo.dto.AfterSaleSummaryRow;
-import com.tsuk1.itsmygo.pojo.dto.DayAmountRow;
-import com.tsuk1.itsmygo.pojo.dto.MerchantAmountRow;
-import com.tsuk1.itsmygo.pojo.dto.ProductSalesRow;
+import com.tsuk1.itsmygo.dto.AfterSaleSummaryRow;
+import com.tsuk1.itsmygo.dto.DayAmountRow;
+import com.tsuk1.itsmygo.dto.MerchantAmountRow;
+import com.tsuk1.itsmygo.dto.ProductSalesRow;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

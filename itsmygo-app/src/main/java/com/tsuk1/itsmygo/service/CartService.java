@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.dto.CartAddRequest;
-import com.tsuk1.itsmygo.pojo.vo.CartCountView;
-import com.tsuk1.itsmygo.pojo.dto.CartUpdateRequest;
-import com.tsuk1.itsmygo.pojo.vo.CartView;
+import com.tsuk1.itsmygo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.vo.CartCountView;
+import com.tsuk1.itsmygo.dto.CartUpdateRequest;
+import com.tsuk1.itsmygo.vo.CartView;
 
 public interface CartService {
 

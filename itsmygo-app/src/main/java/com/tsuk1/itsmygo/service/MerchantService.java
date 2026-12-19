@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.AdminMerchantOperationsView;
-import com.tsuk1.itsmygo.pojo.vo.AdminMerchantView;
-import com.tsuk1.itsmygo.pojo.dto.MerchantRequest;
-import com.tsuk1.itsmygo.pojo.vo.MerchantView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
-import com.tsuk1.itsmygo.pojo.dto.ShipAddressRequest;
-import com.tsuk1.itsmygo.pojo.entity.Merchant;
+import com.tsuk1.itsmygo.vo.AdminMerchantOperationsView;
+import com.tsuk1.itsmygo.vo.AdminMerchantView;
+import com.tsuk1.itsmygo.dto.MerchantRequest;
+import com.tsuk1.itsmygo.vo.MerchantView;
+import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.dto.ShipAddressRequest;
+import com.tsuk1.itsmygo.entity.Merchant;
 
 /** 商户入驻、资料与平台审核 */
 public interface MerchantService {

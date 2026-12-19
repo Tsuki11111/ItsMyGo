@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service;
 
-import com.tsuk1.itsmygo.pojo.vo.LogisticsView;
-import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.vo.LogisticsView;
+import com.tsuk1.itsmygo.entity.Order;
 
 /** 虚拟物流：发货时生成运单，读取时按时间推进状态。 */
 public interface ShipmentService {

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.mq;
 
-import com.tsuk1.itsmygo.common.TransactionCallbacks;
+import com.tsuk1.itsmygo.common.util.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.event.OrderCreatedEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

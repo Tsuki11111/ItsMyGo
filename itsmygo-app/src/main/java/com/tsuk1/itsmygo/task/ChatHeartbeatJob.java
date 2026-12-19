@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.task;
 
-import com.tsuk1.itsmygo.service.impl.ChatStreamRegistry;
+import com.tsuk1.itsmygo.service.support.ChatStreamRegistry;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 

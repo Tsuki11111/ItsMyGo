@@ -2,9 +2,9 @@ package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.tsuk1.itsmygo.pojo.vo.AdminAuditView;
-import com.tsuk1.itsmygo.pojo.dto.PageResponse;
-import com.tsuk1.itsmygo.pojo.entity.AdminAuditLog;
+import com.tsuk1.itsmygo.vo.AdminAuditView;
+import com.tsuk1.itsmygo.dto.PageResponse;
+import com.tsuk1.itsmygo.entity.AdminAuditLog;
 import com.tsuk1.itsmygo.mapper.AdminAuditLogMapper;
 import com.tsuk1.itsmygo.service.AdminAuditService;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.logging;
 
-import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.common.security.CurrentUser;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

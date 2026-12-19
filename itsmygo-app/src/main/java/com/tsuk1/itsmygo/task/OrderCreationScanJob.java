@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.task;
 
-import com.tsuk1.itsmygo.common.RedisLock;
-import com.tsuk1.itsmygo.common.properties.OrderCreateProperties;
+import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.properties.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.event.OrderCreatedEvent;
 import com.tsuk1.itsmygo.mq.OrderCreatedSender;
-import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.entity.Order;
 import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.service.OrderSettlementService;
 import com.tsuk1.itsmygo.common.constants.OrderConstants;

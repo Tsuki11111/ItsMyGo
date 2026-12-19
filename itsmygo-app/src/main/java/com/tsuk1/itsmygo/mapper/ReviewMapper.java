@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tsuk1.itsmygo.pojo.dto.ProductReviewStat;
-import com.tsuk1.itsmygo.pojo.dto.ReviewRatingCount;
-import com.tsuk1.itsmygo.pojo.entity.Review;
+import com.tsuk1.itsmygo.dto.ProductReviewStat;
+import com.tsuk1.itsmygo.dto.ReviewRatingCount;
+import com.tsuk1.itsmygo.entity.Review;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 

@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.service.impl;
 
-import com.tsuk1.itsmygo.pojo.dto.AgentPreferenceRequest;
-import com.tsuk1.itsmygo.pojo.vo.AgentPreferenceView;
-import com.tsuk1.itsmygo.pojo.entity.AgentPreference;
+import com.tsuk1.itsmygo.dto.AgentPreferenceRequest;
+import com.tsuk1.itsmygo.vo.AgentPreferenceView;
+import com.tsuk1.itsmygo.entity.AgentPreference;
 import com.tsuk1.itsmygo.mapper.AgentPreferenceMapper;
 import com.tsuk1.itsmygo.service.AgentPreferenceService;
 import com.tsuk1.itsmygo.common.constants.AgentConstants;
