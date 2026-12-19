@@ -15,28 +15,28 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class AgentEventMapperTest {
+class AgentEventConverterTest {
 
     @Test
     void mapsStartTraceDeltaAndFinal() {
-        AgentEventMapper.Mapped start = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped start = AgentEventConverter.map(Event.newBuilder()
                 .setStart(SessionStart.newBuilder().setSessionId("s1").setRunId("r1")).build());
         assertThat(start.event()).isEqualTo("start");
         assertThat(start.data()).containsEntry("sessionId", "s1").containsEntry("runId", "r1");
 
-        AgentEventMapper.Mapped trace = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped trace = AgentEventConverter.map(Event.newBuilder()
                 .setTrace(Trace.newBuilder().setKind("delegate").setAgent("product-kb")
                         .setDetail("检索")).build());
         assertThat(trace.event()).isEqualTo("trace");
         assertThat(trace.data()).containsEntry("kind", "delegate")
                 .containsEntry("agent", "product-kb").containsEntry("detail", "检索");
 
-        AgentEventMapper.Mapped delta = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped delta = AgentEventConverter.map(Event.newBuilder()
                 .setDelta(Delta.newBuilder().setDelta("片段")).build());
         assertThat(delta.event()).isEqualTo("delta");
         assertThat(delta.data()).containsEntry("delta", "片段");
 
-        AgentEventMapper.Mapped fin = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped fin = AgentEventConverter.map(Event.newBuilder()
                 .setFinal(FinalEvent.newBuilder()
                         .setAnswer("答案")
                         .setWebOnly(true)
@@ -96,14 +96,14 @@ class AgentEventMapperTest {
 
     @Test
     void mapsUsageAndGenericError() {
-        AgentEventMapper.Mapped usage = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped usage = AgentEventConverter.map(Event.newBuilder()
                 .setUsage(Usage.newBuilder().setCalls(2).setFailed(1).setTotalTokens(300)
                         .setCost(0.12).setElapsedMs(1500).setUnpricedCalls(1)).build());
         assertThat(usage.event()).isEqualTo("usage");
         assertThat(usage.data()).containsEntry("calls", 2).containsEntry("failed", 1)
                 .containsEntry("totalTokens", 300L).containsEntry("unpricedCalls", 1);
 
-        AgentEventMapper.Mapped error = AgentEventMapper.map(Event.newBuilder()
+        AgentEventConverter.Mapped error = AgentEventConverter.map(Event.newBuilder()
                 .setError(ErrorEvent.newBuilder().setMessage("内部堆栈").build()).build());
         assertThat(error.event()).isEqualTo("error");
         assertThat(error.data()).containsEntry("code", "AGENT_ERROR")
@@ -113,10 +113,10 @@ class AgentEventMapperTest {
 
     @Test
     void helpersAndEmptyEvent() {
-        assertThat(AgentEventMapper.done("stopped")).containsEntry("reason", "stopped");
-        assertThat(AgentEventMapper.error("X", "x", false))
+        assertThat(AgentEventConverter.done("stopped")).containsEntry("reason", "stopped");
+        assertThat(AgentEventConverter.error("X", "x", false))
                 .containsEntry("code", "X").containsEntry("message", "x")
                 .containsEntry("retryable", false);
-        assertThat(AgentEventMapper.map(Event.getDefaultInstance())).isNull();
+        assertThat(AgentEventConverter.map(Event.getDefaultInstance())).isNull();
     }
 }

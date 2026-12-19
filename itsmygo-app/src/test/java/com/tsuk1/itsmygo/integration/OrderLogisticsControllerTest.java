@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.Order;
 import com.tsuk1.itsmygo.entity.Shipment;
 import com.tsuk1.itsmygo.entity.User;
@@ -32,7 +32,7 @@ class OrderLogisticsControllerTest extends ApiTestBase {
     private ShipmentMapper shipmentMapper;
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     private long userId(String username) {
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
@@ -96,7 +96,7 @@ class OrderLogisticsControllerTest extends ApiTestBase {
                 .andExpect(jsonPath("$.data.destAddress").value("浙江省杭州市西湖区文三路 1 号"));
 
         // agent 的订单工具也要能拿到物流摘要，但不应包含地址
-        String ticket = ticketService.issue(uid, "sess-logistics");
+        String ticket = ticketStore.issue(uid, "sess-logistics");
         mockMvc.perform(post("/internal/agent/orders/query")
                         .header("X-Agent-Ticket", ticket)
                         .contentType(MediaType.APPLICATION_JSON)

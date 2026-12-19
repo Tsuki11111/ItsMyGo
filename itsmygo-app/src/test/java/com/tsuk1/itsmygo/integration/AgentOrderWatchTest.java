@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.event.OrderStatusChangedEvent;
 import com.tsuk1.itsmygo.entity.AgentAction;
 import com.tsuk1.itsmygo.enums.AgentActionType;
@@ -49,7 +49,7 @@ class AgentOrderWatchTest extends ApiTestBase {
     private AgentGateway agentGateway;
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     @Autowired
     private AgentSessionMapper sessionMapper;
@@ -96,7 +96,7 @@ class AgentOrderWatchTest extends ApiTestBase {
     private String watch(long userId, String sessionId, String orderNo, String event)
             throws Exception {
         return mockMvc.perform(post("/internal/agent/watches")
-                        .header("X-Agent-Ticket", ticketService.issue(userId, sessionId))
+                        .header("X-Agent-Ticket", ticketStore.issue(userId, sessionId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + orderNo + "\",\"event\":\"" + event + "\"}"))
                 .andReturn().getResponse().getContentAsString();
@@ -137,7 +137,7 @@ class AgentOrderWatchTest extends ApiTestBase {
         Order bOrder = insertOrder(bId, "OWB" + System.nanoTime(), "PAID");
 
         mockMvc.perform(post("/internal/agent/watches")
-                        .header("X-Agent-Ticket", ticketService.issue(aId, sessionId))
+                        .header("X-Agent-Ticket", ticketStore.issue(aId, sessionId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + bOrder.getOrderNo()
                                 + "\",\"event\":\"SHIPPED\"}"))
@@ -145,7 +145,7 @@ class AgentOrderWatchTest extends ApiTestBase {
 
         Order aOrder = insertOrder(aId, "OWA" + System.nanoTime(), "PAID");
         mockMvc.perform(post("/internal/agent/watches")
-                        .header("X-Agent-Ticket", ticketService.issue(aId, sessionId))
+                        .header("X-Agent-Ticket", ticketStore.issue(aId, sessionId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + aOrder.getOrderNo()
                                 + "\",\"event\":\"UNKNOWN\"}"))
@@ -263,7 +263,7 @@ class AgentOrderWatchTest extends ApiTestBase {
         Order order = insertOrder(uid, "OWU" + System.nanoTime(), "PAID");
 
         String body = mockMvc.perform(post("/internal/agent/actions/urge-shipment")
-                        .header("X-Agent-Ticket", ticketService.issue(uid, sessionId))
+                        .header("X-Agent-Ticket", ticketStore.issue(uid, sessionId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + order.getOrderNo() + "\"}"))
                 .andReturn().getResponse().getContentAsString();

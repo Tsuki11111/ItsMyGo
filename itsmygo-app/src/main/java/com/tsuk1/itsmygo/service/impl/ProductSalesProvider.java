@@ -8,7 +8,7 @@ import com.tsuk1.itsmygo.enums.ReportType;
 import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.service.ReportProvider;
-import com.tsuk1.itsmygo.util.ReportFormats;
+import com.tsuk1.itsmygo.util.ReportFormatUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -41,16 +41,16 @@ public class ProductSalesProvider implements ReportProvider {
         for (ProductSalesRow row : data) {
             List<Object> values = new ArrayList<>();
             if (scope.admin()) {
-                values.add(ReportFormats.text(row.getMerchantName()));
+                values.add(ReportFormatUtils.text(row.getMerchantName()));
             }
             values.add(row.getProductId());
-            values.add(ReportFormats.text(row.getProductName()));
+            values.add(ReportFormatUtils.text(row.getProductName()));
             values.add(row.getSkuId());
-            values.add(ReportFormats.text(row.getSpecText()));
-            values.add(ReportFormats.count(row.getQuantity()));
-            values.add(ReportFormats.money(row.getSalesAmount()));
-            values.add(ReportFormats.count(row.getRefundQuantity()));
-            values.add(ReportFormats.money(row.getRefundAmount()));
+            values.add(ReportFormatUtils.text(row.getSpecText()));
+            values.add(ReportFormatUtils.count(row.getQuantity()));
+            values.add(ReportFormatUtils.money(row.getSalesAmount()));
+            values.add(ReportFormatUtils.count(row.getRefundQuantity()));
+            values.add(ReportFormatUtils.money(row.getRefundAmount()));
             values.add(row.getStock() == null ? "" : row.getStock());
             rows.add(values);
         }

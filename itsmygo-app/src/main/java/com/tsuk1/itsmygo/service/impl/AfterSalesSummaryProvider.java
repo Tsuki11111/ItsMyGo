@@ -10,7 +10,7 @@ import com.tsuk1.itsmygo.enums.ReportType;
 import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.service.ReportProvider;
-import com.tsuk1.itsmygo.util.ReportFormats;
+import com.tsuk1.itsmygo.util.ReportFormatUtils;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -74,7 +74,7 @@ public class AfterSalesSummaryProvider implements ReportProvider {
         for (AfterSaleSummaryRow row : data) {
             List<Object> values = new ArrayList<>();
             values.add(row.getMerchantId());
-            values.add(ReportFormats.text(row.getMerchantName()));
+            values.add(ReportFormatUtils.text(row.getMerchantName()));
             addMetrics(values, row);
             rows.add(values);
             if (rows.size() >= limit) {
@@ -85,14 +85,14 @@ public class AfterSalesSummaryProvider implements ReportProvider {
     }
 
     private void addMetrics(List<Object> values, AfterSaleSummaryRow row) {
-        values.add(ReportFormats.count(row == null ? null : row.getAfterSaleCount()));
-        values.add(ReportFormats.money(row == null ? null : row.getApplyAmount()));
-        values.add(ReportFormats.money(row == null ? null : row.getRefundAmount()));
-        values.add(ReportFormats.count(row == null ? null : row.getRefundOnlyCount()));
-        values.add(ReportFormats.count(row == null ? null : row.getReturnRefundCount()));
-        values.add(ReportFormats.count(row == null ? null : row.getProcessingCount()));
-        values.add(ReportFormats.count(row == null ? null : row.getRejectedCount()));
-        values.add(ReportFormats.count(row == null ? null : row.getCancelledCount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getAfterSaleCount()));
+        values.add(ReportFormatUtils.money(row == null ? null : row.getApplyAmount()));
+        values.add(ReportFormatUtils.money(row == null ? null : row.getRefundAmount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getRefundOnlyCount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getReturnRefundCount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getProcessingCount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getRejectedCount()));
+        values.add(ReportFormatUtils.count(row == null ? null : row.getCancelledCount()));
     }
 
     private Map<LocalDate, AfterSaleSummaryRow> dataByDay(List<AfterSaleSummaryRow> rows) {

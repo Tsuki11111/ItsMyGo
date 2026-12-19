@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.dto.AddressRequest;
 import com.tsuk1.itsmygo.entity.AgentAction;
 import com.tsuk1.itsmygo.entity.ProductSku;
@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AgentActionControllerTest extends ApiTestBase {
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     @Autowired
     private AgentActionMapper actionMapper;
@@ -36,7 +36,7 @@ class AgentActionControllerTest extends ApiTestBase {
     }
 
     private String ticket(long userId) {
-        return ticketService.issue(userId, "sess-test");
+        return ticketStore.issue(userId, "sess-test");
     }
 
     private long createAddress(String token) throws Exception {

@@ -24,7 +24,7 @@ Authorization: Bearer <token>
 ```
 
 角色只有三种：`CUSTOMER`、`MERCHANT`、`ADMIN`。
-**权限以数据库为准**（`AuthIdentityService` 实时查询，60 秒缓存）；JWT 里的 role 不参与授权。
+**权限以数据库为准**（`AuthIdentityResolver` 实时查询，60 秒缓存）；JWT 里的 role 不参与授权。
 店铺不是 `ACTIVE` 时，商家角色会临时降为 `CUSTOMER`，旧 token 立即失去商家权限。
 
 ### 1.3 统一响应
@@ -1023,7 +1023,7 @@ Authorization: Bearer <token>
 - `AdminUserView` 不含密码：`id/username/nickname/phone/avatar/status/role/merchantId/
   createdAt/updatedAt`。
 - 不能禁用当前登录账号；不能禁用最后一个活跃管理员。
-- 禁用后旧 JWT 在下一次请求时失效（AuthIdentityService 缓存立即 evict），
+- 禁用后旧 JWT 在下一次请求时失效（AuthIdentityResolver 缓存立即 evict），
   登录接口也会拒绝已禁用账号。
 
 ### 17.11 操作审计
@@ -1632,7 +1632,7 @@ prepare 返回时动作已是 `SUCCEEDED`（失败为 `FAILED`）：只有退款
 - `GET /api/policies/{policyKey}` → `data: {policyKey,title,category,version,effectiveAt,updatedAt,sections:[{sectionNo,heading,content}]}`
   章节按 `section_no` 升序；不存在 → HTTP 200 + `code=404`。
 - `policyKey` 取值：`terms`（用户协议）、`privacy`（隐私政策）、`refund`（退换货与售后政策）、`merchant`（商家入驻与经营规范）。
-- 首次启动由 `PlatformPolicySeeder` 从 `docs/policies/*.md` 解析入库；库中已有政策时跳过，不覆盖后续管理端修改。
+- 首次启动由 `PlatformPolicySeedRunner` 从 `docs/policies/*.md` 解析入库；库中已有政策时跳过，不覆盖后续管理端修改。
 - 管理端知识库页面通过上述接口展示「平台政策库」tab，本章节只读，不做在线编辑。
 
 ---

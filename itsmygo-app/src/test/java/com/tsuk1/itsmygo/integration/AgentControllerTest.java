@@ -12,7 +12,7 @@ import agent.v1.SessionStart;
 import agent.v1.Trace;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.AgentAction;
 import com.tsuk1.itsmygo.entity.AgentSession;
 import com.tsuk1.itsmygo.entity.User;
@@ -70,7 +70,7 @@ class AgentControllerTest extends ApiTestBase {
     private AgentChatService agentChatService;
 
     @Autowired
-    private AgentToolTicketService toolTicketService;
+    private AgentToolTicketStore toolTicketStore;
 
     private final java.util.concurrent.atomic.AtomicReference<String> capturedTicket =
             new java.util.concurrent.atomic.AtomicReference<>();
@@ -604,7 +604,7 @@ class AgentControllerTest extends ApiTestBase {
         mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
 
         assertThat(capturedTicket.get()).isNotBlank();
-        AgentToolTicketService.Identity identity = toolTicketService.resolve(capturedTicket.get());
+        AgentToolTicketStore.Identity identity = toolTicketStore.resolve(capturedTicket.get());
         assertThat(identity).isNotNull();
         assertThat(identity.userId()).isEqualTo(uid);
     }

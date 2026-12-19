@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.Category;
 import com.tsuk1.itsmygo.entity.Merchant;
 import com.tsuk1.itsmygo.entity.Order;
@@ -34,7 +34,7 @@ import java.time.LocalDateTime;
  *
  * <p>直接插订单/订单项/足迹/收藏/评价造数；缓存按 userId 区分，不跨用例复用。</p>
  */
-class UserProfileTest extends ApiTestBase {
+class AgentUserProfileTest extends ApiTestBase {
 
     @Autowired
     private OrderMapper orderMapper;
@@ -61,7 +61,7 @@ class UserProfileTest extends ApiTestBase {
     private ReviewMapper reviewMapper;
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     @Test
     void profileAggregatesOrdersCategoriesBrandsAndPriceBand() throws Exception {
@@ -108,7 +108,7 @@ class UserProfileTest extends ApiTestBase {
         reviewMapper.insert(review);
 
         mockMvc.perform(get("/internal/agent/profile")
-                        .header("X-Agent-Ticket", ticketService.issue(userId, "sess-profile")))
+                        .header("X-Agent-Ticket", ticketStore.issue(userId, "sess-profile")))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.coldStart").value(false))
                 .andExpect(jsonPath("$.data.orderCount").value(2))
@@ -131,7 +131,7 @@ class UserProfileTest extends ApiTestBase {
                 .eq(User::getUsername, name)).getId();
 
         mockMvc.perform(get("/internal/agent/profile")
-                        .header("X-Agent-Ticket", ticketService.issue(userId, "sess-profile")))
+                        .header("X-Agent-Ticket", ticketStore.issue(userId, "sess-profile")))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.coldStart").value(true))
                 .andExpect(jsonPath("$.data.orderCount").value(0))

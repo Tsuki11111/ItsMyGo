@@ -12,9 +12,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** 报表提供者共用的金额 / 空值处理。 */
-public final class ReportFormats {
+public final class ReportFormatUtils {
 
-    private ReportFormats() {
+    private ReportFormatUtils() {
     }
 
     public static BigDecimal money(BigDecimal value) {

@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.ChatMessage;
 import com.tsuk1.itsmygo.entity.Conversation;
 import com.tsuk1.itsmygo.entity.Notification;
@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AgentUrgeShipmentControllerTest extends ApiTestBase {
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     @Autowired
     private OrderMapper orderMapper;
@@ -79,7 +79,7 @@ class AgentUrgeShipmentControllerTest extends ApiTestBase {
 
     private JsonNode prepare(long userId, String orderNo) throws Exception {
         String body = mockMvc.perform(post("/internal/agent/actions/urge-shipment")
-                        .header("X-Agent-Ticket", ticketService.issue(userId, "sess-urge"))
+                        .header("X-Agent-Ticket", ticketStore.issue(userId, "sess-urge"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + orderNo + "\"}"))
                 .andExpect(jsonPath("$.code").value(200))
@@ -89,7 +89,7 @@ class AgentUrgeShipmentControllerTest extends ApiTestBase {
 
     private void expectPrepareCode(long userId, String orderNo, int code) throws Exception {
         mockMvc.perform(post("/internal/agent/actions/urge-shipment")
-                        .header("X-Agent-Ticket", ticketService.issue(userId, "sess-urge"))
+                        .header("X-Agent-Ticket", ticketStore.issue(userId, "sess-urge"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"orderNo\":\"" + orderNo + "\"}"))
                 .andExpect(jsonPath("$.code").value(code));

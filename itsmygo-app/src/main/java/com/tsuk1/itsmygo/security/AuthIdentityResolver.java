@@ -9,7 +9,7 @@ import com.tsuk1.itsmygo.mapper.UserMapper;
 import com.tsuk1.itsmygo.common.constants.AuthConstants;
 import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 /**
  * 每次请求的**授权快照**：以数据库为准，不信任 JWT 里的 role/merchantId。
@@ -17,14 +17,14 @@ import org.springframework.stereotype.Service;
  * 这样商家被禁用、用户被禁用、审核通过后，旧 token 不会继续保留权限。
  * 快照缓存 60 秒（带抖动），角色/店铺状态变更时主动 evict。
  */
-@Service
-public class AuthIdentityService {
+@Component
+public class AuthIdentityResolver {
 
     private final UserMapper userMapper;
     private final MerchantMapper merchantMapper;
     private final RedisCacheHelper cacheHelper;
 
-    public AuthIdentityService(UserMapper userMapper, MerchantMapper merchantMapper,
+    public AuthIdentityResolver(UserMapper userMapper, MerchantMapper merchantMapper,
                                RedisCacheHelper cacheHelper) {
         this.userMapper = userMapper;
         this.merchantMapper = merchantMapper;

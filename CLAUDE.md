@@ -17,7 +17,7 @@
 |---|---|
 | 要做什么、做到什么程度、什么不做、怎么验收 | [docs/requirements.md](docs/requirements.md) |
 | 选了什么技术、为什么、整体架构、契约 | [docs/architecture.md](docs/architecture.md) |
-| 每个决策的内容、理由与现状（D1–D68） | [docs/decisions.md](docs/decisions.md) |
+| 每个决策的内容、理由与现状（D1–D69） | [docs/decisions.md](docs/decisions.md) |
 | 每个机制具体怎么实现（认证、越权、库存、缓存、拆单…） | [docs/implementation.md](docs/implementation.md) |
 | 接口清单、请求 / 响应、限流、SSE 事件 | [docs/api.md](docs/api.md) |
 | 部署、端口、联合部署、生产 VM | [docs/deployment.md](docs/deployment.md) |
@@ -55,10 +55,10 @@
 - 请求链路：浏览器 → Vue SPA（Vite / Nginx 同源反代 `/api`）→ Spring MVC `controller` → `service` → MyBatis-Plus / MySQL；Redis 承担缓存、库存预扣、令牌、限流；RabbitMQ 负责超时关单；MinIO 存图片；客服经 gRPC 调 rag_helper，事件用 SSE 回浏览器。
 - 关键约定：
   - 统一响应 `Result<T>`；异常由 `GlobalExceptionHandler` 转统一响应体
-  - 认证：Spring Security + JWT，`JwtAuthenticationFilter` 解析，`AuthIdentityService` 按库实时推导角色
+  - 认证：Spring Security + JWT，`JwtAuthenticationFilter` 解析，`AuthIdentityResolver` 按库实时推导角色
   - 外部调用统一经封装层，业务层不直接发请求
   - 测试分层：集成测试统一在 `itsmygo-app/src/test` 的 `com.tsuk1.itsmygo.integration`（含 `ApiTestBase`），单元测试放与被测类相同的包名；测试配置在 `itsmygo-app/src/test/resources/application-test.yml`
-  - 模块依赖单向：`app → model → common`（三模块，D65 替代 D63；目录按技术层组织见 D67/D68，architecture §3.2）；common 只放共享内核与基础设施（cache / constants / event / security / storage / util / ratelimit / audit / logging），不得依赖业务代码、放业务配置 / 业务缓存或出现 `service` 包；model 包为 `dto` / `entity` / `vo` / `enums`（无 `pojo` 中间层）；业务配置在 app 的 `properties`；买小购保留在 app 的 `agent.client` / `agent.support`
+  - 模块依赖单向：`app → model → common`（三模块，D65 替代 D63；目录按技术层组织见 D67–D69，类名后缀按分层职责校正见 D69，architecture §3.2）；common 只放共享内核与基础设施（cache / constants / event / security / storage / util / ratelimit / audit / logging），不得依赖业务代码、放业务配置 / 业务缓存或出现 `service` 包；model 包为 `dto` / `entity` / `vo` / `enums`（无 `pojo` 中间层）；业务配置在 app 的 `properties`；买小购保留在 app 的 `agent.client` / `agent.support`
 - 生成代码 / 勿改目录：`target/generated-sources`（protobuf 生成）
 - API 文档：`docs/api.md` + Apifox（项目 ID `9087916`）
 - **技术栈已定**（Boot 4.1.1 + MyBatis-Plus + Flyway + MySQL / Redis / MinIO / RabbitMQ）：选型风险已在 M0–M1 实测通过，不要再回头质疑；真正会绊人的是 Boot 4 模块化差异，见 HANDOFF §5.1–§5.4、§5.9。
@@ -157,7 +157,7 @@ API 接口测试优先用 Apifox MCP：
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
 - `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）。
-- `docs/decisions.md`：决策记录 D1–D68（编号稳定，只追加、不改历史行）。
+- `docs/decisions.md`：决策记录 D1–D69（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。
 - `docs/deployment.md`：部署、端口、联合部署、生产 VM。

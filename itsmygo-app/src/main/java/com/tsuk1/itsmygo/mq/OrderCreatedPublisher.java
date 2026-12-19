@@ -10,11 +10,11 @@ import java.util.List;
 /** 事务提交后再发「订单已创建」事件；发送失败不阻断下单，由扫描兜底重投。 */
 @Slf4j
 @Component
-public class OrderCreatedMqPublisher {
+public class OrderCreatedPublisher {
 
     private final OrderCreatedSender sender;
 
-    public OrderCreatedMqPublisher(OrderCreatedSender sender) {
+    public OrderCreatedPublisher(OrderCreatedSender sender) {
         this.sender = sender;
     }
 

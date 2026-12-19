@@ -28,7 +28,7 @@ import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
-import com.tsuk1.itsmygo.security.AuthIdentityService;
+import com.tsuk1.itsmygo.security.AuthIdentityResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -53,17 +53,17 @@ public class MerchantServiceImpl implements MerchantService {
     private final MerchantMapper merchantMapper;
     private final UserMapper userMapper;
     private final MerchantAdminQueryPort adminQueryPort;
-    private final AuthIdentityService authIdentityService;
+    private final AuthIdentityResolver authIdentityResolver;
     private final NotificationService notificationService;
 
     public MerchantServiceImpl(MerchantMapper merchantMapper, UserMapper userMapper,
                                MerchantAdminQueryPort adminQueryPort,
-                               AuthIdentityService authIdentityService,
+                               AuthIdentityResolver authIdentityResolver,
                                NotificationService notificationService) {
         this.merchantMapper = merchantMapper;
         this.userMapper = userMapper;
         this.adminQueryPort = adminQueryPort;
-        this.authIdentityService = authIdentityService;
+        this.authIdentityResolver = authIdentityResolver;
         this.notificationService = notificationService;
     }
 
@@ -392,7 +392,7 @@ public class MerchantServiceImpl implements MerchantService {
         update.setRole(RoleConstants.MERCHANT);
         update.setMerchantId(merchantId);
         userMapper.updateById(update);
-        authIdentityService.evict(ownerId);
+        authIdentityResolver.evict(ownerId);
     }
 
     @Override
@@ -408,7 +408,7 @@ public class MerchantServiceImpl implements MerchantService {
         if (merchantMapper.rejectIfPending(merchantId, reason) == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "申请状态已变化，请刷新后重试");
         }
-        authIdentityService.evict(merchant.getOwnerUserId());
+        authIdentityResolver.evict(merchant.getOwnerUserId());
     }
 
     @Override
@@ -421,7 +421,7 @@ public class MerchantServiceImpl implements MerchantService {
         if (merchantMapper.disableIfActive(merchantId) == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "只有营业中的店铺可以禁用");
         }
-        authIdentityService.evict(merchant.getOwnerUserId());
+        authIdentityResolver.evict(merchant.getOwnerUserId());
     }
 
     @Override
@@ -434,7 +434,7 @@ public class MerchantServiceImpl implements MerchantService {
         if (merchantMapper.enableIfDisabled(merchantId) == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "只有已禁用的店铺可以启用");
         }
-        authIdentityService.evict(merchant.getOwnerUserId());
+        authIdentityResolver.evict(merchant.getOwnerUserId());
     }
 
     @Override

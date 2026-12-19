@@ -29,13 +29,13 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final AuthIdentityService authIdentityService;
+    private final AuthIdentityResolver authIdentityResolver;
     private final PermissionReader permissionReader;
 
-    public JwtAuthenticationFilter(JwtService jwtService, AuthIdentityService authIdentityService,
+    public JwtAuthenticationFilter(JwtService jwtService, AuthIdentityResolver authIdentityResolver,
                                    PermissionReader permissionReader) {
         this.jwtService = jwtService;
-        this.authIdentityService = authIdentityService;
+        this.authIdentityResolver = authIdentityResolver;
         this.permissionReader = permissionReader;
     }
 
@@ -47,7 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 // JWT 只负责证明「你是谁」；角色/店铺状态以数据库快照为准
                 CurrentUser parsed = jwtService.parse(header.substring(SecurityConstants.BEARER_PREFIX.length()));
-                CurrentUser user = authIdentityService.load(parsed.id());
+                CurrentUser user = authIdentityResolver.load(parsed.id());
                 if (user != null) {
                     // Spring Security 的 hasRole("ADMIN") 匹配的是 ROLE_ADMIN 这个 authority；
                     // 管理端再附加权限码（rbac 关闭时 RbacService 返回全部权限码，等价旧行为）

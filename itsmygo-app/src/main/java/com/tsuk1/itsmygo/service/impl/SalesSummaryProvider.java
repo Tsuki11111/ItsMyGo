@@ -8,7 +8,7 @@ import com.tsuk1.itsmygo.enums.ReportType;
 import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.service.ReportProvider;
-import com.tsuk1.itsmygo.util.ReportFormats;
+import com.tsuk1.itsmygo.util.ReportFormatUtils;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -38,11 +38,11 @@ public class SalesSummaryProvider implements ReportProvider {
 
     @Override
     public ReportData data(ReportScope scope, ReportQuery query, int limit) {
-        Map<LocalDate, DayAmountRow> paid = ReportFormats.byDay(reportMapper.dailyPaidSales(
+        Map<LocalDate, DayAmountRow> paid = ReportFormatUtils.byDay(reportMapper.dailyPaidSales(
                 query.start(), query.endExclusive(), query.merchantId()));
-        Map<LocalDate, DayAmountRow> created = ReportFormats.byDay(reportMapper.dailyCreatedOrders(
+        Map<LocalDate, DayAmountRow> created = ReportFormatUtils.byDay(reportMapper.dailyCreatedOrders(
                 query.start(), query.endExclusive(), query.merchantId()));
-        Map<LocalDate, DayAmountRow> refunds = ReportFormats.byDay(reportMapper.dailyRefunds(
+        Map<LocalDate, DayAmountRow> refunds = ReportFormatUtils.byDay(reportMapper.dailyRefunds(
                 query.start(), query.endExclusive(), query.merchantId()));
 
         List<List<Object>> rows = new ArrayList<>();
@@ -51,12 +51,12 @@ public class SalesSummaryProvider implements ReportProvider {
             DayAmountRow createdRow = created.get(day);
             DayAmountRow refundRow = refunds.get(day);
 
-            BigDecimal gmv = ReportFormats.money(paidRow == null ? null : paidRow.getAmount());
-            BigDecimal refund = ReportFormats.money(
+            BigDecimal gmv = ReportFormatUtils.money(paidRow == null ? null : paidRow.getAmount());
+            BigDecimal refund = ReportFormatUtils.money(
                     refundRow == null ? null : refundRow.getAmount());
-            long paidCount = ReportFormats.count(paidRow == null ? null : paidRow.getCount());
-            long orderCount = ReportFormats.count(createdRow == null ? null : createdRow.getCount());
-            BigDecimal avg = paidCount == 0 ? ReportFormats.money(null)
+            long paidCount = ReportFormatUtils.count(paidRow == null ? null : paidRow.getCount());
+            long orderCount = ReportFormatUtils.count(createdRow == null ? null : createdRow.getCount());
+            BigDecimal avg = paidCount == 0 ? ReportFormatUtils.money(null)
                     : gmv.divide(BigDecimal.valueOf(paidCount), 2, java.math.RoundingMode.HALF_UP);
 
             rows.add(List.of(day.toString(), orderCount, paidCount, gmv, refund,

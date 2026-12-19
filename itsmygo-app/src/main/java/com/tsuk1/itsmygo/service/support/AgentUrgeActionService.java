@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.cache.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.vo.OrderView;
 import com.tsuk1.itsmygo.vo.AgentActionView;
@@ -53,7 +53,7 @@ public class AgentUrgeActionService {
     private final OrderService orderService;
     private final NotificationService notificationService;
     private final AgentGateway agentGateway;
-    private final AgentToolTicketService ticketService;
+    private final AgentToolTicketStore ticketStore;
     private final RedisLock redisLock;
     private final AgentActionSupport support;
     private final AgentOrderWatchService watchService;
@@ -64,7 +64,7 @@ public class AgentUrgeActionService {
                                   OrderService orderService,
                                   NotificationService notificationService,
                                   AgentGateway agentGateway,
-                                  AgentToolTicketService ticketService,
+                                  AgentToolTicketStore ticketStore,
                                   RedisLock redisLock,
                                   AgentActionSupport support,
                                   AgentOrderWatchService watchService) {
@@ -74,7 +74,7 @@ public class AgentUrgeActionService {
         this.orderService = orderService;
         this.notificationService = notificationService;
         this.agentGateway = agentGateway;
-        this.ticketService = ticketService;
+        this.ticketStore = ticketStore;
         this.redisLock = redisLock;
         this.support = support;
         this.watchService = watchService;
@@ -398,7 +398,7 @@ public class AgentUrgeActionService {
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("actionNo", action.getActionNo());
-        String ticket = ticketService.issue(userId, action.getSessionId());
+        String ticket = ticketStore.issue(userId, action.getSessionId());
         try {
             Iterator<Event> events = agentGateway.internalEvent(userId, action.getSessionId(),
                     kind.event, support.json(payload), ticket, Duration.ofSeconds(20));

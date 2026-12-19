@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.cache.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.event.OrderStatusChangedEvent;
 import com.tsuk1.itsmygo.vo.AgentWatchView;
@@ -59,7 +59,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     private final OrderItemMapper orderItemMapper;
     private final AgentSessionMapper sessionMapper;
     private final AgentGateway agentGateway;
-    private final AgentToolTicketService ticketService;
+    private final AgentToolTicketStore ticketStore;
     private final NotificationService notificationService;
     private final RedisLock redisLock;
     private final AgentActionSupport support;
@@ -70,7 +70,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
                                   OrderItemMapper orderItemMapper,
                                   AgentSessionMapper sessionMapper,
                                   AgentGateway agentGateway,
-                                  AgentToolTicketService ticketService,
+                                  AgentToolTicketStore ticketStore,
                                   NotificationService notificationService,
                                   RedisLock redisLock,
                                   AgentActionSupport support,
@@ -80,7 +80,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         this.orderItemMapper = orderItemMapper;
         this.sessionMapper = sessionMapper;
         this.agentGateway = agentGateway;
-        this.ticketService = ticketService;
+        this.ticketStore = ticketStore;
         this.notificationService = notificationService;
         this.redisLock = redisLock;
         this.support = support;
@@ -277,7 +277,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
             throw new IllegalStateException("客服智能体未配置");
         }
         Map<String, Object> payload = buildEventPayload(watch, order, event);
-        String ticket = ticketService.issue(watch.getUserId(), watch.getSessionId());
+        String ticket = ticketStore.issue(watch.getUserId(), watch.getSessionId());
         Iterator<Event> events = agentGateway.internalEvent(
                 watch.getUserId(), watch.getSessionId(), "order-watch-fired",
                 support.json(payload), ticket, Duration.ofSeconds(20));

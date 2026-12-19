@@ -12,12 +12,12 @@ import agent.v1.SessionInfo;
 import agent.v1.Trace;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.agent.support.AgentEventMapper;
+import com.tsuk1.itsmygo.agent.support.AgentEventConverter;
 import com.tsuk1.itsmygo.agent.support.AgentFormGuard;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
 import com.tsuk1.itsmygo.properties.AgentProperties;
 import com.tsuk1.itsmygo.agent.support.AgentSseSink;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.vo.AfterSaleReasonView;
 import com.tsuk1.itsmygo.dto.AgentConverseRequest;
@@ -68,7 +68,7 @@ public class AgentChatServiceImpl implements AgentChatService {
     private final AgentProperties properties;
     private final AgentSessionMapper sessionMapper;
     private final AgentActionMapper actionMapper;
-    private final AgentToolTicketService toolTicketService;
+    private final AgentToolTicketStore toolTicketStore;
     private final AgentFormGuard formGuard;
     private final AfterSaleService afterSaleService;
     private final AgentPreferenceService preferenceService;
@@ -81,7 +81,7 @@ public class AgentChatServiceImpl implements AgentChatService {
     public AgentChatServiceImpl(AgentGateway gateway, AgentProperties properties,
                                 AgentSessionMapper sessionMapper,
                                 AgentActionMapper actionMapper,
-                                AgentToolTicketService toolTicketService,
+                                AgentToolTicketStore toolTicketStore,
                                 AgentFormGuard formGuard,
                                 AfterSaleService afterSaleService,
                                 AgentPreferenceService preferenceService,
@@ -92,7 +92,7 @@ public class AgentChatServiceImpl implements AgentChatService {
         this.properties = properties;
         this.sessionMapper = sessionMapper;
         this.actionMapper = actionMapper;
-        this.toolTicketService = toolTicketService;
+        this.toolTicketStore = toolTicketStore;
         this.formGuard = formGuard;
         this.afterSaleService = afterSaleService;
         this.preferenceService = preferenceService;
@@ -125,7 +125,7 @@ public class AgentChatServiceImpl implements AgentChatService {
 
         // 本轮工具票据：agent 的 order-service 工具回调 /internal/agent/** 时带回。
         // 只放 metadata，不下发浏览器，也不进模型上下文。
-        String toolTicket = toolTicketService.issue(user.id(), sessionId);
+        String toolTicket = toolTicketStore.issue(user.id(), sessionId);
 
         SseEmitter emitter = new SseEmitter(properties.deadlineSeconds() * 1000L + 30_000);
         AgentSseSink sink = new AgentSseSink(emitter, objectMapper, auxExecutor);
@@ -308,17 +308,17 @@ public class AgentChatServiceImpl implements AgentChatService {
                 forwardedForm = normalizeRefundReason(forwardedForm);
                 if (forwardedForm == null) {
                     errorSeen.set(true);
-                    sink.send("error", AgentEventMapper.error("FORM_INVALID",
+                    sink.send("error", AgentEventConverter.error("FORM_INVALID",
                             "退款原因不在可选范围内，请重新选择后提交", false));
-                    sink.send("done", AgentEventMapper.done("error"));
+                    sink.send("done", AgentEventConverter.done("error"));
                     return;
                 }
                 if (!formGuard.tryConsume(user.id(), forwardedForm.getFormId())) {
                     // SETNX 失败：不调 agent，直接告诉前端这张表单已经提交过
                     errorSeen.set(true);
-                    sink.send("error", AgentEventMapper.error("FORM_ALREADY_SUBMITTED",
+                    sink.send("error", AgentEventConverter.error("FORM_ALREADY_SUBMITTED",
                             "这张表单已经提交过了，请重新发起一次", false));
-                    sink.send("done", AgentEventMapper.done("error"));
+                    sink.send("done", AgentEventConverter.done("error"));
                     return;
                 }
             }
@@ -341,7 +341,7 @@ public class AgentChatServiceImpl implements AgentChatService {
                     errorSeen.set(true);
                     log.warn("买小购返回错误事件: {}", event.getError().getMessage());
                 }
-                AgentEventMapper.Mapped mapped = AgentEventMapper.map(event);
+                AgentEventConverter.Mapped mapped = AgentEventConverter.map(event);
                 if (mapped != null) {
                     sink.send(mapped.event(), mapped.data());
                 }
@@ -349,21 +349,21 @@ public class AgentChatServiceImpl implements AgentChatService {
 
             if (!sink.isClosed()) {
                 String reason = finalSeen.get() ? "final" : errorSeen.get() ? "error" : "stopped";
-                sink.send("done", AgentEventMapper.done(reason));
+                sink.send("done", AgentEventConverter.done(reason));
             }
         } catch (StatusRuntimeException e) {
             if (!sink.isClosed()) {
                 log.warn("买小购 gRPC 流失败: {} {}", e.getStatus().getCode(),
                         e.getStatus().getDescription());
                 sink.send("error", grpcError(e));
-                sink.send("done", AgentEventMapper.done("error"));
+                sink.send("done", AgentEventConverter.done("error"));
             }
         } catch (Exception e) {
             if (!sink.isClosed()) {
                 log.error("买小购流处理异常", e);
-                sink.send("error", AgentEventMapper.error(
+                sink.send("error", AgentEventConverter.error(
                         "AGENT_ERROR", "客服处理失败，请稍后重试", true));
-                sink.send("done", AgentEventMapper.done("error"));
+                sink.send("done", AgentEventConverter.done("error"));
             }
         } finally {
             cleanup.run();
@@ -552,20 +552,20 @@ public class AgentChatServiceImpl implements AgentChatService {
     private Map<String, Object> grpcError(StatusRuntimeException e) {
         switch (e.getStatus().getCode()) {
             case UNAVAILABLE:
-                return AgentEventMapper.error(
+                return AgentEventConverter.error(
                         "AGENT_UNAVAILABLE", "客服智能体暂时不可用，请稍后再试", true);
             case DEADLINE_EXCEEDED:
-                return AgentEventMapper.error(
+                return AgentEventConverter.error(
                         "AGENT_TIMEOUT", "客服响应超时，请重试", true);
             case UNAUTHENTICATED:
             case PERMISSION_DENIED:
-                return AgentEventMapper.error(
+                return AgentEventConverter.error(
                         "AGENT_AUTH_FAILED", "客服服务鉴权失败，请联系管理员", false);
             case RESOURCE_EXHAUSTED:
-                return AgentEventMapper.error(
+                return AgentEventConverter.error(
                         "AGENT_BUSY", "客服繁忙，请稍后再试", true);
             default:
-                return AgentEventMapper.error(
+                return AgentEventConverter.error(
                         "AGENT_ERROR", "客服服务异常，请稍后再试", true);
         }
     }

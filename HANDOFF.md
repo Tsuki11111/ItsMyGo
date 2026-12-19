@@ -22,7 +22,7 @@
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
    接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
-   决策记录 D1–D68 已抽离到 [docs/decisions.md](docs/decisions.md)。
+   决策记录 D1–D69 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -41,7 +41,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
-2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）；同日目录按标准 Spring Boot 分层扁平化并把 `app.common` 并入共享内核（D67），随后细化分层收口（D68：`service.support`、监听/任务/MQ 归位、common 纯化、model 去 `pojo`、controller 按访问面分组、agent client/support、测试 integration）。
+2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）；同日目录按标准 Spring Boot 分层扁平化并把 `app.common` 并入共享内核（D67），随后细化分层收口（D68：`service.support`、监听/任务/MQ 归位、common 纯化、model 去 `pojo`、controller 按访问面分组、agent client/support、测试 integration），随后按分层职责校正名不副实的类名（D69）。
 2026-12-16 订单号 / 支付流水号改用雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字、支付号 `PAY` 前缀，节点号走 `.env` 的 `SNOWFLAKE_*`）。
 后端自动化测试 **434 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
@@ -91,7 +91,7 @@
   联合栈 E2E 已验证（2026-12-06：商家同意售后 → 自动退款 → SSE 帧到达 945ms 内，
   当前会话自动出现回访消息，全程未刷新 / 未点击；跨会话同日实测：停在会话 B 时收到
   会话 A 的更新，右上角站内提示出现，点击直达 A 并看到回访）。
-- **包结构（2026-12-19，D67/D68）**：按标准 Spring Boot 技术层组织，不再按业务域分子包：
+- **包结构（2026-12-19，D67–D69）**：按标准 Spring Boot 技术层组织，不再按业务域分子包：
   `controller` 按访问面分 `admin`(20) / `merchant`(10) / `internal`(2) / `api`(27)；`service` 放接口(48)，
   `service.impl` 只放接口实现(52)，`service.support` 放无接口服务 / 协作组件(25)；`mapper`(52) 平铺；
   `task`(8，仅 `@Scheduled`) / `mq`(9，RabbitMQ 拓扑 + 发送 + 消费) / `listener`(2，事务事件监听) /
@@ -207,7 +207,7 @@ itsmygo-app/          服务端：ItsMyGoApplication / controller(admin20/mercha
 
 依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）。
 `ChatCardProvider`、`MerchantAdminQueryPort` 接口保留为域间契约；model 在 `itsmygo-model` 共享。
-目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67/D68）；**模块归属以 Maven 模块目录为准**，
+目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67–D69）；**模块归属以 Maven 模块目录为准**，
 业务配置在 app 的 `properties`，业务缓存在 app 的 `cache`，买小购运行时适配在
 `com.tsuk1.itsmygo.agent.client` / `agent.support`。依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
 
@@ -233,7 +233,7 @@ itsmygo-app/          服务端：ItsMyGoApplication / controller(admin20/mercha
 | 其余（含 `/api/agent/**`、聊天写接口） | 登录即可 |
 
 ⚠️ **JWT 里的 role 不能当权限**：`JwtAuthenticationFilter` 只取 userId，
-role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓存 + 变更 evict），
+role / merchantId 由 `AuthIdentityResolver` 按数据库实时推导（60 秒缓存 + 变更 evict），
 所以商家被禁用后旧 token 立即失效 —— 见 §5.24 ①。
 
 **代码约定**：
@@ -366,7 +366,7 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 ### 3.5 会话内表单协议（refund_reason，2026-11-07）
 
 `itsmygo-app/src/main/proto/agent.proto` 从 rag_helper 原样复制；`final.forms` / `formResult` 由
-`AgentEventMapper` 与 `AgentChatServiceImpl` 透传，不落 Java 表、无数据库迁移。
+`AgentEventConverter` 与 `AgentChatServiceImpl` 透传，不落 Java 表、无数据库迁移。
 退款原因的选项在 Java 侧用 `AfterSaleService.reasons()` 补全并按同一字典校验；
 `formResult` 用 Redis SETNX 一次性消费（TTL 660 秒，Redis 故障降级放行）；
 `address_edit` 走内部工具 `POST /internal/agent/actions/address`。
@@ -1133,7 +1133,7 @@ catch 并转 400「该优惠券已领取」；否则用户看到的是服务器�
 ### 5.24 ★ 多商户改造的五个坑（2026-10-19 踩到 / 补齐）
 
 **① JWT 里的 role 不能当权限。** 商家审核通过/禁用后，旧 token 里的 claim 不会变。
-`JwtAuthenticationFilter` 只取 userId，角色与店铺状态交给 `AuthIdentityService`
+`JwtAuthenticationFilter` 只取 userId，角色与店铺状态交给 `AuthIdentityResolver`
 按数据库查（60 秒 Redis 缓存 + 变更时 evict）；店铺非 ACTIVE 时有效角色降为 CUSTOMER。
 `merchantId` 也永远从身份推导，不能信任请求体。
 
@@ -1370,7 +1370,7 @@ AGENT 是买小购替顾客发给商家的通知，应该加 `merchant_unread`�
 只跑 rag_helper 的 `shipment_graph.py`（`send_merchant_message → compose_reply → save_reply`）。
 浏览器消息无法伪造该 metadata。
 
-**⑥ 内部事件必须带 tool ticket。** `confirm` 用 `AgentToolTicketService.issue` 签发票据，
+**⑥ 内部事件必须带 tool ticket。** `confirm` 用 `AgentToolTicketStore.issue` 签发票据，
 经 gRPC metadata 下发给 agent；图回调 Java 发送工具时带回 `X-Agent-Ticket`。
 没有票据会被 `/internal/agent/**` 拒绝；票据同时绑定 userId/session。
 
@@ -1443,7 +1443,7 @@ Redis 执行锁、`finishExecution` CAS；双击确认不会重复发商家消�
 请求可能同时通过检查。`UserMapper.selectActiveAdminIdsForUpdate()` 锁住活跃管理员
 再判断数量，和禁用更新在同一事务里。
 
-**② 禁用用户要立即 + 提交后双 evict 授权快照。** `AuthIdentityService` 快照缓存
+**② 禁用用户要立即 + 提交后双 evict 授权快照。** `AuthIdentityResolver` 快照缓存
 60 秒；只 evict 一次时，可能出现「evict 后、事务提交前」的请求把旧快照写回。
 现在先立即 evict，注册 `afterCommit` 再 evict 一次。
 
@@ -1687,7 +1687,7 @@ VMware Tools 坏了。
 
 `application-test.yml` 里 `itsmygo.policy.seed-enabled=false`，测试用 `PlatformPolicyControllerTest`
 自己插入 `refund` 政策再断言。但如果**有人用非 test profile 连过 `its_mygo_test`**（哪怕只是临时
-起一次应用），`PlatformPolicySeeder` 会把 merchant / privacy / refund / terms 四份种子写进测试库；
+起一次应用），`PlatformPolicySeedRunner` 会把 merchant / privacy / refund / terms 四份种子写进测试库；
 之后全量测试跑到该用例就报 `Duplicate entry 'refund' for key 'uk_platform_policy_key'`，
 而且错误只在「本机测试库」出现，CI（全新库）是绿的，很容易误判成代码问题。
 
@@ -1741,12 +1741,20 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-19** 类名按分层职责校正（D69）—— `AgentEventMapper`→`AgentEventConverter`、
+  `AuthIdentityService`→`AuthIdentityResolver`、`AgentToolTicketService`→`AgentToolTicketStore`、
+  `PlatformPolicySeeder`→`PlatformPolicySeedRunner`、`ReportFormats`→`ReportFormatUtils`、
+  `OrderCreatedMqPublisher`→`OrderCreatedPublisher`、api 的 `ReportController`→`ConsumptionReportController`、
+  internal 的 `UserProfileController`→`AgentUserProfileController`；测试 `AgentEventMapperTest`→
+  `AgentEventConverterTest`、`UserProfileTest`→`AgentUserProfileTest`、`UserProfileControllerTest`→
+  `UserControllerTest`；同步字段名与文档。**验证**：`./mvnw -q -DskipTests test-compile` 通过，
+  旧类名零残留，按要求未运行测试。
 - **2026-12-19** 分层收口细化（D68）—— `service.impl` 只留 52 个接口实现，25 个无接口协作类移入
-  `service.support`，`ReportFormats` 移到 `util`；`@TransactionalEventListener` 集中 `listener`
+  `service.support`，`ReportFormatUtils` 移到 `util`；`@TransactionalEventListener` 集中 `listener`
   （`AgentOrderWatchListener` 迁入），`@RabbitListener` 与 RabbitMQ 配置集中 `mq`（消费从 `task`、
   Rabbit 拓扑从 `config` 迁入），`@Scheduled` 全部集中 `task`（新增 `ProductBloomFilterRefreshJob`、
   `AgentSessionHeartbeatJob`，`ProductBloomFilter` 去掉 `ApplicationRunner` / `@Scheduled`，新增
-  `runner.ProductBloomFilterWarmupRunner`）；`SecurityConfig` / `AuthIdentityService` 收拢 `security`；
+  `runner.ProductBloomFilterWarmupRunner`）；`SecurityConfig` / `AuthIdentityResolver` 收拢 `security`；
   common 纯化（业务缓存移 app `cache`、13 个 properties 移 app `properties`、Redis 设施移 `common.cache`、
   `TransactionCallbacks` 移 `common.util`、`CurrentUser` 移 `common.security`、`PlatformPolicyParser`
   移 app `util`）；model 去掉 `pojo` 层并独立 `enums`（`ChatEvent` 移入 `vo`）；controller 按访问面分

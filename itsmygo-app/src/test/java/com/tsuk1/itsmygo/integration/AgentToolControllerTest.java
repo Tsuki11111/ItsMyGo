@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.dto.AddressRequest;
 import com.tsuk1.itsmygo.entity.AfterSale;
 import com.tsuk1.itsmygo.entity.AfterSaleItem;
@@ -42,7 +42,7 @@ class AgentToolControllerTest extends ApiTestBase {
     private AfterSaleItemMapper afterSaleItemMapper;
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     private long userId(String username) {
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery()
@@ -51,7 +51,7 @@ class AgentToolControllerTest extends ApiTestBase {
     }
 
     private String ticket(long userId) {
-        return ticketService.issue(userId, "sess-test");
+        return ticketStore.issue(userId, "sess-test");
     }
 
     private void insertOrder(long userId, String orderNo, String status) {

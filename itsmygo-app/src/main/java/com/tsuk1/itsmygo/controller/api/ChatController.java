@@ -16,7 +16,7 @@ import com.tsuk1.itsmygo.vo.ConversationView;
 import com.tsuk1.itsmygo.dto.PageResponse;
 import com.tsuk1.itsmygo.dto.SendChatMessageRequest;
 import com.tsuk1.itsmygo.dto.StartConversationRequest;
-import com.tsuk1.itsmygo.security.AuthIdentityService;
+import com.tsuk1.itsmygo.security.AuthIdentityResolver;
 import com.tsuk1.itsmygo.common.security.CurrentUser;
 import com.tsuk1.itsmygo.service.ChatService;
 import com.tsuk1.itsmygo.common.storage.StorageService;
@@ -42,16 +42,16 @@ public class ChatController {
     private final ChatService chatService;
     private final ChatTicketService ticketService;
     private final ChatStreamRegistry registry;
-    private final AuthIdentityService authIdentityService;
+    private final AuthIdentityResolver authIdentityResolver;
     private final StorageService storageService;
 
     public ChatController(ChatService chatService, ChatTicketService ticketService,
-                          ChatStreamRegistry registry, AuthIdentityService authIdentityService,
+                          ChatStreamRegistry registry, AuthIdentityResolver authIdentityResolver,
                           StorageService storageService) {
         this.chatService = chatService;
         this.ticketService = ticketService;
         this.registry = registry;
-        this.authIdentityService = authIdentityService;
+        this.authIdentityResolver = authIdentityResolver;
         this.storageService = storageService;
     }
 
@@ -120,7 +120,7 @@ public class ChatController {
         if (userId == null) {
             throw new BizException(ResultCode.UNAUTHORIZED, "连接票据无效或已过期");
         }
-        CurrentUser identity = authIdentityService.load(userId);
+        CurrentUser identity = authIdentityResolver.load(userId);
         if (identity == null) {
             throw new BizException(ResultCode.UNAUTHORIZED, "登录状态已失效");
         }

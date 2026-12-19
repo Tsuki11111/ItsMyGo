@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.controller.internal;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.dto.CategoryNode;
 import com.tsuk1.itsmygo.vo.OrderView;
@@ -53,7 +53,7 @@ import java.util.List;
 @RequestMapping("/internal/agent")
 public class AgentToolController {
 
-    private final AgentToolTicketService ticketService;
+    private final AgentToolTicketStore ticketStore;
     private final OrderService orderService;
     private final AgentCatalogService catalogService;
     private final AgentActionService actionService;
@@ -62,7 +62,7 @@ public class AgentToolController {
     private final AgentOrderWatchService watchService;
     private final AfterSaleService afterSaleService;
 
-    public AgentToolController(AgentToolTicketService ticketService,
+    public AgentToolController(AgentToolTicketStore ticketStore,
                                OrderService orderService,
                                AgentCatalogService catalogService,
                                AgentActionService actionService,
@@ -70,7 +70,7 @@ public class AgentToolController {
                                ConsumptionReportService reportService,
                                AgentOrderWatchService watchService,
                                AfterSaleService afterSaleService) {
-        this.ticketService = ticketService;
+        this.ticketStore = ticketStore;
         this.orderService = orderService;
         this.catalogService = catalogService;
         this.actionService = actionService;
@@ -84,7 +84,7 @@ public class AgentToolController {
     public Result<List<AgentOrderView>> query(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentOrderQueryRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         String orderNo = request == null ? null : request.orderNo();
         String status = request == null ? null : request.status();
         String keyword = request == null ? null : request.keyword();
@@ -108,7 +108,7 @@ public class AgentToolController {
     public Result<List<AgentAfterSaleView>> queryAfterSales(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentAfterSaleQueryRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         String afterSaleNo = request == null ? null : request.afterSaleNo();
         String orderNo = request == null ? null : request.orderNo();
         String status = request == null ? null : request.status();
@@ -146,7 +146,7 @@ public class AgentToolController {
     @GetMapping("/catalog/addresses")
     public Result<List<AgentAddressView>> addresses(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(catalogService.addresses(identity.userId()));
     }
 
@@ -156,7 +156,7 @@ public class AgentToolController {
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestParam(defaultValue = "month") String period,
             @RequestParam(required = false) String date) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(reportService.report(identity.userId(), period, date));
     }
 
@@ -165,7 +165,7 @@ public class AgentToolController {
     public Result<AgentWatchView> watch(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentWatchRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         if (request == null) {
             throw new BizException(ResultCode.BAD_REQUEST, "缺少关注参数");
         }
@@ -178,7 +178,7 @@ public class AgentToolController {
     public Result<AgentActionView> updateAddress(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @Valid @RequestBody AgentAddressEditRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(catalogService.updateAddress(identity.userId(), request));
     }
 
@@ -186,7 +186,7 @@ public class AgentToolController {
     public Result<AgentActionView> prepareOrder(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentOrderDraftRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(actionService.prepareOrder(
                 identity.userId(), identity.sessionId(), request));
     }
@@ -195,7 +195,7 @@ public class AgentToolController {
     public Result<AgentActionView> prepareRefund(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @Valid @RequestBody(required = false) AgentRefundDraftRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(actionService.prepareRefund(
                 identity.userId(), identity.sessionId(), request));
     }
@@ -204,7 +204,7 @@ public class AgentToolController {
     public Result<AgentActionView> prepareUrgeShipment(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentUrgeShipmentRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(actionService.prepareUrgeShipment(
                 identity.userId(), identity.sessionId(), request));
     }
@@ -214,7 +214,7 @@ public class AgentToolController {
     public Result<AgentActionView> executeUrgeShipment(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentUrgeShipmentExecuteRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         if (request == null || request.actionNo() == null || request.actionNo().isBlank()) {
             throw new BizException(ResultCode.BAD_REQUEST, "缺少动作号");
         }
@@ -226,7 +226,7 @@ public class AgentToolController {
     public Result<AgentActionView> prepareUrgeRefund(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentUrgeRefundRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         return Result.ok(actionService.prepareUrgeRefund(
                 identity.userId(), identity.sessionId(), request));
     }
@@ -236,7 +236,7 @@ public class AgentToolController {
     public Result<AgentActionView> executeUrgeRefund(
             @RequestHeader(value = "X-Agent-Ticket", required = false) String ticket,
             @RequestBody(required = false) AgentUrgeRefundExecuteRequest request) {
-        AgentToolTicketService.Identity identity = requireIdentity(ticket);
+        AgentToolTicketStore.Identity identity = requireIdentity(ticket);
         if (request == null || request.actionNo() == null || request.actionNo().isBlank()) {
             throw new BizException(ResultCode.BAD_REQUEST, "缺少动作号");
         }
@@ -244,8 +244,8 @@ public class AgentToolController {
                 identity.userId(), identity.sessionId(), request.actionNo().trim()));
     }
 
-    private AgentToolTicketService.Identity requireIdentity(String ticket) {
-        AgentToolTicketService.Identity identity = ticketService.resolve(ticket);
+    private AgentToolTicketStore.Identity requireIdentity(String ticket) {
+        AgentToolTicketStore.Identity identity = ticketStore.resolve(ticket);
         if (identity == null) {
             throw new BizException(ResultCode.UNAUTHORIZED, "工具票据无效或已过期");
         }

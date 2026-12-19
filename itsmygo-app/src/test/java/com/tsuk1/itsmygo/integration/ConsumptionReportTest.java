@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.Category;
 import com.tsuk1.itsmygo.entity.Merchant;
 import com.tsuk1.itsmygo.entity.Order;
@@ -47,7 +47,7 @@ class ConsumptionReportTest extends ApiTestBase {
     private ProductMapper productMapper;
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     /** 一次造好一套品类 / 店铺 / 商品，返回它们的 id。 */
     private Catalog seedCatalog() {
@@ -324,7 +324,7 @@ class ConsumptionReportTest extends ApiTestBase {
 
         // A 的票据只返回 A 的数据
         mockMvc.perform(get("/internal/agent/reports/consumption")
-                        .header("X-Agent-Ticket", ticketService.issue(aId, "sess-report"))
+                        .header("X-Agent-Ticket", ticketStore.issue(aId, "sess-report"))
                         .param("period", "month")
                         .param("date", "2026-11"))
                 .andExpect(jsonPath("$.code").value(200))
@@ -336,7 +336,7 @@ class ConsumptionReportTest extends ApiTestBase {
 
         // B 的票据拿到的是 B 的金额，不是 A 的
         mockMvc.perform(get("/internal/agent/reports/consumption")
-                        .header("X-Agent-Ticket", ticketService.issue(bId, "sess-report"))
+                        .header("X-Agent-Ticket", ticketStore.issue(bId, "sess-report"))
                         .param("period", "month")
                         .param("date", "2026-11"))
                 .andExpect(jsonPath("$.code").value(200))

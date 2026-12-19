@@ -1120,7 +1120,7 @@ WHERE used_order_id = ? AND status = 'USED'
 审核进度可再从用户面板的「商家入驻」进入查看。
 
 **授权以数据库为准**：`JwtAuthenticationFilter` 只从 JWT 取 userId，
-再用 `AuthIdentityService` 查用户 + 店铺快照（60 秒 Redis 缓存，变更时 evict）。
+再用 `AuthIdentityResolver` 查用户 + 店铺快照（60 秒 Redis 缓存，变更时 evict）。
 店铺不是 `ACTIVE` 时有效角色降为 CUSTOMER，**旧 token 立即失去商家权限**。
 `merchantId` 永远由服务端身份推导，请求体里的 merchantId 一律不信任。
 
@@ -1325,7 +1325,7 @@ Python 的 ErrorEvent 只给用户通用文案，原始 message 记日志。
 选型对比见 HANDOFF §6 的 2026-10-21 记录。
 
 **票据（每次 Converse 一张）**：
-- `AgentToolTicketService.issue(userId, sessionId)` 写 Redis
+- `AgentToolTicketStore.issue(userId, sessionId)` 写 Redis
   `its-my-go:agent:tool-ticket:{uuid}`，TTL 10 分钟（硬约束：共用 Redis 的 key 必须带 TTL）
 - `AgentGrpcClient` 把它放进 gRPC metadata `x-agent-tool-ticket`；**proto 不变**
 - Python 的 gRPC 层读出后经 `run_main_agent(tool_ticket=...)` 放进 ContextVar；
@@ -1852,7 +1852,7 @@ Java 全量 211 条；前端 `npm run build` 通过；浏览器实测 `/admin` �
 - `POST /api/admin/users/{id}/disable|enable`：不能禁用自己；禁用活跃 ADMIN 时
   `UserMapper.selectActiveAdminIdsForUpdate()` 用 `FOR UPDATE` 锁活跃管理员，
   数量 ≤ 1 拒绝；已禁用/已启用幂等。
-- 更新后立即 `AuthIdentityService.evict(id)`，并在事务 afterCommit 再 evict 一次；
+- 更新后立即 `AuthIdentityResolver.evict(id)`，并在事务 afterCommit 再 evict 一次；
   旧 JWT 下一次请求因 `load()` 返回 null 得 401。
 
 **审计表（V25）**：`admin_audit_logs` 只追加，字段
@@ -2204,7 +2204,7 @@ rag_helper 8001 侧已单独验证「列表 → 周报 → 草稿 → 状态 →
 生成 `agent.v1.*`，**不手写镜像类**。
 
 **后端映射**：
-- `AgentEventMapper.finalEvent`：`final.forms[]` 转成 camelCase JSON
+- `AgentEventConverter.finalEvent`：`final.forms[]` 转成 camelCase JSON
   （`formId / formType / title / description / fields / submitLabel /
   expiresInSeconds / meta`）；field 为 `name / label / type / required /
   placeholder / defaultValue / options[{value,label}]`。`meta` 是
@@ -2241,7 +2241,7 @@ rag_helper 8001 侧已单独验证「列表 → 周报 → 草稿 → 状态 →
    映射前补全 —— `formType=refund_reason` 且 `reason` 字段 `options` 为空时，用
    `AfterSaleService.reasons()`（启用中的售后原因）生成选项，`value`/`label` 都取中文
    展示名（回传值最终写订单 `refund_reason`，不能是 `QUALITY` 这类内部编码）。
-   选项在 proto 层补，`AgentEventMapper` 保持纯映射。
+   选项在 proto 层补，`AgentEventConverter` 保持纯映射。
 3. **提交校验**：`normalizeRefundReason` 对带 `reason` 字段的 formResult 按同一份字典
    校验（去空白后必须命中展示名），非法 → SSE `FORM_INVALID`、不转发。
    表单回传只有 `formId + values`，没有 `formType`，所以按「有 reason 就校验」处理。
@@ -2268,7 +2268,7 @@ rag_helper 8001 侧已单独验证「列表 → 周报 → 草稿 → 状态 →
   发起下一轮 Converse。
 - 退款动作卡片补「退款原因」一行（`AgentRefundSummary.refundReason`）。
 
-**验证**：`AgentEventMapperTest` 断言 final.forms 映射；`AgentControllerTest` 断言
+**验证**：`AgentEventConverterTest` 断言 final.forms 映射；`AgentControllerTest` 断言
 formResult 透传（含老客户端 null）、history.forms 映射、final 选项补全、
 重复提交 `FORM_ALREADY_SUBMITTED`、非法原因 `FORM_INVALID`（且不调 agent）；
 `AgentFormGuardTest` 覆盖 SETNX 成功 / 已提交 / Redis 故障降级；
@@ -2365,7 +2365,7 @@ orderId）、顾客未读 +1；发货前改地址成功且商家收到 SYSTEM �
 
 **流式渲染**：
 
-- agent 在 `stream=true` 时推 `Delta{delta}`；`AgentEventMapper` 已有 `DELTA` 分支，
+- agent 在 `stream=true` 时推 `Delta{delta}`；`AgentEventConverter` 已有 `DELTA` 分支，
   映射成 SSE `event: delta` + `data: {"delta":"…"}`，与 final/trace/usage 同一条解析路径。
 - 前端 `AgentStreamEvent` 的 delta 分支是 `{ type:'delta'; delta:string }`（沿用现有事件风格，
   字段名与服务端 data 一致）；`AgentChatPanel` 收到 delta 追加到本轮助手消息，
@@ -2501,7 +2501,7 @@ PROMOTION 类型与渲染已移除。
 
 **接口**：
 
-- 顾客侧：`ReportController`（`/api/reports`）`GET /api/reports/consumption`，
+- 顾客侧：`ConsumptionReportController`（`/api/reports`）`GET /api/reports/consumption`，
   登录后只查 `CurrentUser.id()`。
 - agent 侧：`AgentToolController` 新增 `GET /internal/agent/reports/consumption`，
   复用 `X-Agent-Ticket` 的 `requireIdentity`，身份只来自票据，返回 `Result<ConsumptionReportView>`；
@@ -2737,7 +2737,7 @@ query 清除、再点同一条可重开；历史通知（订单号 2026110817102
 
 ### 3.52 代码质量整改（R5/R1/R2/T5/R3，2026-11-09）
 
-**R5 包边界**：`CurrentUser` / `AuthIdentityService` 从 `security` 移到 `common.identity`；
+**R5 包边界**：`CurrentUser` / `AuthIdentityResolver` 从 `security` 移到 `common.identity`；
 `JwtAuthenticationFilter` 只依赖 `common.rbac.PermissionReader`，`AuthServiceImpl` 只依赖
 `common.security.TokenIssuer`，切断 service ↔ security 反向依赖；`common` 里的订单/售后/商品
 定时任务与 MQ 消费者移到 `task.*`，审计切面移到 `audit`，登录促销触发移到 `service.promotion`，
@@ -2746,7 +2746,7 @@ task/audit → common + service。
 （2026-12-09 更新：`JwtService` / `JwtAuthenticationFilter` 已并入 `common.security`，
 顶层 `security` 包不再存在；`TokenIssuer` 端口与实现同包，业务层仍只依赖接口，
 依赖方向变为 service → common、task/audit → common + service。
-（2026-12-15 多模块更新：`AuthIdentityService` 移至 foundation 的 `service.auth`；
+（2026-12-15 多模块更新：`AuthIdentityResolver` 移至 foundation 的 `service.auth`；
 `ProductBloomFilter` 移至 commerce 的 `common.product`；`LogisticsProperties` 移至 commerce 的
 `common.order`；`AgentOrderWatchListener` 移至 agent 的 `service.agent.impl`；
 `MerchantStats*` 移至 platform 的 `service.report` / `mapper.report`，见 architecture §3.2。）
@@ -2851,7 +2851,7 @@ Vitest 13/13、`npm run build` 通过。
 - `V39__platform_policy.sql` 新建 `platform_policy`（`policy_key` 唯一、`title/category/version/status/content_md/effective_at`）
   与 `platform_policy_section`（`policy_id/section_no/heading/content`，`unique(policy_id, section_no)`）。
 - `PlatformPolicyParser` 统一 Markdown 解析（H1 标题、`##`/`###` 章节、标题前正文归「总则」），
-  Seeder 与管理端上传共用；`PlatformPolicySeeder`（`ApplicationRunner`）首次启动从
+  Seeder 与管理端上传共用；`PlatformPolicySeedRunner`（`ApplicationRunner`）首次启动从
   `classpath*:policies/*.md` 入库，已有政策时跳过，避免重启覆盖管理端修改。
 - `GET /api/policies`、`GET /api/policies/{policyKey}` 公开只读；`SecurityConfig` 放行 GET。
 - 管理端上传 `POST /api/admin/knowledge/upload` 增加 `knowledgeBase=policy` 与
@@ -2890,7 +2890,7 @@ Vitest 13/13、`npm run build` 通过。
 - 原 `PromotionServiceImpl` 注入同一个 `UserProfileService`；代码已删除，
   画像服务继续服务导购子智能体。
 
-**测试**：`UserProfileTest` 3 条（聚合字段、冷启动、无票据/假票据 401）；
+**测试**：`AgentUserProfileTest` 3 条（聚合字段、冷启动、无票据/假票据 401）；
 `PromotionServiceTest` 5 条（新增画像同品牌优先排序）；Java 全量 **365 通过 / 0 失败**。
 
 ### 3.58 活动中心与抽奖（`ActivityServiceImpl` / `LotteryServiceImpl`，2026-11-27；奖品下发 2026-11-28）
@@ -3223,7 +3223,7 @@ ReportProvider.data(scope, query, limit) -> ReportData(title, headers, rows)
   导出 `MAX_ROWS = 5000`；
 - 行值保留原始类型：计数 `Long`、金额 `BigDecimal`、日期 / 文本 `String`；
   CSV 与 Excel 共用同一份 `ReportData`，Excel 里金额是可求和的数字；
-- `ReportFormats` 统一金额 `setScale(2, HALF_UP)` 与空值处理；按日报表在内存里补齐
+- `ReportFormatUtils` 统一金额 `setScale(2, HALF_UP)` 与空值处理；按日报表在内存里补齐
   区间内每一天（无数据为 0）。
 
 **口径实现**
@@ -4075,7 +4075,7 @@ MyBatis-Plus 的 `delete(null)` 生成的是 `DELETE FROM orders`。
 |---|---|
 | `AuthControllerTest` | 注册→登录→访问受保护接口；无 token / 坏 token 401；重复用户名；密码错误；参数校验；**弱密码（纯数字 / 纯字母）被拒** |
 | `AddressControllerTest` | 本人 CRUD；**越权返回 404**；默认地址唯一；**独立的设默认接口（含幂等与越权）**；**删除默认后不递补**；未登录 401 |
-| **`UserProfileControllerTest`** | 未登录 401；资料回显（昵称回退用户名）；改昵称手机；空昵称 400；**旧密码错 400 而不是 401**；新旧相同被拒；**改密弱新密码 400**；改密后旧密码登录失败、新密码成功；**头像上传（StorageService 用 @MockitoBean 替身，不依赖 MinIO）** |
+| **`UserControllerTest`** | 未登录 401；资料回显（昵称回退用户名）；改昵称手机；空昵称 400；**旧密码错 400 而不是 401**；新旧相同被拒；**改密弱新密码 400**；改密后旧密码登录失败、新密码成功；**头像上传（StorageService 用 @MockitoBean 替身，不依赖 MinIO）** |
 | `CategoryControllerTest` | 树形结构；停用分类对顾客隐藏；非管理员 403；有子分类/有商品时禁删 |
 | `ProductControllerTest` | 上架可见/下架隐藏；关键词搜名称与副标题；分类筛选；分页；**品牌聚合与按品牌精确筛选**；非管理员 403 |
 | `CartControllerTest` | 重复加购累加数量；总价只算已勾选且可购买；超库存被拒；**越权 404**；需登录 |
@@ -4101,7 +4101,7 @@ MyBatis-Plus 的 `delete(null)` 生成的是 `DELETE FROM orders`。
 | **`MerchantReviewTest`** | 商家只看本店评价、只能隐藏本店评价；平台可按商户筛选 |
 | **`ChatControllerTest`** | 会话找或建幂等、商品卡片只发一次；自己的店被拒；发送 / 未读 / 已读 / 已读回执；文本、长度、外链图片、未知类型校验；商品/订单卡片归属与快照冻结；跨用户/跨商家 404；停用店铺禁止发送但保留历史；`beforeId` 翻页与 `afterId` 补齐；SSE 票据过期/一次性/管理员可连接；**平台自营店由管理员接收、回复并标记已读，管理员不能访问普通商家会话** |
 | **`AgentControllerTest`** | Converse 返回 start/trace/final/done SSE 并落 `agent_sessions`；A/B 跨用户会话在 converse/stop/history 全部 404；会话列表按 Java 归属表二次过滤；Stop 透传 runId；未配置密钥返回明确错误；空消息/空 sessionId 400 |
-| **`AgentEventMapperTest`** | start/trace/delta/final（含图片）/usage 映射；Python ErrorEvent 映射为通用文案；done/error 辅助方法；空 Event 返回 null |
+| **`AgentEventConverterTest`** | start/trace/delta/final（含图片）/usage 映射；Python ErrorEvent 映射为通用文案；done/error 辅助方法；空 Event 返回 null |
 | **`SkuCartTest`** | 同商品两个规格各占一行、重复加购只累加；小计按**那一款**的价（不是商品最低价）；跨商品的 skuId 被当「不存在」挡住；SKU 被删后那行标成不可购买；停售款加不进去 |
 | **`SkuOrderTest`** | 订单项带 `specText` 快照且单价取那一款；**规格改名后历史订单不变**；**取消只回补买过的那一款**、另一款纹丝不动；立即购买只扣选中的 SKU；买停售款被拒 |
 | **`SkuStockConcurrencyTest`** | 10 人抢 5 件的单一 SKU（恰好 5 成功、Redis 与库都对得上）；**同商品两款互不串扰**（黑 3 件售罄不影响白 10 件） |

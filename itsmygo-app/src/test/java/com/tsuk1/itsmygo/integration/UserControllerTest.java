@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 头像用 {@code @MockitoBean} 替掉 StorageService —— 这里验的是「上传后落库并回到资料里」，
  * 真正的 MinIO 上传在 StorageServiceTest 里覆盖（CI 上会按 SKIP_MINIO_TESTS 跳过）。
  */
-class UserProfileControllerTest extends ApiTestBase {
+class UserControllerTest extends ApiTestBase {
 
     @MockitoBean
     private StorageService storageService;

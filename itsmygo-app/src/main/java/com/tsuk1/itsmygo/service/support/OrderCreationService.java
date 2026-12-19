@@ -5,7 +5,7 @@ import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.util.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.properties.OrderCreateProperties;
-import com.tsuk1.itsmygo.mq.OrderCreatedMqPublisher;
+import com.tsuk1.itsmygo.mq.OrderCreatedPublisher;
 import com.tsuk1.itsmygo.dto.CreateOrderRequest;
 import com.tsuk1.itsmygo.entity.Address;
 import com.tsuk1.itsmygo.entity.CartItem;
@@ -69,7 +69,7 @@ public class OrderCreationService {
     private final UserCouponMapper userCouponMapper;
     private final StockService stockService;
     private final OrderCreateProperties orderCreateProperties;
-    private final OrderCreatedMqPublisher orderCreatedMqPublisher;
+    private final OrderCreatedPublisher orderCreatedPublisher;
     private final OrderSettlementService orderSettlementService;
     private final OrderNoGenerator orderNoGenerator;
 
@@ -84,7 +84,7 @@ public class OrderCreationService {
                                 UserCouponMapper userCouponMapper,
                                 StockService stockService,
                                 OrderCreateProperties orderCreateProperties,
-                                OrderCreatedMqPublisher orderCreatedMqPublisher,
+                                OrderCreatedPublisher orderCreatedPublisher,
                                 OrderSettlementService orderSettlementService,
                                 OrderNoGenerator orderNoGenerator) {
         this.tokenService = tokenService;
@@ -98,7 +98,7 @@ public class OrderCreationService {
         this.userCouponMapper = userCouponMapper;
         this.stockService = stockService;
         this.orderCreateProperties = orderCreateProperties;
-        this.orderCreatedMqPublisher = orderCreatedMqPublisher;
+        this.orderCreatedPublisher = orderCreatedPublisher;
         this.orderSettlementService = orderSettlementService;
         this.orderNoGenerator = orderNoGenerator;
     }
@@ -361,7 +361,7 @@ public class OrderCreationService {
         }
         if (orderCreateProperties.async()) {
             // 事务提交后发 MQ；补账失败由消费端收尾（CREATE_FAILED）
-            orderCreatedMqPublisher.publishAfterCommit(orderIds, cartItemIds);
+            orderCreatedPublisher.publishAfterCommit(orderIds, cartItemIds);
         } else {
             // 同步降级：与旧链路等价（测试 / 无 MQ 环境）
             orderSettlementService.settle(orderIds, cartItemIds);

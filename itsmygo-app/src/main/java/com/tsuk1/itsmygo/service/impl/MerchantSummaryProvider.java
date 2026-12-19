@@ -13,7 +13,7 @@ import com.tsuk1.itsmygo.mapper.DataReportMapper;
 import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import com.tsuk1.itsmygo.service.ReportProvider;
-import com.tsuk1.itsmygo.util.ReportFormats;
+import com.tsuk1.itsmygo.util.ReportFormatUtils;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -50,33 +50,33 @@ public class MerchantSummaryProvider implements ReportProvider {
             throw new BizException(ResultCode.FORBIDDEN, "商户经营汇总仅平台管理端可用");
         }
 
-        Map<Long, MerchantAmountRow> created = ReportFormats.byMerchant(
+        Map<Long, MerchantAmountRow> created = ReportFormatUtils.byMerchant(
                 reportMapper.merchantCreatedOrders(query.start(), query.endExclusive()));
-        Map<Long, MerchantAmountRow> paid = ReportFormats.byMerchant(
+        Map<Long, MerchantAmountRow> paid = ReportFormatUtils.byMerchant(
                 reportMapper.merchantPaidSales(query.start(), query.endExclusive()));
-        Map<Long, MerchantAmountRow> refunds = ReportFormats.byMerchant(
+        Map<Long, MerchantAmountRow> refunds = ReportFormatUtils.byMerchant(
                 reportMapper.merchantRefunds(query.start(), query.endExclusive()));
-        Map<Long, MerchantAmountRow> afterSales = ReportFormats.byMerchant(
+        Map<Long, MerchantAmountRow> afterSales = ReportFormatUtils.byMerchant(
                 reportMapper.merchantAfterSaleCounts(query.start(), query.endExclusive()));
-        Map<Long, MerchantAmountRow> onSale = ReportFormats.byMerchant(
+        Map<Long, MerchantAmountRow> onSale = ReportFormatUtils.byMerchant(
                 reportMapper.merchantOnSaleProducts());
 
         List<Summary> summaries = new ArrayList<>();
         for (Merchant merchant : merchantMapper.selectList(null)) {
             Long id = merchant.getId();
-            BigDecimal gmv = ReportFormats.money(amountOf(paid.get(id)));
-            BigDecimal refund = ReportFormats.money(amountOf(refunds.get(id)));
+            BigDecimal gmv = ReportFormatUtils.money(amountOf(paid.get(id)));
+            BigDecimal refund = ReportFormatUtils.money(amountOf(refunds.get(id)));
             summaries.add(new Summary(
                     id,
-                    ReportFormats.text(merchant.getName()),
+                    ReportFormatUtils.text(merchant.getName()),
                     statusLabel(merchant.getStatus()),
-                    ReportFormats.count(countOf(created.get(id))),
-                    ReportFormats.count(countOf(paid.get(id))),
+                    ReportFormatUtils.count(countOf(created.get(id))),
+                    ReportFormatUtils.count(countOf(paid.get(id))),
                     gmv,
                     refund,
                     gmv.subtract(refund),
-                    ReportFormats.count(countOf(afterSales.get(id))),
-                    ReportFormats.count(countOf(onSale.get(id)))));
+                    ReportFormatUtils.count(countOf(afterSales.get(id))),
+                    ReportFormatUtils.count(countOf(onSale.get(id)))));
         }
 
         summaries.sort(Comparator.comparing(Summary::gmv).reversed()
@@ -116,7 +116,7 @@ public class MerchantSummaryProvider implements ReportProvider {
         if (MerchantConstants.DISABLED.equals(status)) {
             return "已禁用";
         }
-        return ReportFormats.text(status);
+        return ReportFormatUtils.text(status);
     }
 
     private record Summary(Long merchantId, String name, String status,

@@ -20,7 +20,7 @@ public interface AgentGateway {
     /**
      * @param formResult     会话内表单回传；null 表示普通文本对话（老客户端）。
      * @param toolTicket     本轮工具调用票据（由 Java 签发，经 metadata 下发给 agent；
-     *                       agent 回调 /internal/agent/** 时带回，见 AgentToolTicketService）
+     *                       agent 回调 /internal/agent/** 时带回，见 AgentToolTicketStore）
      * @param enableWebSearch 顾客的联网搜索偏好（客户设置，默认 true）
      * @param stream          顾客的流式输出偏好（客户设置，默认 false）；
      *                        true 时 agent 会额外推 {@code delta} 事件

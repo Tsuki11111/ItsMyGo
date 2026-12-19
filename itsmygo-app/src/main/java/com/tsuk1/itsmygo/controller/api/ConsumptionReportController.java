@@ -13,11 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 /** 顾客侧个人消费报告：只返回当前登录用户的数据。 */
 @RestController
 @RequestMapping("/api/reports")
-public class ReportController {
+public class ConsumptionReportController {
 
     private final ConsumptionReportService reportService;
 
-    public ReportController(ConsumptionReportService reportService) {
+    public ConsumptionReportController(ConsumptionReportService reportService) {
         this.reportService = reportService;
     }
 

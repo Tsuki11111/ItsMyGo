@@ -18,7 +18,7 @@ import com.tsuk1.itsmygo.common.constants.AdminConstants;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import com.tsuk1.itsmygo.common.constants.UserConstants;
-import com.tsuk1.itsmygo.security.AuthIdentityService;
+import com.tsuk1.itsmygo.security.AuthIdentityResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -54,17 +54,17 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
 
     private final AdminInvitationMapper invitationMapper;
     private final UserMapper userMapper;
-    private final AuthIdentityService authIdentityService;
+    private final AuthIdentityResolver authIdentityResolver;
     private final AdminAuditService auditService;
     private final AdminGovernanceProperties properties;
 
     public AdminInvitationServiceImpl(AdminInvitationMapper invitationMapper, UserMapper userMapper,
-                                      AuthIdentityService authIdentityService,
+                                      AuthIdentityResolver authIdentityResolver,
                                       AdminAuditService auditService,
                                       AdminGovernanceProperties properties) {
         this.invitationMapper = invitationMapper;
         this.userMapper = userMapper;
-        this.authIdentityService = authIdentityService;
+        this.authIdentityResolver = authIdentityResolver;
         this.auditService = auditService;
         this.properties = properties;
     }
@@ -205,9 +205,9 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         invitationMapper.updateById(invitation);
 
         // 旧 JWT 里的 role 还是 CUSTOMER，必须重新登录；这里先把授权快照清掉
-        authIdentityService.evict(user.id());
+        authIdentityResolver.evict(user.id());
         TransactionCallbacks.afterCommit(() -> {
-            authIdentityService.evict(user.id());
+            authIdentityResolver.evict(user.id());
             recordAcceptAudit(user, invitation);
         });
     }

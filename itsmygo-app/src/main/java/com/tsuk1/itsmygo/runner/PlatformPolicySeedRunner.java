@@ -29,9 +29,9 @@ import java.util.List;
  * 章节按 Markdown 的 ## / ### 切分；### 单独成章节，便于向量召回与精确引用。</p>
  */
 @Component
-public class PlatformPolicySeeder implements ApplicationRunner {
+public class PlatformPolicySeedRunner implements ApplicationRunner {
 
-    private static final Logger logger = LoggerFactory.getLogger(PlatformPolicySeeder.class);
+    private static final Logger logger = LoggerFactory.getLogger(PlatformPolicySeedRunner.class);
 
     private final PlatformPolicyMapper policyMapper;
     private final PlatformPolicySectionMapper sectionMapper;
@@ -39,7 +39,7 @@ public class PlatformPolicySeeder implements ApplicationRunner {
     @Value("${itsmygo.policy.seed-enabled:true}")
     private boolean seedEnabled;
 
-    public PlatformPolicySeeder(PlatformPolicyMapper policyMapper,
+    public PlatformPolicySeedRunner(PlatformPolicyMapper policyMapper,
                                 PlatformPolicySectionMapper sectionMapper) {
         this.policyMapper = policyMapper;
         this.sectionMapper = sectionMapper;

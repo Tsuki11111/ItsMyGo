@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Map;
 
 /** proto Event → 前端 SSE 事件；SSE data 统一是 JSON 对象。 */
-public final class AgentEventMapper {
+public final class AgentEventConverter {
 
-    private AgentEventMapper() {
+    private AgentEventConverter() {
     }
 
     public record Mapped(String event, Map<String, Object> data) {

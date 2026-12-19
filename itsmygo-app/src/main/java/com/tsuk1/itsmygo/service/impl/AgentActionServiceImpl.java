@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.properties.AgentActionProperties;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.vo.CheckoutView;
 import com.tsuk1.itsmygo.dto.CreateOrderRequest;
@@ -65,7 +65,7 @@ public class AgentActionServiceImpl implements AgentActionService {
     private final AgentUrgeActionService urgeActionService;
     private final AgentActionSupport support;
     private final AgentGateway agentGateway;
-    private final AgentToolTicketService ticketService;
+    private final AgentToolTicketStore ticketStore;
     private final StringRedisTemplate redis;
     private final AgentActionProperties properties;
 
@@ -76,7 +76,7 @@ public class AgentActionServiceImpl implements AgentActionService {
                                   AgentUrgeActionService urgeActionService,
                                   AgentActionSupport support,
                                   AgentGateway agentGateway,
-                                  AgentToolTicketService ticketService,
+                                  AgentToolTicketStore ticketStore,
                                   StringRedisTemplate redis,
                                   AgentActionProperties properties) {
         this.actionMapper = actionMapper;
@@ -86,7 +86,7 @@ public class AgentActionServiceImpl implements AgentActionService {
         this.urgeActionService = urgeActionService;
         this.support = support;
         this.agentGateway = agentGateway;
-        this.ticketService = ticketService;
+        this.ticketStore = ticketStore;
         this.redis = redis;
         this.properties = properties;
     }
@@ -369,7 +369,7 @@ public class AgentActionServiceImpl implements AgentActionService {
             payload.put("note", map.get("note"));
         }
         try {
-            String ticket = ticketService.issue(userId, action.getSessionId());
+            String ticket = ticketStore.issue(userId, action.getSessionId());
             Iterator<Event> events = agentGateway.internalEvent(userId, action.getSessionId(),
                     "order-confirmed", support.json(payload), ticket, Duration.ofSeconds(5));
             while (events.hasNext()) {

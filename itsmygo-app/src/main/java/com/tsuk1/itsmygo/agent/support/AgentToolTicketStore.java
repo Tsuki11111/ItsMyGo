@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.agent.support;
 
 import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.UUID;
@@ -14,12 +14,12 @@ import java.util.UUID;
  * **模型永远拿不到、也传不了用户身份**。票据在 Redis 里带 10 分钟 TTL，
  * 与 Java 侧 gRPC deadline（240 秒）留足余量。
  */
-@Service
-public class AgentToolTicketService {
+@Component
+public class AgentToolTicketStore {
 
     private final StringRedisTemplate redis;
 
-    public AgentToolTicketService(StringRedisTemplate redis) {
+    public AgentToolTicketStore(StringRedisTemplate redis) {
         this.redis = redis;
     }
 

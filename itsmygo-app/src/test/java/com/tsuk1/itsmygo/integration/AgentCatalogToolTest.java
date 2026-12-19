@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.agent.support.AgentToolTicketService;
+import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;
 import com.tsuk1.itsmygo.entity.User;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AgentCatalogToolTest extends ApiTestBase {
 
     @Autowired
-    private AgentToolTicketService ticketService;
+    private AgentToolTicketStore ticketStore;
 
     @Autowired
     private ProductMapper productMapper;
@@ -40,7 +40,7 @@ class AgentCatalogToolTest extends ApiTestBase {
         long productB = createProductForTest(admin, keyword + "B", "100.00", 6);
         long skuB = defaultSkuId(productB);
         Long categoryA = productMapper.selectById(productA).getCategoryId();
-        String ticket = ticketService.issue(uid, "sess-catalog");
+        String ticket = ticketStore.issue(uid, "sess-catalog");
 
         // 价格区间
         mockMvc.perform(post("/internal/agent/catalog/products")

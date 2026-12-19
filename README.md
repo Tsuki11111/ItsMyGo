@@ -112,7 +112,7 @@ itsmygo-model        dto(100) / entity(46) / vo(80) / enums(11)（包根 com.tsu
 itsmygo-common       Result / 异常 / constants / cache / event / security / storage / util / ratelimit / audit / logging
 ```
 
-分层约定：按标准 Spring Boot 技术层组织，**不按业务域分子包**（D67、D68）；Controller 按访问面分
+分层约定：按标准 Spring Boot 技术层组织，**不按业务域分子包**（D67–D69）；Controller 按访问面分
 `admin` / `merchant` / `internal` / `api`；Service 48 个接口在 `service`、52 个接口实现在 `service.impl`、
 25 个无接口协作组件在 `service.support`；mapper 52 个（MyBatis-Plus BaseMapper + 少量聚合 SQL）；
 model 在共享 `itsmygo-model`（`dto` / `entity` / `vo` / `enums`）；业务配置统一在 app 的 `properties`
@@ -204,7 +204,7 @@ PENDING_REVIEW ──同意(仅退款)──────────────
 
 ### 8. 认证与授权
 
-- JWT 里**只放 userId**；role / merchantId 由 `AuthIdentityService` 按数据库实时推导（60 秒缓存 + 变更 evict），旧 token 不会保留旧权限。
+- JWT 里**只放 userId**；role / merchantId 由 `AuthIdentityResolver` 按数据库实时推导（60 秒缓存 + 变更 evict），旧 token 不会保留旧权限。
 - 粗粒度：`SecurityConfig` 按路径前缀 `hasRole`；细粒度：管理端 `@PreAuthorize("hasAuthority('admin:...')")`。
 - RBAC 已落 V36（4 个内置角色 + 权限码 + 角色映射），但 `itsmygo.rbac.enabled` **默认 false**：关闭时保持 ADMIN 全通；商家/顾客 v1 不迁移。
 - 内部接口 `/internal/agent/**` 凭 `X-Agent-Ticket`（Java 每轮签发、Redis 10 分钟），只允许内网访问。
@@ -414,7 +414,7 @@ cd ~/itsmygo-offline
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | **需求分析** —— 产品定位、角色与场景、功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题 |
 | [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作 |
-| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D68 的内容、理由与现状（编号稳定，只追加） |
+| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D69 的内容、理由与现状（编号稳定，只追加） |
 | [docs/implementation.md](docs/implementation.md) | **代码怎么实现的** —— 请求流转、认证链路、各模块实现要点与取舍 |
 | [HANDOFF.md](HANDOFF.md) | **状态与坑的权威源** —— 具体进度、下一步、踩过的坑、环境与操作 |
 | [docs/api.md](docs/api.md) | **后端接口文档** —— 全部接口、请求 / 响应、权限、限流与 SSE 事件 |

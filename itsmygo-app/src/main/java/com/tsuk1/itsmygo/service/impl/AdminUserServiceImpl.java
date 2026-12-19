@@ -13,7 +13,7 @@ import com.tsuk1.itsmygo.service.AdminUserService;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import com.tsuk1.itsmygo.common.constants.UserConstants;
-import com.tsuk1.itsmygo.security.AuthIdentityService;
+import com.tsuk1.itsmygo.security.AuthIdentityResolver;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -24,11 +24,11 @@ import java.util.List;
 public class AdminUserServiceImpl implements AdminUserService {
 
     private final UserMapper userMapper;
-    private final AuthIdentityService authIdentityService;
+    private final AuthIdentityResolver authIdentityResolver;
 
-    public AdminUserServiceImpl(UserMapper userMapper, AuthIdentityService authIdentityService) {
+    public AdminUserServiceImpl(UserMapper userMapper, AuthIdentityResolver authIdentityResolver) {
         this.userMapper = userMapper;
-        this.authIdentityService = authIdentityService;
+        this.authIdentityResolver = authIdentityResolver;
     }
 
     @Override
@@ -93,7 +93,7 @@ public class AdminUserServiceImpl implements AdminUserService {
         userMapper.updateById(update);
 
         // 立即失效 + 提交后再次失效：避免提交前并发请求把旧快照写回缓存
-        authIdentityService.evict(userId);
-        TransactionCallbacks.afterCommit(() -> authIdentityService.evict(userId));
+        authIdentityResolver.evict(userId);
+        TransactionCallbacks.afterCommit(() -> authIdentityResolver.evict(userId));
     }
 }
