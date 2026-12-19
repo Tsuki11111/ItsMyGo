@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.ProductCache;
 import com.tsuk1.itsmygo.properties.ProductCleanupProperties;
 import com.tsuk1.itsmygo.dto.ProductCleanupReport;
 import com.tsuk1.itsmygo.entity.CartItem;
@@ -42,7 +42,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
     private final ProductSpecValueMapper productSpecValueMapper;
     private final CartItemMapper cartItemMapper;
     private final ProductReferenceChecker referenceChecker;
-    private final RedisCacheHelper cacheHelper;
+    private final ProductCache productCache;
     private final NotificationService notificationService;
     private final ProductCleanupProperties properties;
 
@@ -52,7 +52,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
                                      ProductSpecValueMapper productSpecValueMapper,
                                      CartItemMapper cartItemMapper,
                                      ProductReferenceChecker referenceChecker,
-                                     RedisCacheHelper cacheHelper,
+                                     ProductCache productCache,
                                      NotificationService notificationService,
                                      ProductCleanupProperties properties) {
         this.productMapper = productMapper;
@@ -61,7 +61,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
         this.productSpecValueMapper = productSpecValueMapper;
         this.cartItemMapper = cartItemMapper;
         this.referenceChecker = referenceChecker;
-        this.cacheHelper = cacheHelper;
+        this.productCache = productCache;
         this.notificationService = notificationService;
         this.properties = properties;
     }
@@ -92,7 +92,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
                     // 归档后清购物车里的失效行（不进订单，无历史价值）
                     cartItemMapper.delete(Wrappers.<CartItem>lambdaQuery()
                             .eq(CartItem::getProductId, product.getId()));
-                    cacheHelper.evict(RedisCacheHelper.key(ProductConstants.CACHE_KEY_PREFIX + product.getId()));
+                    productCache.evict(product.getId());
                 }
             }
         }
@@ -144,7 +144,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
         productSkuMapper.delete(Wrappers.<ProductSku>lambdaQuery()
                 .eq(ProductSku::getProductId, productId));
         productMapper.deleteById(productId);
-        cacheHelper.evict(RedisCacheHelper.key(ProductConstants.CACHE_KEY_PREFIX + productId));
+        productCache.evict(productId);
         log.info("已物理清理无引用归档商品: productId={}", productId);
     }
 

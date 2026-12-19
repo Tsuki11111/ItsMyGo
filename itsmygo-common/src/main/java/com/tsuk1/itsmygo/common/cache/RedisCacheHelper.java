@@ -1,6 +1,7 @@
 package com.tsuk1.itsmygo.common.cache;
 
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,9 @@ import java.util.function.Supplier;
 /**
  * Cache-Aside 的通用实现（先查缓存，没有才查库并写回）。
  *
+ * <p>通用缓存基础设施：只提供与业务无关的读写、序列化、TTL 抖动与互斥回源能力，
+ * 不包含业务 key / TTL 或 Redis 专用数据结构；业务缓存统一封装在 app 的 cache 包。</p>
+ *
  * <p>读：命中直接返回；未命中时**只放一个线程去查库**（互斥锁防击穿），
  * 其余线程等它写好缓存。</p>
  *
@@ -21,8 +25,7 @@ import java.util.function.Supplier;
  *
  * <p>只有 TTL 是最终兜底：删缓存那一步失败时，最多脏一个 TTL 周期。</p>
  *
- * <p>⚠️ 只用于**共享的、非用户私有**的数据（商品详情、分类树）。
- * 购物车、订单这类用户私有且频繁变动的数据不该进缓存。</p>
+ * <p>⚠️ 只用于**共享的、非用户私有**的数据；用户私有且频繁变动的数据不应走通用缓存。</p>
  */
 @Slf4j
 @Component
@@ -132,10 +135,5 @@ public class RedisCacheHelper {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-    }
-
-    /** 缓存 key 统一前缀，与共用 Redis 上其他项目隔离 */
-    public static String key(String suffix) {
-        return "its-my-go:" + suffix;
     }
 }

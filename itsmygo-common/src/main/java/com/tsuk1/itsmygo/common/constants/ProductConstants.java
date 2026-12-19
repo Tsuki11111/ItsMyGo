@@ -1,7 +1,5 @@
 package com.tsuk1.itsmygo.common.constants;
 
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
-
 import java.time.Duration;
 import java.util.Map;
 
@@ -14,7 +12,7 @@ public final class ProductConstants {
 
     /** 商品详情缓存时长；更新商品时主动删除，这个 TTL 只是删失败时的兜底 */
     public static final Duration PRODUCT_CACHE_TTL = Duration.ofMinutes(10);
-    public static final String CACHE_KEY_PREFIX = "product:";
+    public static final String CACHE_KEY_PREFIX = CommonConstants.redisKey("product:");
 
     /** 品牌 Logo 是静态素材，文件名与品牌名的映射留在后端，前端只消费完整 URL */
     public static final Map<String, String> BRAND_LOGO_FILES = Map.of(
@@ -53,7 +51,7 @@ public final class ProductConstants {
     /** 布隆过滤器本身没 TTL，但共用 Redis 是 volatile-lru；给它一个长 TTL 以防被当成垃圾键淘汰 */
     public static final Duration BLOOM_TTL = Duration.ofDays(7);
 
-    public static final String CLEANUP_SCAN_LOCK_KEY = RedisCacheHelper.key("product-cleanup:scan-lock");
+    public static final String CLEANUP_SCAN_LOCK_KEY = CommonConstants.redisKey("product-cleanup:scan-lock");
 
     private ProductConstants() {
     }

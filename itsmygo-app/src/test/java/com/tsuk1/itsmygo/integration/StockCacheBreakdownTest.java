@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.integration;
 
-import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.entity.Category;
 import com.tsuk1.itsmygo.entity.Product;
 import com.tsuk1.itsmygo.entity.ProductSku;

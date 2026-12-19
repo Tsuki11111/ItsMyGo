@@ -5,7 +5,7 @@
 > 「具体怎么实现、代价是什么」在 [docs/implementation.md](implementation.md)（代码的镜像）；
 > 「当前状态 / 坑 / 操作」以 [HANDOFF.md](../HANDOFF.md) 为准；
 > 接口清单与字段见 [docs/api.md](api.md)；部署见 [docs/deployment.md](deployment.md)；
-> 决策记录（D1–D69）见 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D70）见 [docs/decisions.md](decisions.md)。
 >
 > 跨仓库：客服智能体的契约源码是 `rag_helper/proto/agent.proto`，
 > 契约说明见 `rag_helper/docs/architecture.md` §4，对接前提见
@@ -26,7 +26,7 @@
 |---|---|
 | 要做什么 / 验收标准 / 范围外 | [docs/requirements.md](requirements.md) |
 | 选了什么技术、为什么、整体架构、契约对接 | **本文** |
-| 每个决策的内容、理由与现状（D1–D69） | [docs/decisions.md](decisions.md) |
+| 每个决策的内容、理由与现状（D1–D70） | [docs/decisions.md](decisions.md) |
 | 每个机制具体怎么实现 | [docs/implementation.md](implementation.md) |
 | 现在做到哪、有哪些坑、怎么操作 | [HANDOFF.md](../HANDOFF.md) |
 | 接口清单、请求 / 响应、限流 | [docs/api.md](api.md) |
@@ -103,7 +103,7 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 > 本节按**架构视图**组织，而不是按功能上线顺序：运行形态 → 模块边界 → 领域模型 → 关键链路 →
 > 横切机制 → 数据存储 → 前端 → 演进边界。每个视图只回答一类问题；里程碑、日期与踩坑只记在
-> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D69）见 [decisions.md](decisions.md)。
+> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D70）见 [decisions.md](decisions.md)。
 
 ### 3.1 运行形态与组件
 
@@ -124,7 +124,7 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 ### 3.2 模块地图与依赖规则
 
-代码按**三层**拆成 3 个 Maven 模块（对标 sky-take-out 的 common / pojo / server），仍打成一个可执行 jar、跑一个进程（模块化单体，D65 替代 D63 的八模块划分）；目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67–D69）。
+代码按**三层**拆成 3 个 Maven 模块（对标 sky-take-out 的 common / pojo / server），仍打成一个可执行 jar、跑一个进程（模块化单体，D65 替代 D63 的八模块划分）；目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67–D70）。
 `controller → service → mapper` 是单向依赖；模块依赖只能沿链向下，业务域之间不再有编译期边界，靠统一分层包与代码评审约束。
 
 **模块依赖图**：
@@ -133,20 +133,20 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 itsmygo-app          启动、controller(59：admin 20 / merchant 10 / internal 2 / api 27)、
                      service(48 接口) / service.impl(52 接口实现) / service.support(25 无接口服务与协作组件)、
                      mapper(52)、aspect(2)、config(3)、task(8 定时任务)、mq(9 MQ 拓扑 / 发送 / 消费)、
-                     runner(3 启动初始化)、listener(2 事件监听)、cache(5 业务缓存)、security(3 认证与安全配置)、
+                     runner(3 启动初始化)、listener(2 事件监听)、cache(8 业务缓存)、security(3 认证与安全配置)、
                      properties(13 @ConfigurationProperties)、util(2)、agent(client 5 / support 4，买小购)、
                      resources、src/main/proto/agent.proto、全部测试（integration + 同构单测）
   └──> itsmygo-model   dto(100) / entity(46) / vo(80) / enums(11)（包根 com.tsuk1.itsmygo.*，无 pojo 中间层）
-          └──> itsmygo-common  共享内核（common 根 Result/ResultCode、audit、cache、constants、event、exception、logging、ratelimit、security、storage、util）
+          └──> itsmygo-common  共享内核（common 根 Result/ResultCode、audit、cache、lock、constants、event、exception、logging、ratelimit、security、storage、util）
 ```
 
 `app` 依赖 `model` / `common`；`model` 只依赖 `common`；`common` 不依赖任何业务模块，也不包含 `service` 包、业务配置或业务缓存。
 
 | Maven 模块 | 职责 | 主要契约 / 边界 |
 |---|---|---|
-| `itsmygo-common` | 根包 `common`（`Result` / `ResultCode`）、`common.audit`（`@AdminAudit`）、`common.cache`（`RedisCacheHelper` / `RedisLock` 通用 Redis 设施）、`common.constants`（24 个 `XxxConstants`）、`common.event`（购物车 / 订单领域事件）、`common.exception`、`common.logging`（`RequestIdFilter`）、`common.ratelimit`（注解与限流器）、`common.security`（`CurrentUser` / `TokenIssuer` / `JwtService` / `PermissionReader`，含 jjwt 依赖）、`common.storage`（`StorageService` / `StorageServiceImpl`）、`common.util`（`TransactionCallbacks`） | **共享内核**：不依赖任何业务模块、不含业务配置 / 业务缓存，不出现 `service` 包；基础设施包 `storage` / `security` 按内聚约定端口与实现同包 |
+| `itsmygo-common` | 根包 `common`（`Result` / `ResultCode`）、`common.audit`（`@AdminAudit`）、`common.cache`（`RedisCacheHelper` 通用 Cache-Aside）、`common.lock`（`RedisLock` 通用分布式锁）、`common.constants`（24 个 `XxxConstants`）、`common.event`（购物车 / 订单领域事件）、`common.exception`、`common.logging`（`RequestIdFilter`）、`common.ratelimit`（注解与限流器）、`common.security`（`CurrentUser` / `TokenIssuer` / `JwtService` / `PermissionReader`，含 jjwt 依赖）、`common.storage`（`StorageService` / `StorageServiceImpl`）、`common.util`（`TransactionCallbacks`） | **共享内核**：不依赖任何业务模块、不含业务配置 / 业务缓存，不出现 `service` 包；基础设施包 `storage` / `security` 按内聚约定端口与实现同包 |
 | `itsmygo-model` | `dto`（100）/ `entity`（46）/ `vo`（80，含 SSE 协议 `ChatEvent`）/ `enums`（11，状态与类型枚举） | 共享模型；只被依赖，不反向依赖 |
-| `itsmygo-app` | 启动类 `ItsMyGoApplication`、`controller`（按访问面分子包：`admin` 20 / `merchant` 10 / `internal` 2 / `api` 27）、`service`（48 接口）/ `service.impl`（52，仅接口实现）/ `service.support`（25，无接口具体服务与协作组件）、`mapper`（52）、`aspect`（`RateLimitAspect`、`AdminAuditAspect`）、`config`（Agent 线程池 / MinIO / MyBatis-Plus）、`task`（8，仅 `@Scheduled` 定时任务）、`mq`（9，RabbitMQ 拓扑 + 发送器 + 消费者）、`runner`（3，`AdminBootstrapRunner` / `PlatformPolicySeedRunner` / `ProductBloomFilterWarmupRunner`）、`listener`（2，事务事件监听）、`cache`（5，`ProductBloomFilter` / 角标 / 签到 / 抽奖业务缓存）、`security`（3，`SecurityConfig` / `JwtAuthenticationFilter` / `AuthIdentityResolver`）、`properties`（13 个 `@ConfigurationProperties`）、`util`（2，`PlatformPolicyParser` / `ReportFormatUtils`）、`agent`（`client` 5 + `support` 4，买小购）、`resources`（`application.yml`、Flyway 迁移、政策种子）、`src/main/proto/agent.proto` 与生成 stub、全部测试（`src/test`） | 接入与装配层 + 全部业务实现；Controller 薄、装配不含业务规则；外部契约以 `proto/agent.proto` 为准；测试全部集中在 app 模块 |
+| `itsmygo-app` | 启动类 `ItsMyGoApplication`、`controller`（按访问面分子包：`admin` 20 / `merchant` 10 / `internal` 2 / `api` 27）、`service`（48 接口）/ `service.impl`（52，仅接口实现）/ `service.support`（25，无接口具体服务与协作组件）、`mapper`（52）、`aspect`（`RateLimitAspect`、`AdminAuditAspect`）、`config`（Agent 线程池 / MinIO / MyBatis-Plus）、`task`（8，仅 `@Scheduled` 定时任务）、`mq`（9，RabbitMQ 拓扑 + 发送器 + 消费者）、`runner`（3，`AdminBootstrapRunner` / `PlatformPolicySeedRunner` / `ProductBloomFilterWarmupRunner`）、`listener`（2，事务事件监听）、`cache`（8，`ProductCache` / `CategoryTreeCache` / `AuthIdentityCache` / `CartCountCache` / `ProductBloomFilter` / 签到 / 抽奖业务缓存及 `CartCountSnapshot`）、`security`（3，`SecurityConfig` / `JwtAuthenticationFilter` / `AuthIdentityResolver`）、`properties`（13 个 `@ConfigurationProperties`）、`util`（2，`PlatformPolicyParser` / `ReportFormatUtils`）、`agent`（`client` 5 + `support` 4，买小购）、`resources`（`application.yml`、Flyway 迁移、政策种子）、`src/main/proto/agent.proto` 与生成 stub、全部测试（`src/test`） | 接入与装配层 + 全部业务实现；Controller 薄、装配不含业务规则；外部契约以 `proto/agent.proto` 为准；测试全部集中在 app 模块 |
 
 **原跨模块端口（合并后保留为普通接口）**：
 
@@ -159,7 +159,7 @@ itsmygo-app          启动、controller(59：admin 20 / merchant 10 / internal 
   `execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))`（`..` 覆盖 `controller.admin` 子包），
   直接注入 `AdminAuditService` 写 `AdminAuditLog`（不再需要 `AdminAuditRecorder` 端口）。
 
-**分层与落位规则（D67–D69）**：
+**分层与落位规则（D67–D70）**：
 
 - **app 业务层**：`controller` 只按访问面分 `admin`（`/api/admin/**`）/ `merchant`（`/api/merchant/**`）/
   `internal`（`/internal/agent/**`）/ `api`（顾客与匿名接口），不按业务域分子包；`service` 只放接口（48），
@@ -170,12 +170,12 @@ itsmygo-app          启动、controller(59：admin 20 / merchant 10 / internal 
   `runner.ProductBloomFilterWarmupRunner`、每日重建在 `task.ProductBloomFilterRefreshJob`；会话 SSE 心跳
   调度在 `task.AgentSessionHeartbeatJob`）；所有 RabbitMQ 配置 / 发送 / 消费只在 `mq`；所有
   `@TransactionalEventListener` 只在 `listener`；所有 `ApplicationRunner` 只在 `runner`；`SecurityConfig`、
-  `JwtAuthenticationFilter`、`AuthIdentityResolver` 收拢在 `security`；业务缓存组件在 `cache`；全部
+  `JwtAuthenticationFilter`、`AuthIdentityResolver` 收拢在 `security`；业务缓存组件统一在 app 的 `cache`（业务层通过它们访问）；全部
   `@ConfigurationProperties` 在 app 的 `properties`。
 - **model**：去掉 `pojo` 中间层，`com.tsuk1.itsmygo.dto` / `entity` / `vo` / `enums` 四包平铺；枚举不混在
   实体 / DTO 包；SSE 事件协议 `ChatEvent` 归 `vo`，app 不再有 `event` 包。领域事件仍在 `common.event`。
 - **common**：只放共享内核与通用基础设施，不放业务配置、业务缓存或业务解析器；根包只留 `Result` /
-  `ResultCode`，`RedisCacheHelper` / `RedisLock` 归 `common.cache`，`TransactionCallbacks` 归
+  `ResultCode`，`RedisCacheHelper` 归 `common.cache`，`RedisLock` 归 `common.lock`，`TransactionCallbacks` 归
   `common.util`，`CurrentUser` 归 `common.security`；基础设施包（`storage` / `security`）端口与实现同包，
   应用服务层保持 `service` / `service.impl` 分离。
 - **agent**：保留在 app，不并入 common；内部按技术角色分 `agent.client`（`AgentGateway` + gRPC 客户端）
@@ -185,8 +185,13 @@ itsmygo-app          启动、controller(59：admin 20 / merchant 10 / internal 
   `Runner` / `Consumer` / `Publisher` / `Store` / `Converter` / `Resolver` / `Utils`；非 service 层的
   支撑组件不用 `Service` 后缀，非 MyBatis 持久层不用 `Mapper` 后缀；Controller 名称体现访问面与业务语义
   （如 `ConsumptionReportController`、`AgentUserProfileController`）。
+- **缓存边界（D70）**：`common.cache` 只放与业务无关的通用 Cache-Aside（`RedisCacheHelper`），
+  不含业务 key / TTL / Redis 专用数据结构；通用锁 `RedisLock` 独立在 `common.lock`；Redis key 前缀与
+  `redisKey()` 统一在 `CommonConstants`。`app.cache` 按业务域封装缓存组件（`ProductCache` /
+  `CategoryTreeCache` / `AuthIdentityCache` / `CartCountCache` / `CheckinRedisStore` / `LotteryRedisStore` /
+  `ProductBloomFilter`，`CartCountSnapshot` 为角标快照），业务服务只通过 app 缓存组件访问缓存。
 - **历史包路径**：如 `service.<domain>`、`common/<domain>`、`pojo.dto` 等已移除，需要时看 git 历史与
-  decisions D65–D69。
+  decisions D65–D70。
 
 **依赖规则**：
 
@@ -1331,7 +1336,7 @@ MQ 拓扑与消息体细节见 §3.6.3，开关见 §3.5.6。
   Bitmap 是对 String 值做 `SETBIT` / `GETBIT`，Set 成员全部存字符串。
 - 连接共用实例：开发环境 db0，测试环境 db1（`SPRING_DATA_REDIS_DATABASE=1`）；key 统一以 `its-my-go:` 开头，
   与同实例的其他项目隔离。**所有 key 必须带 TTL**（实例策略 `--volatile-lru`）。
-- 缓存一律 Cache-Aside（`RedisCacheHelper`）：读未命中时抢 `{key}:loading` 锁（`RedisLock`，5 秒），
+- 缓存一律 Cache-Aside（app.cache 业务组件 → `common.cache.RedisCacheHelper`）：读未命中时抢 `{key}:loading` 锁（`common.lock.RedisLock`，5 秒），
   锁内双重检查后回源，写回 `SET key JSON EX ttl` 并加 **±20% TTL 抖动**；未抢到锁的线程自旋 10 次 × 50ms，
   仍等不到则本次直接回源；坏 JSON 删除后当未命中处理；更新数据库后调用 `evict` **删除缓存而不是更新缓存**。
 - 分布式锁 `RedisLock` 的值结构固定：Hash，`field = "{实例UUID}:{线程ID}"`，`value = 重入次数`（整数）；
@@ -1640,7 +1645,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ## 6. 决策记录与维护规矩
 
-**决策记录（D1–D69）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
+**决策记录（D1–D70）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
 D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提交记录、rag_helper 对接说明）
 按编号引用，**永不重排、永不复用**；新增决策一律追加到该文档表尾，编号 = 当前最大值 + 1，
 被推翻的决策只改「现状」列并注明替代决策，不删除原行。

@@ -631,7 +631,7 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
 键一过期，N 个并发会一起 `selectById`，而「不让请求打到数据库」恰恰是这层缓存存在的意义。
 这就是缓存击穿。
 
-细节：① 抢锁统一走 `common/RedisLock.tryLock(key, ttl)` —— 内部一条
+细节：① 抢锁统一走 `common.lock.RedisLock.tryLock(key, ttl)` —— 内部一条
 `SET key token NX EX ttl`，**别拆成 SETNX + EXPIRE**（两步之间崩掉就是死锁）；
 ② 锁**必须带 TTL**；③ 拿到锁后**必须双重检查**，
 因为抢锁期间上一个持锁者可能已经写好了；④ 放锁统一走 `Handle.unlock()`，在 `finally` 里调用，
@@ -639,7 +639,7 @@ return redis.call('DECRBY', KEYS[1], ARGV[1])
 ⑤ 没抢到的线程**绝不能也去查库**，只能等。
 
 > **统一锁（2026-12-09；2026-12-10 改为可重入）**：全项目十余处手写的「`setIfAbsent` 抢 + `delete` 放」
-> 都收敛到 `common/RedisLock`：锁用 Hash 存「持有者 → 重入次数」（持有者 = JVM 实例 id + 线程 id），
+> 都收敛到 `common.lock.RedisLock`：锁用 Hash 存「持有者 → 重入次数」（持有者 = JVM 实例 id + 线程 id），
 > 同一线程重复 `tryLock` 累加计数并刷新 TTL，每次 `tryLock` 对应一次 `Handle.unlock()`，
 > 计数归零才真正删除；释放走 Lua 按持有者比对，不会误删别人的锁。
 > Redis 异常在抢锁时直接抛出，由调用方决定跳过还是降级。
@@ -753,9 +753,11 @@ private Duration stockTtl() {
 
 **凡是给一批 key 设 TTL，就该带抖动** —— 这条在实现里比记在文档里重要。
 
-### 3.10 Cache-Aside：商品详情与分类树（`RedisCacheHelper`）
+### 3.10 Cache-Aside：商品详情与分类树（`ProductCache` / `CategoryTreeCache` → `RedisCacheHelper`）
 
-前面三节讲的是「缓存怎么不出事」，这节讲**缓存本身怎么用**。
+前面三节讲的是「缓存怎么不出事」，这节讲**缓存本身怎么用**。业务缓存统一封装在 app 的 `cache` 包
+（`ProductCache` / `CategoryTreeCache` / `AuthIdentityCache` 等负责业务 key、TTL 与失效），底层复用
+`common.cache.RedisCacheHelper`（只做与业务无关的 Cache-Aside）；通用锁在 `common.lock.RedisLock`。
 
 **只有两处该缓存**，其余查询照旧直查数据库：
 
@@ -775,7 +777,7 @@ private Duration stockTtl() {
 
 ```java
 productMapper.updateById(product);                       // ① 先更新数据库
-cacheHelper.evict(cacheKey(id));                         // ② 再删缓存
+productCache.evict(id);                                  // ② 再删缓存
 ```
 
 **为什么是「删」不是「更新」**：并发更新两个请求时，「写缓存的顺序」可能和
@@ -2761,6 +2763,10 @@ common 只留通用设施；`service.impl` 只留接口实现，协作类移 `se
 启动初始化 / 测试分别收口到 `listener` / `mq` / `task` / `runner` / `integration`；model 去掉 `pojo`
 层改 `dto` / `entity` / `vo` / `enums`；controller 按访问面分 `admin` / `merchant` / `internal` / `api`；
 agent 分 `client` / `support`，见 architecture §3.2 与 decisions D68。）
+（2026-12-19 缓存边界（D70）：`common.cache` 只留通用 Cache-Aside（`RedisCacheHelper`），`RedisLock`
+移 `common.lock`，Redis key 前缀与 `redisKey()` 收归 `CommonConstants`；业务缓存统一收口到 app
+`cache`（新增 `ProductCache` / `CategoryTreeCache` / `AuthIdentityCache`），业务服务不再直接调用
+`RedisCacheHelper` 或手拼 key，见 architecture §3.2 与 decisions D70。）
 
 **R1 订单创建拆分**：`OrderCreationService.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /

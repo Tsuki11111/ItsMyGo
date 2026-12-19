@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.CategoryTreeCache;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.dto.CategoryNode;
@@ -23,13 +23,13 @@ public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryMapper categoryMapper;
     private final ProductMapper productMapper;
-    private final RedisCacheHelper cacheHelper;
+    private final CategoryTreeCache categoryTreeCache;
 
     public CategoryServiceImpl(CategoryMapper categoryMapper, ProductMapper productMapper,
-                               RedisCacheHelper cacheHelper) {
+                               CategoryTreeCache categoryTreeCache) {
         this.categoryMapper = categoryMapper;
         this.productMapper = productMapper;
-        this.cacheHelper = cacheHelper;
+        this.categoryTreeCache = categoryTreeCache;
     }
 
     /**
@@ -41,11 +41,11 @@ public class CategoryServiceImpl implements CategoryService {
         if (!onlyEnabled) {
             return buildTree(false);
         }
-        // 用数组而不是 List 收缓存：Class<T> 传不了泛型，数组能绕开
-        CategoryNode[] cached = cacheHelper.getOrLoad(CategoryConstants.TREE_CACHE_KEY, CategoryConstants.TREE_CACHE_TTL,
-                CategoryNode[].class,
-                () -> buildTree(true).toArray(new CategoryNode[0]));
-        return List.of(cached);
+        // 管理端那份不缓存；顾客端缓存与失效策略封装在 CategoryTreeCache
+        if (!onlyEnabled) {
+            return buildTree(false);
+        }
+        return categoryTreeCache.getOrLoad(() -> buildTree(true));
     }
 
     /** 一次查全表再在内存里组树，避免按层递归查库 */
@@ -73,7 +73,7 @@ public class CategoryServiceImpl implements CategoryService {
         Category category = new Category();
         apply(category, request);
         categoryMapper.insert(category);
-        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
+        categoryTreeCache.evict();
         return category;
     }
 
@@ -85,7 +85,7 @@ public class CategoryServiceImpl implements CategoryService {
             throw new BizException(ResultCode.BAD_REQUEST, "不能把自己设为父分类");
         }
         categoryMapper.updateById(category);
-        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
+        categoryTreeCache.evict();
         return category;
     }
 
@@ -106,7 +106,7 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         categoryMapper.deleteById(id);
-        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
+        categoryTreeCache.evict();
     }
 
     private void apply(Category category, CategoryRequest request) {

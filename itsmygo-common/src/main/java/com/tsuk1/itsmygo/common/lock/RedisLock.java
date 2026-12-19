@@ -1,4 +1,4 @@
-package com.tsuk1.itsmygo.common.cache;
+package com.tsuk1.itsmygo.common.lock;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 可重入的 Redis 分布式锁。
+ * 可重入的 Redis 分布式锁（通用并发原语，不属于缓存）。
+ *
+ * <p>除缓存回源外，定时任务互斥、库存、Agent 动作、幂等去重等场景都复用它；
+ * 缓存包只负责 Cache-Aside，锁统一放在 {@code common.lock}。</p>
  *
  * <p>Redis 里存的是一个 Hash：</p>
  * <pre>

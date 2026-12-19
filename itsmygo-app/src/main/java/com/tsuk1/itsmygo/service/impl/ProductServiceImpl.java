@@ -3,7 +3,7 @@ package com.tsuk1.itsmygo.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.cache.ProductBloomFilter;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.ProductCache;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.vo.BrandView;
@@ -43,7 +43,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductMapper productMapper;
     private final ProductSkuMapper productSkuMapper;
     private final ProductBloomFilter bloomFilter;
-    private final RedisCacheHelper cacheHelper;
+    private final ProductCache productCache;
     private final StockService stockService;
     private final ProductSkuService productSkuService;
     private final MerchantMapper merchantMapper;
@@ -53,7 +53,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductReferenceChecker referenceChecker;
 
     public ProductServiceImpl(ProductMapper productMapper, ProductSkuMapper productSkuMapper,
-                              ProductBloomFilter bloomFilter, RedisCacheHelper cacheHelper,
+                              ProductBloomFilter bloomFilter, ProductCache productCache,
                               StockService stockService, ProductSkuService productSkuService,
                               MerchantMapper merchantMapper, StorageService storageService,
                               ProductSpecMapper productSpecMapper,
@@ -62,7 +62,7 @@ public class ProductServiceImpl implements ProductService {
         this.productMapper = productMapper;
         this.productSkuMapper = productSkuMapper;
         this.bloomFilter = bloomFilter;
-        this.cacheHelper = cacheHelper;
+        this.productCache = productCache;
         this.stockService = stockService;
         this.productSkuService = productSkuService;
         this.merchantMapper = merchantMapper;
@@ -115,7 +115,7 @@ public class ProductServiceImpl implements ProductService {
                 productMapper.update(null, Wrappers.<Product>lambdaUpdate()
                         .eq(Product::getId, product.getId())
                         .set(Product::getThumbImage, thumb));
-                cacheHelper.evict(cacheKey(product.getId()));
+                productCache.evict(product.getId());
                 updated++;
             }
         }
@@ -127,7 +127,7 @@ public class ProductServiceImpl implements ProductService {
                 productSkuMapper.update(null, Wrappers.<ProductSku>lambdaUpdate()
                         .eq(ProductSku::getId, sku.getId())
                         .set(ProductSku::getThumbImage, thumb));
-                cacheHelper.evict(cacheKey(sku.getProductId()));
+                productCache.evict(sku.getProductId());
                 updated++;
             }
         }
@@ -170,7 +170,7 @@ public class ProductServiceImpl implements ProductService {
         }
         int updated = productMapper.update(null, update);
         for (Long id : ids) {
-            cacheHelper.evict(cacheKey(id));
+            productCache.evict(id);
         }
         return updated;
     }
@@ -190,8 +190,7 @@ public class ProductServiceImpl implements ProductService {
         if (!bloomFilter.mightContain(id)) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在或已下架");
         }
-        Product product = cacheHelper.getOrLoad(cacheKey(id), ProductConstants.PRODUCT_CACHE_TTL, Product.class,
-                () -> loadDetail(id));
+        Product product = productCache.getOrLoad(id, () -> loadDetail(id));
         // 缓存里不含店铺状态：店铺被禁用后即使商品缓存还在，也必须 404
         requireActiveMerchant(product.getMerchantId());
         return withRealtimeStock(product);
@@ -236,8 +235,7 @@ public class ProductServiceImpl implements ProductService {
     public StockView stockForCustomer(Long id) {
         requireOnSale(id);
         // skuId 列表从详情缓存取，命中就零查库；库存走批量 multiGet
-        Product cached = cacheHelper.getOrLoad(cacheKey(id), ProductConstants.PRODUCT_CACHE_TTL, Product.class,
-                () -> loadDetail(id));
+        Product cached = productCache.getOrLoad(id, () -> loadDetail(id));
         requireActiveMerchant(cached.getMerchantId());
         withRealtimeStock(cached);
 
@@ -301,7 +299,7 @@ public class ProductServiceImpl implements ProductService {
         // 配了多规格的商品这里什么都不做 —— 那种要走管理端的分规格接口
         productSkuService.syncDefaultSku(product);
         // Cache-Aside：先更新库，再删缓存。删失败也不要紧，TTL 会兜底
-        cacheHelper.evict(cacheKey(id));
+        productCache.evict(id);
         return product;
     }
 
@@ -325,7 +323,7 @@ public class ProductServiceImpl implements ProductService {
         productSkuMapper.delete(Wrappers.<ProductSku>lambdaQuery()
                 .eq(ProductSku::getProductId, id));
         productMapper.deleteById(id);
-        cacheHelper.evict(cacheKey(id));
+        productCache.evict(id);
     }
 
     @Override
@@ -335,10 +333,6 @@ public class ProductServiceImpl implements ProductService {
         product.setSpecs(view.specs());
         product.setSkus(view.skus());
         return withRealtimeStock(product);
-    }
-
-    private String cacheKey(Long id) {
-        return RedisCacheHelper.key("product:" + id);
     }
 
     private void apply(Product product, ProductRequest request) {

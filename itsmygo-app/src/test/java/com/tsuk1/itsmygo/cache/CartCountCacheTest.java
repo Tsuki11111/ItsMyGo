@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.cache;
 
-import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.properties.CartCountProperties;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;

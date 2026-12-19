@@ -12,7 +12,8 @@ public final class AuthConstants {
     public static final Duration SMS_SEND_COOLDOWN = Duration.ofSeconds(60);
     public static final int SMS_MAX_ATTEMPTS = 5;
 
-    /** 每次请求的授权快照缓存时长（角色、店铺、用户状态） */
+    /** 授权快照缓存 key 前缀与 TTL（角色、店铺、用户状态） */
+    public static final String IDENTITY_KEY_PREFIX = CommonConstants.redisKey("auth:user:");
     public static final Duration IDENTITY_TTL = Duration.ofSeconds(60);
 
     private AuthConstants() {

@@ -1,12 +1,11 @@
 package com.tsuk1.itsmygo.security;
 
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.AuthIdentityCache;
 import com.tsuk1.itsmygo.common.security.CurrentUser;
 import com.tsuk1.itsmygo.entity.Merchant;
 import com.tsuk1.itsmygo.entity.User;
 import com.tsuk1.itsmygo.mapper.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.UserMapper;
-import com.tsuk1.itsmygo.common.constants.AuthConstants;
 import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.springframework.stereotype.Component;
@@ -22,18 +21,18 @@ public class AuthIdentityResolver {
 
     private final UserMapper userMapper;
     private final MerchantMapper merchantMapper;
-    private final RedisCacheHelper cacheHelper;
+    private final AuthIdentityCache identityCache;
 
     public AuthIdentityResolver(UserMapper userMapper, MerchantMapper merchantMapper,
-                               RedisCacheHelper cacheHelper) {
+                               AuthIdentityCache identityCache) {
         this.userMapper = userMapper;
         this.merchantMapper = merchantMapper;
-        this.cacheHelper = cacheHelper;
+        this.identityCache = identityCache;
     }
 
     /** 返回有效身份；用户不存在/被禁用时返回 null */
     public CurrentUser load(Long userId) {
-        AuthSnapshot snapshot = cacheHelper.getOrLoad(key(userId), AuthConstants.IDENTITY_TTL, AuthSnapshot.class,
+        AuthIdentityCache.AuthSnapshot snapshot = identityCache.getOrLoad(userId,
                 () -> loadSnapshot(userId));
         if (snapshot == null || !Integer.valueOf(1).equals(snapshot.status())) {
             return null;
@@ -55,30 +54,19 @@ public class AuthIdentityResolver {
 
     /** 审核/禁用/启用后调用，让下一次请求立刻读到新状态 */
     public void evict(Long userId) {
-        if (userId != null) {
-            cacheHelper.evict(key(userId));
-        }
+        identityCache.evict(userId);
     }
 
-    private AuthSnapshot loadSnapshot(Long userId) {
+    private AuthIdentityCache.AuthSnapshot loadSnapshot(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             return null;
         }
         Merchant merchant = user.getMerchantId() == null ? null
                 : merchantMapper.selectById(user.getMerchantId());
-        return new AuthSnapshot(user.getId(), user.getUsername(), user.getStatus(), user.getRole(),
-                user.getMerchantId(),
+        return new AuthIdentityCache.AuthSnapshot(user.getId(), user.getUsername(), user.getStatus(),
+                user.getRole(), user.getMerchantId(),
                 merchant == null ? "" : merchant.getName(),
                 merchant == null ? "" : merchant.getStatus());
-    }
-
-    private String key(Long userId) {
-        return RedisCacheHelper.key("auth:user:" + userId);
-    }
-
-    /** 缓存快照；字段名与 Jackson 序列化一一对应 */
-    public record AuthSnapshot(Long userId, String username, Integer status, String role,
-                               Long merchantId, String merchantName, String merchantStatus) {
     }
 }

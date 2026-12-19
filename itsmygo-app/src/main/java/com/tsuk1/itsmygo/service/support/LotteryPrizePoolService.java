@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.support;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.entity.Activity;

@@ -22,7 +22,7 @@
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
    接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
-   决策记录 D1–D69 已抽离到 [docs/decisions.md](docs/decisions.md)。
+   决策记录 D1–D70 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -41,7 +41,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
-2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）；同日目录按标准 Spring Boot 分层扁平化并把 `app.common` 并入共享内核（D67），随后细化分层收口（D68：`service.support`、监听/任务/MQ 归位、common 纯化、model 去 `pojo`、controller 按访问面分组、agent client/support、测试 integration），随后按分层职责校正名不副实的类名（D69）。
+2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）；同日目录按标准 Spring Boot 分层扁平化并把 `app.common` 并入共享内核（D67），随后细化分层收口（D68：`service.support`、监听/任务/MQ 归位、common 纯化、model 去 `pojo`、controller 按访问面分组、agent client/support、测试 integration），随后按分层职责校正名不副实的类名（D69），并明确 common.cache / app.cache 边界（D70）。
 2026-12-16 订单号 / 支付流水号改用雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字、支付号 `PAY` 前缀，节点号走 `.env` 的 `SNOWFLAKE_*`）。
 后端自动化测试 **434 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
@@ -91,20 +91,20 @@
   联合栈 E2E 已验证（2026-12-06：商家同意售后 → 自动退款 → SSE 帧到达 945ms 内，
   当前会话自动出现回访消息，全程未刷新 / 未点击；跨会话同日实测：停在会话 B 时收到
   会话 A 的更新，右上角站内提示出现，点击直达 A 并看到回访）。
-- **包结构（2026-12-19，D67–D69）**：按标准 Spring Boot 技术层组织，不再按业务域分子包：
+- **包结构（2026-12-19，D67–D70）**：按标准 Spring Boot 技术层组织，不再按业务域分子包：
   `controller` 按访问面分 `admin`(20) / `merchant`(10) / `internal`(2) / `api`(27)；`service` 放接口(48)，
   `service.impl` 只放接口实现(52)，`service.support` 放无接口服务 / 协作组件(25)；`mapper`(52) 平铺；
   `task`(8，仅 `@Scheduled`) / `mq`(9，RabbitMQ 拓扑 + 发送 + 消费) / `listener`(2，事务事件监听) /
-  `runner`(3，启动初始化) / `cache`(5，业务缓存) / `security`(3，安全配置 + JWT 过滤器 + 身份服务) /
+  `runner`(3，启动初始化) / `cache`(8，业务缓存) / `security`(3，安全配置 + JWT 过滤器 + 身份服务) /
   `properties`(13 个 `@ConfigurationProperties`) / `util`(2) / `agent`(`client` 5 + `support` 4，买小购)。
   `ProductBloomFilter` 只留缓存读写，预热在 `runner.ProductBloomFilterWarmupRunner`、每日重建在
   `task.ProductBloomFilterRefreshJob`；SSE 心跳调度在 `task.AgentSessionHeartbeatJob`。
-  common 只留通用基础设施：根包 `Result`/`ResultCode`，`common.cache`(RedisCacheHelper/RedisLock)、
+  common 只留通用基础设施：根包 `Result`/`ResultCode`，`common.cache`(RedisCacheHelper 通用 Cache-Aside)、`common.lock`(RedisLock 通用分布式锁)、
   `common.security`(含 CurrentUser)、`common.storage`、`common.event`、`common.util`(TransactionCallbacks) 等，
   不放业务配置 / 业务缓存；model 去掉 `pojo` 层，改为 `dto`(100) / `entity`(46) / `vo`(80，含 ChatEvent) /
   `enums`(11)。测试：集成测试统一在 `integration` 包（含 `ApiTestBase`），单元测试跟随被测类包名。
   管理端审计切点 `controller..Admin*Controller` 仍匹配。
-- **统一 Redis 锁（2026-12-09）**：新增 `common/RedisLock`（`SET NX + TTL` 抢锁，
+- **统一 Redis 锁（2026-12-09）**：新增 `common.lock.RedisLock`（`SET NX + TTL` 抢锁，
   `Handle.unlock()` 用 Lua 比对 token 做 CAS 释放，可重复调用）；9 个文件十余处手写的
   `setIfAbsent` + `delete` 全部迁移（缓存加载、库存加载、抽奖奖池、催办 / 关注投递、
   5 个扫描任务），顺带修掉非 CAS 释放可能误删他人锁的隐患。一次性幂等键
@@ -200,15 +200,15 @@ RBAC P2.1。
 ### 3.1 模块与包结构（多模块 Maven）
 
 ```
-itsmygo-common/       共享内核：common 根包（Result/ResultCode）+ audit / cache（RedisCacheHelper、RedisLock）/ constants / event / exception / logging / ratelimit / security / storage / util；无 service 包
+itsmygo-common/       共享内核：common 根包（Result/ResultCode）+ audit / cache（RedisCacheHelper）/ lock（RedisLock）/ constants / event / exception / logging / ratelimit / security / storage / util；无 service 包
 itsmygo-model/        dto(100) / entity(46) / vo(80) / enums(11)（包根 com.tsuk1.itsmygo.*，无 pojo 中间层）
-itsmygo-app/          服务端：ItsMyGoApplication / controller(admin20/merchant10/internal2/api27) / service(48 接口) / service.impl(52) / service.support(25) / mapper(52) / aspect(2) / config(3) / task(8) / mq(9) / runner(3) / listener(2) / cache(5) / security(3) / properties(13) / util(2) / agent(client5/support4) / resources / src/main/proto/agent.proto / src/test（integration + 同构单测）
+itsmygo-app/          服务端：ItsMyGoApplication / controller(admin20/merchant10/internal2/api27) / service(48 接口) / service.impl(52) / service.support(25) / mapper(52) / aspect(2) / config(3) / task(8) / mq(9) / runner(3) / listener(2) / cache(8) / security(3) / properties(13) / util(2) / agent(client5/support4) / resources / src/main/proto/agent.proto / src/test（integration + 同构单测）
 ```
 
 依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）。
 `ChatCardProvider`、`MerchantAdminQueryPort` 接口保留为域间契约；model 在 `itsmygo-model` 共享。
-目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67–D69）；**模块归属以 Maven 模块目录为准**，
-业务配置在 app 的 `properties`，业务缓存在 app 的 `cache`，买小购运行时适配在
+目录按标准 Spring Boot 技术层组织，**不再按业务域分子包**（D67–D70）；**模块归属以 Maven 模块目录为准**，
+业务配置在 app 的 `properties`，业务缓存统一在 app 的 `cache`（通过缓存组件访问，复用 `common.cache` / `common.lock`），买小购运行时适配在
 `com.tsuk1.itsmygo.agent.client` / `agent.support`。依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
 
 **controller 分组**（59 个，按访问面分布在 `controller.admin` / `controller.merchant` / `controller.internal` / `controller.api`）：
@@ -1741,6 +1741,13 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-19** 明确缓存边界（D70）—— `common.cache` 只保留通用 Cache-Aside（`RedisCacheHelper`），
+  `RedisLock` 移到 `common.lock`；Redis key 前缀与 `redisKey()` 收归 `CommonConstants`，`common.constants`
+  不再依赖 cache；新增 app.cache 的 `ProductCache` / `CategoryTreeCache` / `AuthIdentityCache`，与
+  `CartCountCache` / `CheckinRedisStore` / `LotteryRedisStore` / `ProductBloomFilter` 一起统一封装业务缓存，
+  业务服务不再直接调用 `RedisCacheHelper` 或手拼 key；新增三个包的 `package-info.java`；同步 decisions（D70）/
+  architecture / implementation / README / CLAUDE。**验证**：`./mvnw -q -DskipTests test-compile` 通过，
+  按要求未运行测试。
 - **2026-12-19** 类名按分层职责校正（D69）—— `AgentEventMapper`→`AgentEventConverter`、
   `AuthIdentityService`→`AuthIdentityResolver`、`AgentToolTicketService`→`AgentToolTicketStore`、
   `PlatformPolicySeeder`→`PlatformPolicySeedRunner`、`ReportFormats`→`ReportFormatUtils`、

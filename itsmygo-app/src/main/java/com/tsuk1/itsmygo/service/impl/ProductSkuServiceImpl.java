@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.ProductCache;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.vo.ProductSkuView;
@@ -50,19 +50,19 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     private final ProductSpecMapper specMapper;
     private final ProductSpecValueMapper valueMapper;
     private final ProductSkuMapper skuMapper;
-    private final RedisCacheHelper cacheHelper;
+    private final ProductCache productCache;
     private final StockService stockService;
     private final StorageService storageService;
 
     public ProductSkuServiceImpl(ProductMapper productMapper, ProductSpecMapper specMapper,
                                  ProductSpecValueMapper valueMapper, ProductSkuMapper skuMapper,
-                                 RedisCacheHelper cacheHelper, StockService stockService,
+                                 ProductCache productCache, StockService stockService,
                                  StorageService storageService) {
         this.productMapper = productMapper;
         this.specMapper = specMapper;
         this.valueMapper = valueMapper;
         this.skuMapper = skuMapper;
-        this.cacheHelper = cacheHelper;
+        this.productCache = productCache;
         this.stockService = stockService;
         this.storageService = storageService;
     }
@@ -91,7 +91,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
         // SKU 变了，商品的汇总字段（最低价 / 总库存 / 有没有规格）跟着重算
         productMapper.recalcFromSkus(productId);
         // 详情缓存里带着旧的 SKU 列表，必须失效
-        cacheHelper.evict(RedisCacheHelper.key("product:" + productId));
+        productCache.evict(productId);
         // **三处库存口径要一起刷**：SKU 行（上面已写库）、商品汇总（上一行已重算）、Redis 键（这里）。
         // 漏掉键的话，顾客看到的还是改动前的库存。
         for (ProductSku sku : listSkus(productId)) {
@@ -138,7 +138,7 @@ public class ProductSkuServiceImpl implements ProductSkuService {
 
         // 库存变了，商品汇总、详情缓存、Redis 计数器三处都要跟着动
         productMapper.recalcFromSkus(productId);
-        cacheHelper.evict(RedisCacheHelper.key("product:" + productId));
+        productCache.evict(productId);
         stockService.reload(skuId);
         return skuMapper.selectById(skuId);
     }

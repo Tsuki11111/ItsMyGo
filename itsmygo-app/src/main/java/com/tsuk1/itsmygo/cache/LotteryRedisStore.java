@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.cache;
 
-import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.LotteryConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;

@@ -1,7 +1,5 @@
 package com.tsuk1.itsmygo.common.constants;
 
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
-
 import java.time.Duration;
 import java.util.List;
 
@@ -47,9 +45,9 @@ public final class OrderConstants {
     public static final String ORDER_TIMEOUT_DELAY_ROUTING_KEY = "order-timeout-delay";
     public static final String ORDER_TIMEOUT_WORK_ROUTING_KEY = "order-timeout-work";
 
-    public static final String ORDER_CREATE_SCAN_LOCK_KEY = RedisCacheHelper.key("order-create:scan-lock");
+    public static final String ORDER_CREATE_SCAN_LOCK_KEY = CommonConstants.redisKey("order-create:scan-lock");
     public static final int ORDER_CREATE_SCAN_BATCH = 50;
-    public static final String ORDER_TIMEOUT_SCAN_LOCK_KEY = RedisCacheHelper.key("order-timeout:scan-lock");
+    public static final String ORDER_TIMEOUT_SCAN_LOCK_KEY = CommonConstants.redisKey("order-timeout:scan-lock");
 
     private OrderConstants() {
     }

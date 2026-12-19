@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.tsuk1.itsmygo.cache.ProductBloomFilter;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.ProductCache;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.entity.Category;
 import com.tsuk1.itsmygo.entity.Product;
@@ -51,7 +51,7 @@ class CacheProtectionTest {
     @Autowired
     private StockService stockService;
     @Autowired
-    private RedisCacheHelper cacheHelper;
+    private ProductCache productCache;
     @Autowired
     private ProductSkuService productSkuService;
     private Long createdCategoryId;
@@ -72,7 +72,7 @@ class CacheProtectionTest {
 
         ProductServiceImpl service = new ProductServiceImpl(countingMapper,
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
-                cacheHelper, stockService, productSkuService, merchantMapper,
+                productCache, stockService, productSkuService, merchantMapper,
                 Mockito.mock(com.tsuk1.itsmygo.common.storage.StorageService.class),
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
@@ -91,7 +91,7 @@ class CacheProtectionTest {
     void existingProductPassesTheFilter() throws Exception {
         createProduct();
         // 清掉可能残留的详情缓存，保证这次一定会查库
-        redisTemplate.delete("its-my-go:product:" + createdProductId);
+        productCache.evict(createdProductId);
 
         assertThat(bloomFilter.mightContain(createdProductId)).isTrue();
 
@@ -105,7 +105,7 @@ class CacheProtectionTest {
 
         ProductServiceImpl service = new ProductServiceImpl(countingMapper,
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
-                cacheHelper, stockService, productSkuService, merchantMapper,
+                productCache, stockService, productSkuService, merchantMapper,
                 Mockito.mock(com.tsuk1.itsmygo.common.storage.StorageService.class),
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
                 Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
@@ -202,7 +202,7 @@ class CacheProtectionTest {
             createdSkuId = null;
         }
         if (createdProductId != null) {
-            redisTemplate.delete("its-my-go:product:" + createdProductId);
+            productCache.evict(createdProductId);
             productMapper.deleteById(createdProductId);
         }
         if (manuallyInsertedId != null) {

@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.service.support;
 
 import agent.v1.Event;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisLock;
+import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.agent.client.AgentGateway;
 import com.tsuk1.itsmygo.agent.support.AgentToolTicketStore;

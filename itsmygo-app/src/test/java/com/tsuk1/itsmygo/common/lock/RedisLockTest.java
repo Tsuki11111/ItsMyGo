@@ -1,4 +1,4 @@
-package com.tsuk1.itsmygo.common.cache;
+package com.tsuk1.itsmygo.common.lock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;

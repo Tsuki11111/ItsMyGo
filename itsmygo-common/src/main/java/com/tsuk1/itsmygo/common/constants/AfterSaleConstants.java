@@ -1,7 +1,5 @@
 package com.tsuk1.itsmygo.common.constants;
 
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +47,7 @@ public final class AfterSaleConstants {
 
     public static final BigDecimal ZERO = new BigDecimal("0.00");
 
-    public static final String SCAN_LOCK_KEY = RedisCacheHelper.key("after-sale:scan-lock");
+    public static final String SCAN_LOCK_KEY = CommonConstants.redisKey("after-sale:scan-lock");
 
     public static String nullToEmpty(String value) {
         return value == null ? "" : value;

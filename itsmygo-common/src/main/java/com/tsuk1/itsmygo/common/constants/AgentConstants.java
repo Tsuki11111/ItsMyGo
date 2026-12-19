@@ -1,7 +1,5 @@
 package com.tsuk1.itsmygo.common.constants;
 
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
-
 import java.time.Duration;
 
 /** 客服智能体「买小购」相关常量：事件流、表单、提醒、订阅扫描、工具票据与偏好默认值。 */
@@ -43,7 +41,7 @@ public final class AgentConstants {
     public static final String TOOL_TICKET_SEP = "|";
     public static final int DEFAULT_LIMIT = 5;
 
-    public static final String WATCH_SCAN_LOCK_KEY = RedisCacheHelper.key("agent:watch-scan-lock");
+    public static final String WATCH_SCAN_LOCK_KEY = CommonConstants.redisKey("agent:watch-scan-lock");
     public static final Duration WATCH_SCAN_LOCK_TTL = Duration.ofSeconds(55);
 
     private AgentConstants() {

@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo.integration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.common.constants.CategoryConstants;
 import com.tsuk1.itsmygo.dto.CategoryRequest;
 import com.tsuk1.itsmygo.dto.LoginRequest;
 import com.tsuk1.itsmygo.dto.MerchantRequest;
@@ -257,7 +257,7 @@ abstract class ApiTestBase {
             userMapper.deleteBatchIds(userIds);
         }
 
-        redisTemplate.delete(RedisCacheHelper.key("category:tree"));
+        redisTemplate.delete(CategoryConstants.TREE_CACHE_KEY);
         for (Long userId : userIds) {
             // 与 CartCountCache 的 key 前缀一致；用户删了缓存也要一起清
             redisTemplate.delete("its-my-go:cart:count:" + userId);

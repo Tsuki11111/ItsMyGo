@@ -1,7 +1,10 @@
 package com.tsuk1.itsmygo.integration;
 
+import com.tsuk1.itsmygo.cache.CategoryTreeCache;
 import com.tsuk1.itsmygo.cache.ProductBloomFilter;
-import com.tsuk1.itsmygo.common.cache.RedisCacheHelper;
+import com.tsuk1.itsmygo.cache.ProductCache;
+import com.tsuk1.itsmygo.common.constants.CategoryConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import com.tsuk1.itsmygo.dto.CategoryRequest;
 import com.tsuk1.itsmygo.dto.ProductRequest;
 import com.tsuk1.itsmygo.entity.Category;
@@ -36,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 class CacheAsideTest {
 
-    private static final String PRODUCT_KEY_PREFIX = "its-my-go:product:";
-    private static final String TREE_KEY = "its-my-go:category:tree";
+    private static final String PRODUCT_KEY_PREFIX = ProductConstants.CACHE_KEY_PREFIX;
+    private static final String TREE_KEY = CategoryConstants.TREE_CACHE_KEY;
 
     @Autowired
     private StringRedisTemplate redisTemplate;
@@ -54,7 +57,9 @@ class CacheAsideTest {
     @Autowired
     private CategoryMapper categoryMapper;
     @Autowired
-    private RedisCacheHelper cacheHelper;
+    private ProductCache productCache;
+    @Autowired
+    private CategoryTreeCache categoryTreeCache;
     @Autowired
     private ProductBloomFilter bloomFilter;
     @Autowired
@@ -69,7 +74,7 @@ class CacheAsideTest {
     void secondReadHitsCacheInsteadOfDatabase() {
         createProduct();
         // 清掉可能残留的详情缓存，保证这次一定是冷启动
-        cacheHelper.evict(PRODUCT_KEY_PREFIX + createdProductId);
+        productCache.evict(createdProductId);
 
         AtomicInteger dbQueries = new AtomicInteger();
         ProductMapper countingMapper = Mockito.mock(ProductMapper.class);
@@ -81,7 +86,7 @@ class CacheAsideTest {
         ProductServiceImpl countingService =
                 new ProductServiceImpl(countingMapper,
                         Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSkuMapper.class), bloomFilter,
-                        cacheHelper, stockService, productSkuService, merchantMapper,
+                        productCache, stockService, productSkuService, merchantMapper,
                         Mockito.mock(com.tsuk1.itsmygo.common.storage.StorageService.class),
                         Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecMapper.class),
                         Mockito.mock(com.tsuk1.itsmygo.mapper.ProductSpecValueMapper.class),
@@ -118,7 +123,7 @@ class CacheAsideTest {
     void categoryTreeIsCachedAndInvalidatedOnChange() throws Exception {
         createCategory();
 
-        cacheHelper.evict(TREE_KEY);
+        categoryTreeCache.evict();
 
         // 第一次读会建缓存
         categoryService.tree(true);
