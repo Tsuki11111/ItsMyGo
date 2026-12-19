@@ -17,7 +17,7 @@
 |---|---|
 | 要做什么、做到什么程度、什么不做、怎么验收 | [docs/requirements.md](docs/requirements.md) |
 | 选了什么技术、为什么、整体架构、契约 | [docs/architecture.md](docs/architecture.md) |
-| 每个决策的内容、理由与现状（D1–D64） | [docs/decisions.md](docs/decisions.md) |
+| 每个决策的内容、理由与现状（D1–D67） | [docs/decisions.md](docs/decisions.md) |
 | 每个机制具体怎么实现（认证、越权、库存、缓存、拆单…） | [docs/implementation.md](docs/implementation.md) |
 | 接口清单、请求 / 响应、限流、SSE 事件 | [docs/api.md](docs/api.md) |
 | 部署、端口、联合部署、生产 VM | [docs/deployment.md](docs/deployment.md) |
@@ -28,7 +28,7 @@
 
 ## 设计原则（跨语言通用）
 
-- 按职责 / 领域划分模块（controller / service / mapper / entity / dto / common / config / task），目录反映业务概念；一个模块只有一个变化理由。
+- 目录按标准 Spring Boot 技术层组织（controller / service / service.impl / mapper / pojo / properties / config / task / aspect 等），**不再按业务域分子包**；业务域体现在类名与命名约定上，一个类只有一个变化理由。
 - 依赖指向抽象：业务层不直接依赖框架、数据库、外部 HTTP；跨边界一律经接口 / 契约（如 `AgentGateway`、`StorageService`、`TokenIssuer`）。
 - 变化点封装在边界后：外部系统、可替换策略放在接口后面，换实现不改调用方。
 - 组合优于继承；行为与数据放在一起，避免上帝类 / 上帝模块。
@@ -58,7 +58,7 @@
   - 认证：Spring Security + JWT，`JwtAuthenticationFilter` 解析，`AuthIdentityService` 按库实时推导角色
   - 外部调用统一经封装层，业务层不直接发请求
   - 测试目录与源码目录同构，全部位于 `itsmygo-app/src/test`；测试配置在 `itsmygo-app/src/test/resources/application-test.yml`
-  - 模块依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）；业务域按包分在 app 内（`common.<domain>` / `mapper.<domain>` / `service.<domain>`），common 不得依赖业务代码
+  - 模块依赖单向：`app → model → common`（三模块，D65 替代 D63；目录按技术层平铺见 D67，architecture §3.2）；common 只放共享内核与基础设施（properties / constants / cache / event / security / util / storage 等），不得依赖业务代码或出现 `service` 包；买小购 gRPC / 运行时适配留在 app 的 `agent` 包
 - 生成代码 / 勿改目录：`target/generated-sources`（protobuf 生成）
 - API 文档：`docs/api.md` + Apifox（项目 ID `9087916`）
 - **技术栈已定**（Boot 4.1.1 + MyBatis-Plus + Flyway + MySQL / Redis / MinIO / RabbitMQ）：选型风险已在 M0–M1 实测通过，不要再回头质疑；真正会绊人的是 Boot 4 模块化差异，见 HANDOFF §5.1–§5.4、§5.9。
@@ -157,7 +157,7 @@ API 接口测试优先用 Apifox MCP：
 - `HANDOFF.md`：**当前状态与坑的唯一权威**；每次会话开始先读，完成一项更新状态与下一步。
 - `docs/requirements.md`：需求分析——目标用户、使用场景、功能范围与验收标准。
 - `docs/architecture.md`：选型理由、整体架构、契约对接、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）。
-- `docs/decisions.md`：决策记录 D1–D64（编号稳定，只追加、不改历史行）。
+- `docs/decisions.md`：决策记录 D1–D67（编号稳定，只追加、不改历史行）。
 - `docs/implementation.md`：每个机制的具体实现（**代码的镜像，实现变了必须更新**）。
 - `docs/api.md`：接口清单、请求 / 响应、限流、SSE 事件。
 - `docs/deployment.md`：部署、端口、联合部署、生产 VM。

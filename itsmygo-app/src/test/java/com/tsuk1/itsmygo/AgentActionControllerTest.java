@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
-import com.tsuk1.itsmygo.pojo.entity.agent.AgentAction;
-import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.agent.AgentActionMapper;
+import com.tsuk1.itsmygo.agent.AgentToolTicketService;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
+import com.tsuk1.itsmygo.pojo.entity.AgentAction;
+import com.tsuk1.itsmygo.pojo.entity.ProductSku;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.mapper.AgentActionMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

@@ -11,7 +11,7 @@ import agent.v1.Image;
 import agent.v1.SessionStart;
 import agent.v1.Trace;
 import agent.v1.Usage;
-import com.tsuk1.itsmygo.common.agent.AgentEventMapper;
+import com.tsuk1.itsmygo.agent.AgentEventMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

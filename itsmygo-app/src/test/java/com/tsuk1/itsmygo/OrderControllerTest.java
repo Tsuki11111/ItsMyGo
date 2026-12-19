@@ -1,29 +1,29 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
-import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
-import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
-import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
-import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
-import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
-import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
-import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
-import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.pojo.entity.order.Payment;
-import com.tsuk1.itsmygo.mapper.address.AddressMapper;
-import com.tsuk1.itsmygo.mapper.cart.CartItemMapper;
-import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderMapper;
-import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
-import com.tsuk1.itsmygo.mapper.product.ProductMapper;
-import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
-import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
-import com.tsuk1.itsmygo.service.order.OrderService;
-import com.tsuk1.itsmygo.service.order.ShipmentService;
-import com.tsuk1.itsmygo.service.product.StockService;
-import com.tsuk1.itsmygo.service.order.impl.OrderQueryService;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.vo.OrderView;
+import com.tsuk1.itsmygo.pojo.dto.PageResponse;
+import com.tsuk1.itsmygo.pojo.dto.ProductRequest;
+import com.tsuk1.itsmygo.pojo.dto.ShipRequest;
+import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.Payment;
+import com.tsuk1.itsmygo.mapper.AddressMapper;
+import com.tsuk1.itsmygo.mapper.CartItemMapper;
+import com.tsuk1.itsmygo.mapper.MerchantMapper;
+import com.tsuk1.itsmygo.mapper.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
+import com.tsuk1.itsmygo.mapper.PaymentMapper;
+import com.tsuk1.itsmygo.mapper.ProductMapper;
+import com.tsuk1.itsmygo.mapper.ReviewMapper;
+import com.tsuk1.itsmygo.mapper.UserCouponMapper;
+import com.tsuk1.itsmygo.service.OrderService;
+import com.tsuk1.itsmygo.service.ShipmentService;
+import com.tsuk1.itsmygo.service.StockService;
+import com.tsuk1.itsmygo.service.impl.OrderQueryService;
 import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -292,13 +292,13 @@ class OrderControllerTest extends ApiTestBase {
     }
 
     /** 构造一个改库存用的请求体（分类沿用该商品原有的） */
-    private com.tsuk1.itsmygo.pojo.dto.product.ProductRequest newProductRequest(String name, String price, int stock)
+    private com.tsuk1.itsmygo.pojo.dto.ProductRequest newProductRequest(String name, String price, int stock)
             throws Exception {
         long categoryId = objectMapper.readTree(mockMvc.perform(get("/api/admin/products").header(
                         "Authorization", bearer(adminToken("tmp" + System.nanoTime()))))
                 .andReturn().getResponse().getContentAsString())
                 .path("data").path("records").get(0).path("categoryId").asLong();
-        return new com.tsuk1.itsmygo.pojo.dto.product.ProductRequest(categoryId, name, "sub", "",
+        return new com.tsuk1.itsmygo.pojo.dto.ProductRequest(categoryId, name, "sub", "",
                 new BigDecimal(price), stock, "", true);
     }
 
@@ -656,7 +656,7 @@ class OrderControllerTest extends ApiTestBase {
         OrderQueryService service = new OrderQueryService(orderMapper, countingMapper,
                 productMapper, productSkuMapper, merchantMapper, reviewMapper,
                 Mockito.mock(ShipmentService.class),
-                Mockito.mock(com.tsuk1.itsmygo.service.aftersale.AfterSaleService.class));
+                Mockito.mock(com.tsuk1.itsmygo.service.AfterSaleService.class));
 
         PageResponse<OrderView> result = service.pageForCustomer(
                 currentUserId(token), 1, 10, 3, null, null);

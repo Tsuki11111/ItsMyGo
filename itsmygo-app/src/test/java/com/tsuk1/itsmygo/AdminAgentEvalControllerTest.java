@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.common.agent.AgentEvalClient;
-import com.tsuk1.itsmygo.pojo.dto.eval.AgentEvalCaseCreateRequest;
-import com.tsuk1.itsmygo.pojo.vo.eval.AgentEvalCasesView;
-import com.tsuk1.itsmygo.pojo.vo.eval.AgentEvalJobView;
-import com.tsuk1.itsmygo.pojo.vo.eval.AgentEvalResultListView;
-import com.tsuk1.itsmygo.pojo.dto.eval.AgentEvalRunRequest;
+import com.tsuk1.itsmygo.agent.AgentEvalClient;
+import com.tsuk1.itsmygo.pojo.dto.AgentEvalCaseCreateRequest;
+import com.tsuk1.itsmygo.pojo.vo.AgentEvalCasesView;
+import com.tsuk1.itsmygo.pojo.vo.AgentEvalJobView;
+import com.tsuk1.itsmygo.pojo.vo.AgentEvalResultListView;
+import com.tsuk1.itsmygo.pojo.dto.AgentEvalRunRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;

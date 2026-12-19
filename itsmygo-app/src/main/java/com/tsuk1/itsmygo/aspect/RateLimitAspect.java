@@ -2,7 +2,7 @@ package com.tsuk1.itsmygo.aspect;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
-import com.tsuk1.itsmygo.common.ratelimit.RateLimitProperties;
+import com.tsuk1.itsmygo.common.properties.RateLimitProperties;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimiter;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;

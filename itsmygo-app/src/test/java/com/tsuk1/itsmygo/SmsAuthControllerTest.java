@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.dto.auth.SmsCodeRequest;
-import com.tsuk1.itsmygo.pojo.dto.auth.SmsLoginRequest;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.pojo.dto.SmsCodeRequest;
+import com.tsuk1.itsmygo.pojo.dto.SmsLoginRequest;
+import com.tsuk1.itsmygo.pojo.entity.User;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

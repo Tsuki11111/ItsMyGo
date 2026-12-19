@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.entity.checkin.CheckinChest;
-import com.tsuk1.itsmygo.pojo.entity.checkin.CheckinRecord;
-import com.tsuk1.itsmygo.pojo.entity.coupon.Coupon;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
-import com.tsuk1.itsmygo.mapper.checkin.CheckinChestMapper;
-import com.tsuk1.itsmygo.mapper.checkin.CheckinRecordMapper;
-import com.tsuk1.itsmygo.mapper.coupon.CouponMapper;
-import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
+import com.tsuk1.itsmygo.pojo.entity.CheckinChest;
+import com.tsuk1.itsmygo.pojo.entity.CheckinRecord;
+import com.tsuk1.itsmygo.pojo.entity.Coupon;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.pojo.entity.UserCoupon;
+import com.tsuk1.itsmygo.mapper.CheckinChestMapper;
+import com.tsuk1.itsmygo.mapper.CheckinRecordMapper;
+import com.tsuk1.itsmygo.mapper.CouponMapper;
+import com.tsuk1.itsmygo.mapper.UserCouponMapper;
 import com.tsuk1.itsmygo.common.constants.CouponConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

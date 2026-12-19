@@ -1,0 +1,79 @@
+package com.tsuk1.itsmygo.task;
+
+import com.tsuk1.itsmygo.common.RedisLock;
+import com.tsuk1.itsmygo.common.properties.AfterSaleProperties;
+import com.tsuk1.itsmygo.service.AfterSaleService;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.UUID;
+
+/**
+ * 售后超时扫描（M30）：
+ * <ul>
+ *   <li>{@code PENDING_REVIEW} 超过 {@code review-hours} 未审核 → 自动同意；</li>
+ *   <li>{@code RETURN_SHIPPED} 超过 {@code return-confirm-days} 商家未确认收货 → 自动确认并退款。</li>
+ * </ul>
+ *
+ * <p>多实例下用 Redis SETNX 锁保证同一轮只有一个实例执行（锁必须带 TTL，
+ * 否则共用 Redis 的 volatile-lru 策略下会有内存风险）。</p>
+ */
+@Slf4j
+@Component
+@ConditionalOnProperty(prefix = "itsmygo.after-sale", name = "enabled",
+        havingValue = "true", matchIfMissing = true)
+public class AfterSaleScanJob {
+
+    private final AfterSaleService afterSaleService;
+    private final RedisLock redisLock;
+    private final AfterSaleProperties properties;
+
+    public AfterSaleScanJob(AfterSaleService afterSaleService,
+                            RedisLock redisLock,
+                            AfterSaleProperties properties) {
+        this.afterSaleService = afterSaleService;
+        this.redisLock = redisLock;
+        this.properties = properties;
+    }
+
+    @Scheduled(fixedDelayString = "${itsmygo.after-sale.scan-interval-ms:300000}")
+    public void scan() {
+        MDC.put(CommonConstants.TRACE_ID,
+                "aftersale-scan-" + UUID.randomUUID().toString().replace("-", ""));
+        try {
+            doScan();
+        } finally {
+            MDC.remove(CommonConstants.TRACE_ID);
+        }
+    }
+
+    private void doScan() {
+        RedisLock.Handle lock;
+        try {
+            lock = redisLock.tryLock(AfterSaleConstants.SCAN_LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+        } catch (RuntimeException e) {
+            log.warn("售后超时扫描抢锁失败，跳过本轮: {}", e.getMessage());
+            return;
+        }
+        if (lock == null) {
+            return;
+        }
+        try {
+            int approved = afterSaleService.autoApproveExpired(properties.reviewHours());
+            int confirmed = afterSaleService.autoConfirmReturnExpired(properties.returnConfirmDays());
+            if (approved > 0 || confirmed > 0) {
+                log.info("售后超时扫描：自动同意 {} 单、自动确认收货 {} 单", approved, confirmed);
+            }
+        } catch (RuntimeException e) {
+            log.warn("售后超时扫描失败: {}", e.getMessage());
+        } finally {
+            lock.unlock();
+        }
+    }
+}

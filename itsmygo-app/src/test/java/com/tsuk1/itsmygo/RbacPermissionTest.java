@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.entity.admin.AdminUserRole;
-import com.tsuk1.itsmygo.pojo.entity.rbac.Role;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.rbac.AdminUserRoleMapper;
-import com.tsuk1.itsmygo.mapper.rbac.RoleMapper;
-import com.tsuk1.itsmygo.service.rbac.RbacService;
+import com.tsuk1.itsmygo.pojo.entity.AdminUserRole;
+import com.tsuk1.itsmygo.pojo.entity.Role;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.mapper.AdminUserRoleMapper;
+import com.tsuk1.itsmygo.mapper.RoleMapper;
+import com.tsuk1.itsmygo.service.RbacService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

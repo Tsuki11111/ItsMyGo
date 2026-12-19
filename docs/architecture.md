@@ -5,7 +5,7 @@
 > 「具体怎么实现、代价是什么」在 [docs/implementation.md](implementation.md)（代码的镜像）；
 > 「当前状态 / 坑 / 操作」以 [HANDOFF.md](../HANDOFF.md) 为准；
 > 接口清单与字段见 [docs/api.md](api.md)；部署见 [docs/deployment.md](deployment.md)；
-> 决策记录（D1–D64）见 [docs/decisions.md](decisions.md)。
+> 决策记录（D1–D67）见 [docs/decisions.md](decisions.md)。
 >
 > 跨仓库：客服智能体的契约源码是 `rag_helper/proto/agent.proto`，
 > 契约说明见 `rag_helper/docs/architecture.md` §4，对接前提见
@@ -26,7 +26,7 @@
 |---|---|
 | 要做什么 / 验收标准 / 范围外 | [docs/requirements.md](requirements.md) |
 | 选了什么技术、为什么、整体架构、契约对接 | **本文** |
-| 每个决策的内容、理由与现状（D1–D64） | [docs/decisions.md](decisions.md) |
+| 每个决策的内容、理由与现状（D1–D67） | [docs/decisions.md](decisions.md) |
 | 每个机制具体怎么实现 | [docs/implementation.md](implementation.md) |
 | 现在做到哪、有哪些坑、怎么操作 | [HANDOFF.md](../HANDOFF.md) |
 | 接口清单、请求 / 响应、限流 | [docs/api.md](api.md) |
@@ -103,7 +103,7 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 > 本节按**架构视图**组织，而不是按功能上线顺序：运行形态 → 模块边界 → 领域模型 → 关键链路 →
 > 横切机制 → 数据存储 → 前端 → 演进边界。每个视图只回答一类问题；里程碑、日期与踩坑只记在
-> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D64）见 [decisions.md](decisions.md)。
+> [HANDOFF.md](../HANDOFF.md)，决策编号（D1–D67）见 [decisions.md](decisions.md)。
 
 ### 3.1 运行形态与组件
 
@@ -124,43 +124,39 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 
 ### 3.2 模块地图与依赖规则
 
-代码按**三层**拆成 3 个 Maven 模块（对标 sky-take-out 的 common / pojo / server），仍打成一个可执行 jar、跑一个进程（模块化单体，D65 替代 D63 的八模块划分）。
-`controller → service → mapper` 是单向依赖；模块依赖只能沿链向下，业务域之间不再有编译期边界，靠包结构（`common.<domain>` / `mapper.<domain>` / `service.<domain>`）与代码评审约束。
+代码按**三层**拆成 3 个 Maven 模块（对标 sky-take-out 的 common / pojo / server），仍打成一个可执行 jar、跑一个进程（模块化单体，D65 替代 D63 的八模块划分）；目录按标准 Spring Boot 技术层平铺，**不再按业务域分子包**（D67）。
+`controller → service → mapper` 是单向依赖；模块依赖只能沿链向下，业务域之间不再有编译期边界，靠统一分层包（`controller` / `service` / `service.impl` / `mapper` / ...）与代码评审约束。
 
 **模块依赖图**：
 
 ```
-itsmygo-app          启动、controller、config、task、aspect、resources、全部测试
-                     业务域代码：foundation / commerce / marketing / agent / platform（按包分域）
-  └──> itsmygo-model   pojo（entity / dto / vo / 枚举）
-          └──> itsmygo-common  共享内核（Result / 异常 / 常量 / Redis 助手 / 锁 / 限流 / 票据 / 日志 / StorageService）
+itsmygo-app          启动、controller(59)、service(48 接口) / service.impl(80)、mapper(52)、
+                     aspect、config、task(8)、mq、runner、listener、cache、event、security、
+                     agent(9，买小购)、resources、src/main/proto/agent.proto、全部测试
+  └──> itsmygo-model   pojo（dto / vo / entity / 枚举，按包平铺）
+          └──> itsmygo-common  共享内核（Result / 异常 / constants / properties / cache / event / security / util / storage / ratelimit / audit / logging / identity）
 ```
 
-`app` 依赖 `model` / `common`；`model` 只依赖 `common`；`common` 不依赖任何业务模块。
+`app` 依赖 `model` / `common`；`model` 只依赖 `common`；`common` 不依赖任何业务模块，也不包含 `service` 包。
 
 | Maven 模块 | 职责 | 主要契约 / 边界 |
 |---|---|---|
-| `itsmygo-common` | `Result`、异常、`common.constants`（值常量，按领域分 `XxxConstants`）、Redis 助手 / 锁、身份快照、事务事件、限流（`common.ratelimit` 注解与工具）、票据、日志、`StorageService`、`@AdminAudit` 注解 | **共享内核**：不依赖任何业务模块 |
-| `itsmygo-model` | 全部 `pojo`（DTO / VO / 实体 / 枚举） | 共享模型；只被依赖，不反向依赖 |
-| `itsmygo-app` | 启动类 `ItsMyGoApplication`、59 个 `controller`、`aspect`（`RateLimitAspect`、`AdminAuditAspect`）、`config`（安全链 / 数据源 / MyBatis / MinIO / 线程池 / Rabbit 拓扑）、`task`（定时扫描与 MQ 消费）、`resources`（`application.yml`、Flyway 迁移、政策种子）、全部测试，以及按业务域分包的业务代码：`auth` / `user` / `address` / `profile` / `rbac` / `merchant` / `notification` / `chat`、`product` / `category` / `cart` / `order` / `aftersale` / `coupon` / `review` / `favorite` / `footprint` / `policy`、`activity` / `lottery` / `checkin`、买小购 gRPC 接入 / 动作草稿 / 订单关注 / 画像 / 知识库与评测代理、`admin` / `report` / `badge`；`src/main/proto/agent.proto` 与 protoc 生成 stub | 接入与装配层 + 全部业务领域；Controller 薄、装配不含业务规则；外部契约以 `proto/agent.proto` 为准；测试全部集中在 app 模块 |
+| `itsmygo-common` | 根包 `common`（`Result` / `ResultCode` / `RedisCacheHelper` / `RedisLock` / `TransactionCallbacks`）、`common.audit`、`common.constants`（值常量，按领域分 `XxxConstants`）、`common.exception`、`common.identity`、`common.logging`、`common.ratelimit`（注解与限流器）、`common.properties`（13 个 `@ConfigurationProperties`）、`common.cache`（角标 / 签到 / 抽奖 Redis 存储）、`common.event`（购物车 / 订单领域事件）、`common.security`（`JwtService` / `TokenIssuer` / `PermissionReader`，含 jjwt 依赖）、`common.util`（`PlatformPolicyParser`）、`common.storage`（`StorageService` / `StorageServiceImpl`） | **共享内核**：不依赖任何业务模块，不出现 `service` 包 |
+| `itsmygo-model` | 全部 `pojo`（`pojo.dto` / `pojo.entity` / `pojo.vo` 按包平铺，含枚举） | 共享模型；只被依赖，不反向依赖 |
+| `itsmygo-app` | 启动类 `ItsMyGoApplication`、`controller`（59，平铺）、`service`（48 接口）/ `service.impl`（80）、`mapper`（52，平铺）、`aspect`（`RateLimitAspect`、`AdminAuditAspect`）、`config`（安全链 / 数据源 / MyBatis / MinIO / 线程池 / Rabbit 拓扑 / Agent 线程池）、`task`（8，定时扫描与 MQ 消费）、`mq`（订单 MQ 发布 / 发送器）、`runner`（启动初始化）、`listener`（购物车角标失效监听）、`cache`（`ProductBloomFilter`）、`event`（`ChatEvent`）、`security`（`JwtAuthenticationFilter`）、`agent`（9，买小购 gRPC 接入 / 工具 / SSE）、`resources`（`application.yml`、Flyway 迁移、政策种子）、`src/main/proto/agent.proto` 与生成 stub、全部测试 | 接入与装配层 + 全部业务实现；Controller 薄、装配不含业务规则；外部契约以 `proto/agent.proto` 为准；测试全部集中在 app 模块 |
 
 **原跨模块端口（合并后保留为普通接口）**：
 
-- `ChatCardProvider`（`service.chat`）提供商品卡 / 订单卡快照，`ChatCardProviderImpl` 实现，
-  `ChatServiceImpl` 只依赖接口；订单支付 / 发货流通知客服时传共享 DTO `ChatOrderNotice`。
-- `MerchantAdminQueryPort`（`service.merchant`）提供商户维度的经营聚合与最近订单，
-  `MerchantAdminQueryPortImpl`（`AdminOperationsMapper` + `OrderMapper`）实现，
+- `ChatCardProvider`（`service`）提供商品卡 / 订单卡快照，`ChatCardProviderImpl`（`service.impl`）实现，
+  `ChatServiceImpl` 只依赖接口；订单支付 / 发货流通知客服时传共享 DTO `ChatOrderNotice`（`pojo.dto`）。
+- `MerchantAdminQueryPort`（`service`）提供商户维度的经营聚合与最近订单，
+  `MerchantAdminQueryPortImpl`（`service.impl`，`AdminOperationsMapper` + `OrderMapper`）实现，
   `MerchantServiceImpl` 只依赖接口。
 - 切面统一放 `itsmygo-app` 的 `com.tsuk1.itsmygo.aspect` 包：`AdminAuditAspect` 切点
   `execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))`，直接注入
   `AdminAuditService` 写 `AdminAuditLog`（不再需要 `AdminAuditRecorder` 端口）。
 
-**包名说明**：业务源码包名保持 `com.tsuk1.itsmygo.*` 不变（`common.<domain>` 为各域内部公共类型，
-`mapper.<domain>`、`service.<domain>`、`pojo.*` 按域分包）；**模块归属看 Maven 模块目录**。
-历史移动过的包（并入 app 后仍保持此包名）：`AuthIdentityService` → `service.auth`、
-`MerchantStats*` / `MerchantStatsMapper` → `service.report` / `mapper.report`、
-`ProductBloomFilter` → `common.product`、`LogisticsProperties` → `common.order`、
-`AgentOrderWatchListener` → `service.agent.impl`、`RateLimitAspect` / `AdminAuditAspect` → `aspect`。
+**包名说明（D67）**：目录按标准 Spring Boot 技术层组织，不再保留业务域子包——app 的 `controller`、`mapper`、`task` 平铺，`service` 放接口、`service.impl` 放实现 / 报表 provider / `ReportFormats` / `AuthIdentityService` / `ChatStreamRegistry` / `ChatTicketService` / `LotteryPrizePoolService` / `ProductReferenceChecker` 等具体类；model 的 `pojo.dto` / `pojo.entity` / `pojo.vo` 平铺；common 的公共配置统一在 `common.properties`（含原 agent 的 4 个配置），公共缓存 / 事件 / 安全 / 工具 / 存储在 `common.cache` / `common.event` / `common.security` / `common.util` / `common.storage`。买小购的 9 个运行时类保留在 app 的 `com.tsuk1.itsmygo.agent` 包，不并入 common。历史包路径（如 `service.<domain>`、`common/<domain>`）可在 git 历史与 decisions D65/D67 中查看。
 
 **依赖规则**：
 
@@ -168,13 +164,14 @@ itsmygo-app          启动、controller、config、task、aspect、resources、
   `TokenIssuer`；换实现不改业务层。
 - **域间按接口交互**：例如订单需要售后状态时调 `AfterSaleService`，客服需要订单时走内部
   `/internal/agent/orders/query`，不直接 join 对方的表；原端口倒置接口保留，不要绕过。
-- **新代码放对位置**：业务规则进对应领域包（`service.<domain>`），`controller` 只做接入；
-  共享 DTO 放 `itsmygo-model`，通用工具放 `itsmygo-common`。
+- **新代码放对位置**：按技术层放（controller 只做接入，业务规则进 `service.impl` 的具体服务类，
+  共享 DTO 放 `itsmygo-model` 的 `pojo.dto` / `pojo.vo` / `pojo.entity`，跨模块公共设施放 `itsmygo-common`），
+  不再新建 `<domain>` 子包。
 - **常量统一放 `common.constants`（D66）**：业务值常量（状态字符串、Redis key 前缀 / TTL、分页上限、
   表头、正则等）按领域放进 `itsmygo-common` 的 `com.tsuk1.itsmygo.common.constants.XxxConstants`，
   不在实体 / 服务里另建 `static final`；Lua 脚本（`RedisScript`）、`SecureRandom`、gRPC `Metadata.Key`、
   可变注册表等运行时对象留在原类，不进常量类。
-- **测试与源码同构**：测试包名与被测类一致，全部位于 `itsmygo-app/src/test`。
+- **测试全部位于 `itsmygo-app/src/test`**：新增 / 调整测试目录与源码同构（包名与被测类一致）。
 
 ### 3.3 核心领域模型与状态机
 
@@ -1611,7 +1608,7 @@ agent 工具 prepare（只生成草稿）→ Java 落 agent_actions（PENDING_CO
 
 ## 6. 决策记录与维护规矩
 
-**决策记录（D1–D64）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
+**决策记录（D1–D67）已于 2026-12-13 抽离到 [docs/decisions.md](decisions.md)**：
 D 编号是稳定标识，全仓（HANDOFF、requirements、implementation、提交记录、rag_helper 对接说明）
 按编号引用，**永不重排、永不复用**；新增决策一律追加到该文档表尾，编号 = 当前最大值 + 1，
 被推翻的决策只改「现状」列并注明替代决策，不删除原行。

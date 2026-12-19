@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
-import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
-import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
-import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
+import com.tsuk1.itsmygo.pojo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.ProductRequest;
+import com.tsuk1.itsmygo.pojo.entity.ProductSku;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 

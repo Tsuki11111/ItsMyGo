@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
-import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
-import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
-import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
-import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
-import com.tsuk1.itsmygo.mapper.order.OrderMapper;
-import com.tsuk1.itsmygo.service.order.OrderSettlementService;
+import com.tsuk1.itsmygo.common.properties.OrderCreateProperties;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.CreateOrderRequest;
+import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.OrderStatus;
+import com.tsuk1.itsmygo.pojo.entity.ProductSku;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
+import com.tsuk1.itsmygo.service.OrderSettlementService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

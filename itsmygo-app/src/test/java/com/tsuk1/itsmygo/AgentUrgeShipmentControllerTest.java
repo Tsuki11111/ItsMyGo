@@ -1,16 +1,16 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.agent.AgentToolTicketService;
-import com.tsuk1.itsmygo.pojo.entity.chat.ChatMessage;
-import com.tsuk1.itsmygo.pojo.entity.chat.Conversation;
-import com.tsuk1.itsmygo.pojo.entity.notification.Notification;
-import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.chat.ChatMessageMapper;
-import com.tsuk1.itsmygo.mapper.chat.ConversationMapper;
-import com.tsuk1.itsmygo.mapper.notification.NotificationMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.agent.AgentToolTicketService;
+import com.tsuk1.itsmygo.pojo.entity.ChatMessage;
+import com.tsuk1.itsmygo.pojo.entity.Conversation;
+import com.tsuk1.itsmygo.pojo.entity.Notification;
+import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.mapper.ChatMessageMapper;
+import com.tsuk1.itsmygo.mapper.ConversationMapper;
+import com.tsuk1.itsmygo.mapper.NotificationMapper;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

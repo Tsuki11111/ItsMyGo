@@ -1,14 +1,14 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.chat.ChatTicketService;
-import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
-import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
-import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.service.impl.ChatTicketService;
+import com.tsuk1.itsmygo.pojo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.ProductRequest;
+import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.OrderItem;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.mapper.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.Test;

@@ -375,7 +375,7 @@ ON DUPLICATE KEY UPDATE quantity = quantity + #{quantity}
 
 **总价只算「已勾选 且 可购买」的项**，且用 `BigDecimal` 累加。
 
-**角标计数缓存**（`GET /api/cart/count`，`common/cart/CartCountCache`）：
+**角标计数缓存**（`GET /api/cart/count`，`itsmygo-common` 的 `common.cache.CartCountCache`）：
 
 顶栏 30 秒轮询是购物车最热的读路径，但它只需要一个数字。所以单独开一条缓存：
 
@@ -1207,9 +1207,9 @@ SSE 推送、已读回执、在线状态（管理员连接即视为平台自营�
 **卡片**：发送请求只传 `productId` / `orderId`，服务端查库校验归属后生成 JSON 快照存
 `messages.card_data`；商品改价、订单改状态都不影响历史消息。图片只接受本系统 MinIO
 `chat/` 前缀 URL，外链直接 400。文本 trim 后非空、≤2000 字。
-卡片快照由 `ChatCardProvider` 接口构建：接口在 `service.chat`，实现在
-`service.order.impl.ChatCardProviderImpl`；订单支付 / 发货流通知客服时传共享 DTO
-`ChatOrderNotice`（`pojo/dto/chat`），`ChatServiceImpl` 只依赖接口，订单 Mapper 不暴露给客服域。
+卡片快照由 `ChatCardProvider` 接口构建：接口在 `service` 包，实现在
+`service.impl.ChatCardProviderImpl`；订单支付 / 发货流通知客服时传共享 DTO
+`ChatOrderNotice`（`pojo.dto` 包），`ChatServiceImpl` 只依赖接口，订单 Mapper 不暴露给客服域。
 
 **SSE**：
 
@@ -1975,7 +1975,7 @@ CUSTOMER、拒绝弱密码）；`AdminInvitationControllerTest` 2 条（自批�
 ### 3.33 商户经营看板（M25，2026-10-25）
 
 **接口**：`GET /api/merchant/stats`，merchantId **只来自登录态**，不接受客户端传参；
-`MerchantStatsMapper`（`mapper.report` 包）的所有 SQL 都强制带 `merchant_id`，无新表。
+`MerchantStatsMapper`（`mapper` 包）的所有 SQL 都强制带 `merchant_id`，无新表。
 
 **指标口径**：
 - 今日成交 / 近 30 天 GMV：`paid_at` 在区间内且状态为
@@ -2228,7 +2228,7 @@ rag_helper 8001 侧已单独验证「列表 → 周报 → 草稿 → 状态 →
 
 **评审增量（2026-11-07，评审稿 §9）**：
 
-1. **一次性消费**（`common/agent/AgentFormGuard`）：转发 `formResult` 前先
+1. **一次性消费**（app 的 `agent.AgentFormGuard`）：转发 `formResult` 前先
    `SETNX its-my-go:agent:form:{userId}:{formId}`，TTL 固定 **660 秒**
    （gRPC 只回 `formId/values`，拿不到 `expiresInSeconds`；按 600+60 计且不超过 1 小时）。
    只做一次原子 SETNX，不存在「先 EXISTS 再 SETNX」的窗口；返回值不是明确的 true
@@ -2648,7 +2648,7 @@ PROMOTION 类型与渲染已移除。
 - 生产只由 `BOOTSTRAP_ADMIN_*` 创建管理员，不创建 testuser。
 
 **3. 商品硬删除引用保护**
-- 新增 `common/product/ProductReferenceChecker`（订单/售后明细、购物车、评价、问大家、收藏、足迹），
+- 新增 `service.impl.ProductReferenceChecker`（订单/售后明细、购物车、评价、问大家、收藏、足迹），
   自动清理任务与硬删除共用；
 - `ProductServiceImpl.delete`：有引用 → `CONFLICT(409)`；无引用才删商品 + SKU + 规格/规格值，
   清商品缓存；图片不删；
@@ -2750,6 +2750,12 @@ task/audit → common + service。
 `ProductBloomFilter` 移至 commerce 的 `common.product`；`LogisticsProperties` 移至 commerce 的
 `common.order`；`AgentOrderWatchListener` 移至 agent 的 `service.agent.impl`；
 `MerchantStats*` 移至 platform 的 `service.report` / `mapper.report`，见 architecture §3.2。）
+（2026-12-19 目录分层重构（D67）：`app.common` 拆分——properties / cache / event / security / util
+并入 `itsmygo-common` 的 `common.properties` / `common.cache` / `common.event` / `common.security` /
+`common.util`，`StorageService(Impl)` 从 common 模块遗留的 `service.common` 移至 `common.storage`；
+依赖业务层的组件归入 app 的 `service.impl` / `mq` / `task` / `runner` / `listener` / `cache` /
+`event` / `security`；买小购运行时类保留在 app 的 `agent` 包。`controller` / `mapper` / `task` /
+`service` + `service.impl` 与 model 的 `pojo.dto` / `pojo.entity` / `pojo.vo` 全部按技术层平铺。）
 
 **R1 订单创建拆分**：`OrderCreationService.doCreate` 保留编排，拆出
 `requireAddress` / `buildCheckoutPlan`（校验 + 分店 + 券） / `reserveStock`（按 skuId 排序预扣） /

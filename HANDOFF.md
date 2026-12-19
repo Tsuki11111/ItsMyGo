@@ -22,7 +22,7 @@
    **只要涉及「接下来做什么」，先读它。**
 4. **[docs/architecture.md](docs/architecture.md)** —— **选型与架构**：技术栈与理由、总体架构、
    接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作流程；
-   决策记录 D1–D64 已抽离到 [docs/decisions.md](docs/decisions.md)。
+   决策记录 D1–D67 已抽离到 [docs/decisions.md](docs/decisions.md)。
 5. **[docs/implementation.md](docs/implementation.md)** —— **代码具体怎么实现的**：
    一条请求怎么流转、认证全链路、各业务模块的实现要点与关键取舍、测试怎么写的。
    **动代码之前先读它**，别重复造已有的机制。
@@ -41,7 +41,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
-2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）。
+2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）；同日目录按标准 Spring Boot 分层扁平化并把 `app.common` 并入共享内核（D67，agent 留 app）。
 2026-12-16 订单号 / 支付流水号改用雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字、支付号 `PAY` 前缀，节点号走 `.env` 的 `SNOWFLAKE_*`）。
 后端自动化测试 **434 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
@@ -91,14 +91,15 @@
   联合栈 E2E 已验证（2026-12-06：商家同意售后 → 自动退款 → SSE 帧到达 945ms 内，
   当前会话自动出现回访消息，全程未刷新 / 未点击；跨会话同日实测：停在会话 B 时收到
   会话 A 的更新，右上角站内提示出现，点击直达 A 并看到回访）。
-- **包结构（2026-12-09）**：`dto/`、`entity/` 统一归入 `pojo/`；所有 `*View` 移入
-  `pojo/vo/<module>`，请求/非视图响应留在 `pojo/dto/<module>`，实体在
-  `pojo/entity/<module>`，模块名与 controller 对齐（如 `pojo/dto/agent`）。
-  `controller` / `mapper` / `service`（含 impl）同样按功能模块分子包：
-  `controller/<module>`、`mapper/<module>`、`service/<module>/impl`；
-  管理端审计切点改为 `controller..Admin*Controller`。
-  顶层 `security/` 并入 `common/security/`（`TokenIssuer`、`JwtService`、
-  `JwtAuthenticationFilter` 同包，业务层仍只依赖接口）。
+- **包结构（2026-12-19，D67）**：按标准 Spring Boot 技术层平铺，不再按业务域分子包：
+  `controller`（59）/ `mapper`（52）/ `task`（8）平铺；`service` 放接口（48），`service.impl` 放实现
+  （80，含报表 provider / `ReportFormats` 及 `AuthIdentityService` 等具体类）；`pojo.dto` /
+  `pojo.entity` / `pojo.vo` 平铺。app 的 `common` 拆分：properties / cache / event / security /
+  util 并入 `itsmygo-common`（对应 `common.properties` / `common.cache` / `common.event` /
+  `common.security` / `common.util`），`StorageService(Impl)` 从 common 模块旧的 `service.common`
+  移至 `common.storage`（common 不再出现 `service` 包）；依赖业务层的组件按技术层放 app 的
+  `mq` / `task` / `runner` / `listener` / `cache` / `event` / `security`；买小购 9 个运行时类保留在
+  app 的 `agent` 包。管理端审计切点 `controller..Admin*Controller` 仍匹配。
 - **统一 Redis 锁（2026-12-09）**：新增 `common/RedisLock`（`SET NX + TTL` 抢锁，
   `Handle.unlock()` 用 Lua 比对 token 做 CAS 释放，可重复调用）；9 个文件十余处手写的
   `setIfAbsent` + `delete` 全部迁移（缓存加载、库存加载、抽奖奖池、催办 / 关注投递、
@@ -195,22 +196,18 @@ RBAC P2.1。
 ### 3.1 模块与包结构（多模块 Maven）
 
 ```
-itsmygo-common/       共享内核：Result / 异常 / 常量（common.constants）/ Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流（common.ratelimit）/ 票据 / 日志 / StorageService
-itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举）
-itsmygo-app/          服务端：ItsMyGoApplication / controller(59) / aspect（RateLimitAspect、AdminAuditAspect）/ config / task / resources / src/main/proto/agent.proto / src/test（全部测试）
-                      业务代码按包分域：foundation（auth/user/address/profile/rbac/merchant/notification/chat）、
-                      commerce（product/category/cart/order/aftersale/coupon/review/favorite/footprint/policy）、
-                      marketing（activity/lottery/checkin）、agent（买小购 gRPC/动作/关注/画像/知识库与评测代理）、
-                      platform（admin/report/badge）
+itsmygo-common/       共享内核：common 根包（Result/ResultCode/RedisCacheHelper/RedisLock/TransactionCallbacks）+ audit / constants / exception / identity / logging / ratelimit / properties(13) / cache / event / security / util / storage；无 service 包
+itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举），按包平铺
+itsmygo-app/          服务端：ItsMyGoApplication / controller(59) / service(48 接口) / service.impl(80) / mapper(52) / aspect（RateLimitAspect、AdminAuditAspect）/ config(6) / task(8) / mq(5) / runner(2) / listener(1) / cache(1) / event(1) / security(1) / agent(9，买小购) / resources / src/main/proto/agent.proto / src/test（全部测试）
 ```
 
 依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）。
 `ChatCardProvider`、`MerchantAdminQueryPort` 接口保留为域间契约；`pojo` 全部在 `itsmygo-model` 共享。
-业务包名保持 `com.tsuk1.itsmygo.*`，业务域靠包结构（`common/<domain>`、`mapper/<domain>`、`service/<domain>`）区分；
-**模块归属以 Maven 模块目录为准**，少量移动过包的类见 architecture §3.2。
-依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
+目录按标准 Spring Boot 技术层平铺，**不再按业务域分子包**（D67）；**模块归属以 Maven 模块目录为准**，
+公共配置统一放 `itsmygo-common` 的 `common.properties`（含原 agent 的 4 个），agent 运行时适配保留在
+app 的 `com.tsuk1.itsmygo.agent` 包。依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
 
-**controller 分组**（59 个，代码里按功能模块分子包）：
+**controller 分组**（59 个，平铺在 `com.tsuk1.itsmygo.controller` 包）：
 
 | 端 | 控制器 |
 |---|---|
@@ -1740,6 +1737,16 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-19** 目录按标准 Spring Boot 分层扁平化并合并 common（D67）—— `app/common` 拆分：
+  不依赖业务层的公共设施并入 `itsmygo-common`（`common.properties` 13 个配置含 agent 4 个、
+  `common.cache`、`common.event`、`common.security`（jjwt 依赖下沉）、`common.util`、
+  `common.storage`），原 common 模块遗留的 `service.common.StorageService(Impl)` 迁入 `common.storage`，
+  common 不再有 `service` 包；依赖 model / mapper / 业务服务的组件归入 app 的 `service.impl` /
+  `mq` / `task` / `runner` / `listener` / `cache` / `event` / `security`，买小购 9 个运行时类保留在
+  app 的 `agent` 包；`controller` / `mapper` / `task` / `service` + `service.impl` 与 model 的
+  `pojo.dto` / `pojo.entity` / `pojo.vo` 全部平铺，测试包同步迁移。同步 decisions（D67）/
+  architecture / implementation / README / CLAUDE。
+  **验证**：`./mvnw -q -DskipTests clean test-compile` 通过，按要求未运行测试。
 - **2026-12-19** 常量统一收口到 `itsmygo-common` 的 `common.constants`（D66）—— 按领域拆 24 个
   `XxxConstants`（`Common` / `Storage` / `RateLimit` / `Role` / `Security` / `User` / `Auth` / `Admin` /
   `Chat` / `Coupon` / `Checkin` / `Lottery` / `Agent` / `AfterSale` / `Order` / `Product` / `Category` /

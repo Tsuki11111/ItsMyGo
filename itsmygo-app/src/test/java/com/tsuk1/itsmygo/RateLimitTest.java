@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
-import com.tsuk1.itsmygo.pojo.dto.cart.CartAddRequest;
-import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
-import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
-import com.tsuk1.itsmygo.pojo.dto.product.ProductRequest;
-import com.tsuk1.itsmygo.pojo.dto.auth.RegisterRequest;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.CartAddRequest;
+import com.tsuk1.itsmygo.pojo.dto.CategoryRequest;
+import com.tsuk1.itsmygo.pojo.dto.LoginRequest;
+import com.tsuk1.itsmygo.pojo.dto.ProductRequest;
+import com.tsuk1.itsmygo.pojo.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
@@ -96,7 +96,7 @@ class RateLimitTest extends ApiTestBase {
             var response = mockMvc.perform(post("/api/orders")
                             .header("Authorization", bearer(token))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(new com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest(
+                            .content(objectMapper.writeValueAsString(new com.tsuk1.itsmygo.pojo.dto.CreateOrderRequest(
                                     addressIdOf(token), tokenOf(token), null))))
                     .andReturn().getResponse().getContentAsString();
             int code = objectMapper.readTree(response).path("code").asInt();

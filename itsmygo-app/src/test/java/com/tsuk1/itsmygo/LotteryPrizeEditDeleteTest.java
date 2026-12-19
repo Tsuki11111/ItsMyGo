@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.pojo.dto.activity.ActivityRequest;
-import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryPrizeRequest;
+import com.tsuk1.itsmygo.pojo.dto.ActivityRequest;
+import com.tsuk1.itsmygo.pojo.dto.LotteryPrizeRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

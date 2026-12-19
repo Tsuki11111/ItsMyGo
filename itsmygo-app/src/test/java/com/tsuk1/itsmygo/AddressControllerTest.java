@@ -1,7 +1,7 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
-import com.tsuk1.itsmygo.pojo.dto.auth.RegisterRequest;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

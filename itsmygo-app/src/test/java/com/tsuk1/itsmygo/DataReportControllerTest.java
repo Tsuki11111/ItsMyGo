@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.pojo.entity.aftersale.AfterSale;
-import com.tsuk1.itsmygo.pojo.entity.aftersale.AfterSaleItem;
-import com.tsuk1.itsmygo.pojo.entity.order.Order;
-import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
-import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.mapper.aftersale.AfterSaleItemMapper;
-import com.tsuk1.itsmygo.mapper.aftersale.AfterSaleMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
-import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.pojo.entity.AfterSale;
+import com.tsuk1.itsmygo.pojo.entity.AfterSaleItem;
+import com.tsuk1.itsmygo.pojo.entity.Order;
+import com.tsuk1.itsmygo.pojo.entity.OrderItem;
+import com.tsuk1.itsmygo.pojo.entity.User;
+import com.tsuk1.itsmygo.mapper.AfterSaleItemMapper;
+import com.tsuk1.itsmygo.mapper.AfterSaleMapper;
+import com.tsuk1.itsmygo.mapper.OrderItemMapper;
+import com.tsuk1.itsmygo.mapper.OrderMapper;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;

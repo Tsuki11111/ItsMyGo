@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.pojo.dto.address.AddressRequest;
+import com.tsuk1.itsmygo.pojo.dto.AddressRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 

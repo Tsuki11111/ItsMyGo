@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo;
 
-import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicy;
-import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection;
-import com.tsuk1.itsmygo.mapper.policy.PlatformPolicyMapper;
-import com.tsuk1.itsmygo.mapper.policy.PlatformPolicySectionMapper;
+import com.tsuk1.itsmygo.pojo.entity.PlatformPolicy;
+import com.tsuk1.itsmygo.pojo.entity.PlatformPolicySection;
+import com.tsuk1.itsmygo.mapper.PlatformPolicyMapper;
+import com.tsuk1.itsmygo.mapper.PlatformPolicySectionMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
