@@ -13,21 +13,21 @@ import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeClaimMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
+import com.tsuk1.itsmygo.common.constants.CouponConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Set;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Set;
 
 /** 抽奖奖品下发：券自动到账、实物领取发货、每天一次 */
 class LotteryPrizeFulfillmentTest extends ApiTestBase {
@@ -78,7 +78,7 @@ class LotteryPrizeFulfillmentTest extends ApiTestBase {
         long lotteryIssued = userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
                 .eq(UserCoupon::getUserId, userId)
                 .eq(UserCoupon::getCouponId, couponId)
-                .eq(UserCoupon::getSource, UserCoupon.SOURCE_LOTTERY));
+                .eq(UserCoupon::getSource, CouponConstants.SOURCE_LOTTERY));
         assertThat(lotteryIssued).isEqualTo(1);
 
         mockMvc.perform(get("/api/lottery/my-prizes")

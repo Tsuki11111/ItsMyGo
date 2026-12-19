@@ -2,7 +2,6 @@ package com.tsuk1.itsmygo.service.auth.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginResponse;
@@ -16,6 +15,8 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.common.security.TokenIssuer;
 import com.tsuk1.itsmygo.service.auth.AuthService;
+import com.tsuk1.itsmygo.common.constants.AuthConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -25,7 +26,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,12 +33,6 @@ import java.util.UUID;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private static final String SMS_CODE_KEY = "its-my-go:auth:sms-code:";
-    private static final String SMS_COOLDOWN_KEY = "its-my-go:auth:sms-cooldown:";
-    private static final String SMS_FAIL_KEY = "its-my-go:auth:sms-fail:";
-    private static final Duration SMS_CODE_TTL = Duration.ofMinutes(2);
-    private static final Duration SMS_SEND_COOLDOWN = Duration.ofSeconds(60);
-    private static final int SMS_MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /**
@@ -86,7 +80,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPhone("");
         user.setStatus(1);
         // 注册一律是顾客；管理员由数据库直接授予，不开放自助注册
-        user.setRole(Roles.CUSTOMER);
+        user.setRole(RoleConstants.CUSTOMER);
 
         try {
             userMapper.insert(user);
@@ -117,26 +111,26 @@ public class AuthServiceImpl implements AuthService {
         String phone = request.phone();
         // SETNX 成功才拿到这次发送机会：同一手机号 60 秒内并发重复发送也只有一次能过
         Boolean acquired = redisTemplate.opsForValue()
-                .setIfAbsent(SMS_COOLDOWN_KEY + phone, "1", SMS_SEND_COOLDOWN);
+                .setIfAbsent(AuthConstants.SMS_COOLDOWN_KEY + phone, "1", AuthConstants.SMS_SEND_COOLDOWN);
         if (!Boolean.TRUE.equals(acquired)) {
             throw new BizException(ResultCode.TOO_MANY_REQUESTS, "发送太频繁，请 60 秒后再试");
         }
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-        redisTemplate.opsForValue().set(SMS_CODE_KEY + phone, code, SMS_CODE_TTL);
-        redisTemplate.delete(SMS_FAIL_KEY + phone); // 新码重置错误次数
+        redisTemplate.opsForValue().set(AuthConstants.SMS_CODE_KEY + phone, code, AuthConstants.SMS_CODE_TTL);
+        redisTemplate.delete(AuthConstants.SMS_FAIL_KEY + phone); // 新码重置错误次数
         // 演示项目没有短信通道：验证码打日志并随响应回显（真实上线应删掉回显，改走短信下发）
         log.info("短信验证码（演示）：phone={} code={}", maskPhone(phone), code);
-        return new SmsCodeView(code, SMS_CODE_TTL.toSeconds());
+        return new SmsCodeView(code, AuthConstants.SMS_CODE_TTL.toSeconds());
     }
 
     @Override
     public LoginResponse smsLogin(SmsLoginRequest request) {
         String phone = request.phone();
         Long verified = redisTemplate.execute(SMS_VERIFY_SCRIPT,
-                List.of(SMS_CODE_KEY + phone, SMS_FAIL_KEY + phone),
+                List.of(AuthConstants.SMS_CODE_KEY + phone, AuthConstants.SMS_FAIL_KEY + phone),
                 request.code(),
-                String.valueOf(SMS_CODE_TTL.toSeconds()),
-                String.valueOf(SMS_MAX_ATTEMPTS));
+                String.valueOf(AuthConstants.SMS_CODE_TTL.toSeconds()),
+                String.valueOf(AuthConstants.SMS_MAX_ATTEMPTS));
         if (verified == null || verified != 1L) {
             throw new BizException(ResultCode.BAD_REQUEST, "验证码错误或已过期");
         }
@@ -167,7 +161,7 @@ public class AuthServiceImpl implements AuthService {
         user.setNickname("手机用户" + phone.substring(phone.length() - 4));
         user.setPhone(phone);
         user.setStatus(1);
-        user.setRole(Roles.CUSTOMER);
+        user.setRole(RoleConstants.CUSTOMER);
         try {
             userMapper.insert(user);
             return user;

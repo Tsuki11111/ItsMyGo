@@ -31,6 +31,7 @@ import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.report.ConsumptionReportService;
 import com.tsuk1.itsmygo.service.order.OrderService;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,8 +52,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/internal/agent")
 public class AgentToolController {
-
-    private static final int DEFAULT_LIMIT = 5;
 
     private final AgentToolTicketService ticketService;
     private final OrderService orderService;
@@ -89,7 +88,7 @@ public class AgentToolController {
         String orderNo = request == null ? null : request.orderNo();
         String status = request == null ? null : request.status();
         String keyword = request == null ? null : request.keyword();
-        int limit = request == null || request.limit() == null ? DEFAULT_LIMIT : request.limit();
+        int limit = request == null || request.limit() == null ? AgentConstants.DEFAULT_LIMIT : request.limit();
         List<OrderView> orders = orderService.findForAgent(
                 identity.userId(), orderNo, status, keyword, limit);
         return Result.ok(orders.stream()
@@ -113,7 +112,7 @@ public class AgentToolController {
         String afterSaleNo = request == null ? null : request.afterSaleNo();
         String orderNo = request == null ? null : request.orderNo();
         String status = request == null ? null : request.status();
-        int limit = request == null || request.limit() == null ? DEFAULT_LIMIT : request.limit();
+        int limit = request == null || request.limit() == null ? AgentConstants.DEFAULT_LIMIT : request.limit();
         return Result.ok(afterSaleService.findForAgent(
                         identity.userId(), afterSaleNo, orderNo, status, limit)
                 .stream()

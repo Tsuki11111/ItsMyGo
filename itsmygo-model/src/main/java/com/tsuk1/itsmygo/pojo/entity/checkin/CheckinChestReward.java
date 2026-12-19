@@ -10,9 +10,6 @@ import lombok.Data;
 @TableName("checkin_chest_rewards")
 public class CheckinChestReward {
 
-    public static final String TYPE_COUPON = "COUPON";
-    public static final String TYPE_LOTTERY_CHANCE = "LOTTERY_CHANCE";
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

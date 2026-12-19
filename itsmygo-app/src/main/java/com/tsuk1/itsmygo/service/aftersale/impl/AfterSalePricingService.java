@@ -9,6 +9,7 @@ import com.tsuk1.itsmygo.pojo.dto.aftersale.AfterSaleItemRequest;
 import com.tsuk1.itsmygo.pojo.entity.aftersale.AfterSaleItem;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;

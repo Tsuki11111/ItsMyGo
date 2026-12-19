@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.agent;
 
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import agent.v1.AgentServiceGrpc;
 import agent.v1.ConverseRequest;
 import agent.v1.DeleteSessionRequest;
@@ -18,13 +19,12 @@ import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import static io.grpc.Metadata.ASCII_STRING_MARSHALLER;
 
 import java.time.Duration;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-
-import static io.grpc.Metadata.ASCII_STRING_MARSHALLER;
 
 /** 买小购 gRPC 客户端：内网明文、metadata 注入身份、不做自动重试。 */
 @Slf4j
@@ -41,8 +41,6 @@ public class AgentGrpcClient implements AgentGateway {
     /** Java 动作完成后的内部事件；浏览器无法设置，只有持有 API key 的 Java 能发 */
     private static final Metadata.Key<String> INTERNAL_EVENT =
             Metadata.Key.of("x-agent-internal-event", ASCII_STRING_MARSHALLER);
-
-    private static final Duration SHORT_RPC_DEADLINE = Duration.ofSeconds(15);
 
     private final AgentProperties properties;
     private final ManagedChannel channel;
@@ -102,7 +100,7 @@ public class AgentGrpcClient implements AgentGateway {
     @Override
     public boolean stop(long userId, String sessionId, String runId) {
         AgentServiceGrpc.AgentServiceBlockingStub stub = stub(userId)
-                .withDeadlineAfter(SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+                .withDeadlineAfter(AgentConstants.SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
         return stub.stop(StopRequest.newBuilder()
                 .setSessionId(sessionId)
                 .setRunId(runId)
@@ -112,7 +110,7 @@ public class AgentGrpcClient implements AgentGateway {
     @Override
     public List<HistoryMessage> history(long userId, String sessionId, int limit) {
         AgentServiceGrpc.AgentServiceBlockingStub stub = stub(userId)
-                .withDeadlineAfter(SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+                .withDeadlineAfter(AgentConstants.SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
         return stub.getHistory(HistoryRequest.newBuilder()
                 .setSessionId(sessionId)
                 .setLimit(limit)
@@ -122,7 +120,7 @@ public class AgentGrpcClient implements AgentGateway {
     @Override
     public List<SessionInfo> sessions(long userId, int limit) {
         AgentServiceGrpc.AgentServiceBlockingStub stub = stub(userId)
-                .withDeadlineAfter(SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+                .withDeadlineAfter(AgentConstants.SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
         return stub.listSessions(ListSessionsRequest.newBuilder()
                 .setLimit(limit)
                 .build()).getSessionsList();
@@ -131,7 +129,7 @@ public class AgentGrpcClient implements AgentGateway {
     @Override
     public boolean deleteSession(long userId, String sessionId) {
         AgentServiceGrpc.AgentServiceBlockingStub stub = stub(userId)
-                .withDeadlineAfter(SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+                .withDeadlineAfter(AgentConstants.SHORT_RPC_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
         return stub.deleteSession(DeleteSessionRequest.newBuilder()
                 .setSessionId(sessionId)
                 .build()).getDeleted();

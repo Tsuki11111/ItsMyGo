@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.ratelimit;
 
+import com.tsuk1.itsmygo.common.constants.RateLimitConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -18,8 +19,6 @@ import java.util.List;
 @Slf4j
 @Component
 public class RateLimiter {
-
-    private static final String KEY_PREFIX = "its-my-go:rate:";
 
     /**
      * INCR + 首次设 TTL + 判断，三步必须在一条脚本里完成：
@@ -49,7 +48,7 @@ public class RateLimiter {
     /** @return true 放行，false 超限 */
     public boolean tryAcquire(String key, int limit, int windowSeconds) {
         try {
-            Long result = redisTemplate.execute(SCRIPT, List.of(KEY_PREFIX + key),
+            Long result = redisTemplate.execute(SCRIPT, List.of(RateLimitConstants.KEY_PREFIX + key),
                     String.valueOf(windowSeconds), String.valueOf(limit));
             return result != null && result == 1L;
         } catch (Exception e) {

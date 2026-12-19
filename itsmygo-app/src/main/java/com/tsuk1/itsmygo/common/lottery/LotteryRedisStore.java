@@ -1,6 +1,8 @@
 package com.tsuk1.itsmygo.common.lottery;
 
 import com.tsuk1.itsmygo.common.RedisLock;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.LotteryConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -9,7 +11,6 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -22,16 +23,6 @@ import java.util.List;
  */
 @Component
 public class LotteryRedisStore {
-
-    private static final String PREFIX = "its-my-go:lottery:";
-
-    /** 资格 Set 按天分 key，保留 2 天足够覆盖跨天对账，也避免活动期无限堆积 */
-    private static final long PARTICIPANT_TTL_SECONDS = 2 * 24 * 3600L;
-
-    /** 无限期活动没有结束时间，缓存 TTL 给固定上限；奖池过期后可从容重建 */
-    private static final long UNLIMITED_TTL_SECONDS = Duration.ofDays(365).toSeconds();
-
-    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     /**
      * KEYS[1] = Set key，ARGV[1] = TTL 秒，ARGV[2..] = 要加入的成员。
@@ -60,7 +51,7 @@ public class LotteryRedisStore {
 
     /** 标记用户今天已抽过奖；key 按天区分，跨天自动失效 */
     public boolean markParticipant(Long activityId, Long userId, LocalDate date) {
-        Long added = addWithTtl(participantsKey(activityId, date), PARTICIPANT_TTL_SECONDS,
+        Long added = addWithTtl(participantsKey(activityId, date), LotteryConstants.PARTICIPANT_TTL_SECONDS,
                 String.valueOf(userId));
         return added != null && added > 0;
     }
@@ -91,7 +82,6 @@ public class LotteryRedisStore {
         redisTemplate.delete(prizePoolKey(activityId, prizeId));
         redisTemplate.delete(initializedKey(activityId, prizeId));
     }
-
 
     /** 抽奖失败时把奖券放回奖池（比如 MySQL 插入失败） */
     public void returnPrize(Long activityId, Long prizeId, String prizeCode, long ttlSeconds) {
@@ -133,7 +123,7 @@ public class LotteryRedisStore {
      */
     public long ttlSeconds(LocalDateTime endAt) {
         if (endAt == null) {
-            return UNLIMITED_TTL_SECONDS;
+            return LotteryConstants.UNLIMITED_TTL_SECONDS;
         }
         long seconds = Duration.between(LocalDateTime.now(), endAt.plusDays(1)).toSeconds();
         return Math.max(60, seconds);
@@ -147,22 +137,22 @@ public class LotteryRedisStore {
     }
 
     private String participantsKey(Long activityId, LocalDate date) {
-        return PREFIX + "participants:" + activityId + ":" + DAY_FORMAT.format(date);
+        return LotteryConstants.KEY_PREFIX + "participants:" + activityId + ":" + CommonConstants.DAY_FORMATTER.format(date);
     }
 
     private String prizePoolKey(Long activityId, Long prizeId) {
-        return PREFIX + "prize-pool:" + activityId + ":" + prizeId;
+        return LotteryConstants.KEY_PREFIX + "prize-pool:" + activityId + ":" + prizeId;
     }
 
     private String winnersKey(Long activityId) {
-        return PREFIX + "winners:" + activityId;
+        return LotteryConstants.KEY_PREFIX + "winners:" + activityId;
     }
 
     private String initializedKey(Long activityId, Long prizeId) {
-        return PREFIX + "initialized:" + activityId + ":" + prizeId;
+        return LotteryConstants.KEY_PREFIX + "initialized:" + activityId + ":" + prizeId;
     }
 
     private String initLockKey(Long activityId) {
-        return PREFIX + "init-lock:" + activityId;
+        return LotteryConstants.KEY_PREFIX + "init-lock:" + activityId;
     }
 }

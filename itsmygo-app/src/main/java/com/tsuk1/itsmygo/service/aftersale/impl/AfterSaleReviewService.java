@@ -18,6 +18,8 @@ import com.tsuk1.itsmygo.pojo.entity.order.Payment;
 import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -314,7 +316,7 @@ public class AfterSaleReviewService {
 
         if (fullRefund) {
             String fromStatus = order.getStatus();
-            if (orderMapper.compareAndSetStatus(order.getId(), fromStatus, OrderStatusValue.REFUNDED) == 0) {
+            if (orderMapper.compareAndSetStatus(order.getId(), fromStatus, OrderConstants.REFUNDED) == 0) {
                 throw new BizException(ResultCode.BAD_REQUEST, "订单状态已变化，请刷新后重试");
             }
             orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
@@ -326,8 +328,8 @@ public class AfterSaleReviewService {
                     .set(Order::getStatusBeforeRefund, null));
             paymentMapper.update(null, Wrappers.<Payment>lambdaUpdate()
                     .eq(Payment::getOrderId, order.getId())
-                    .eq(Payment::getStatus, Payment.STATUS_SUCCESS)
-                    .set(Payment::getStatus, Payment.STATUS_REFUNDED)
+                    .eq(Payment::getStatus, OrderConstants.STATUS_SUCCESS)
+                    .set(Payment::getStatus, OrderConstants.STATUS_REFUNDED)
                     .set(Payment::getRefundedAt, now));
             // 券只在整单退完时退回；失败不阻断退款（账务小问题，卡住退款是大问题）
             try {
@@ -337,7 +339,7 @@ public class AfterSaleReviewService {
             }
             // M32：售后整单退款完成同样要触发订单关注回访，事务提交后投递
             eventPublisher.publishEvent(new OrderStatusChangedEvent(
-                    order.getId(), order.getUserId(), fromStatus, OrderStatusValue.REFUNDED));
+                    order.getId(), order.getUserId(), fromStatus, OrderConstants.REFUNDED));
         } else {
             // 部分退款：没有其他进行中售后单时，订单从「售后中」恢复申请前状态
             stateService.restoreOrderStatusAfterSale(order);

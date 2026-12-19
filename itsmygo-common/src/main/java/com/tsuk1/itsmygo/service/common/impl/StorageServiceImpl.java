@@ -3,6 +3,7 @@ package com.tsuk1.itsmygo.service.common.impl;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.service.common.StorageService;
+import com.tsuk1.itsmygo.common.constants.StorageConstants;
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
 import io.minio.GetObjectResponse;
@@ -16,12 +17,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
-
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
+
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -30,27 +31,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 @Service
 public class StorageServiceImpl implements StorageService {
-
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "webp");
-    private static final Map<String, String> CONTENT_TYPES = Map.of(
-            "jpg", "image/jpeg",
-            "jpeg", "image/jpeg",
-            "png", "image/png",
-            "gif", "image/gif",
-            "webp", "image/webp");
-
-    private static final String PRODUCT_PREFIX = "products/";
-    private static final String THUMB_PREFIX = "products/thumbs/";
-    private static final int THUMB_SIZE = 400;
-    private static final float THUMB_QUALITY = 0.82f;
-
 
     private final MinioClient minioClient;
     private final String bucket;
@@ -67,16 +52,9 @@ public class StorageServiceImpl implements StorageService {
                 ? publicEndpoint + bucket : publicEndpoint + "/" + bucket;
     }
 
-    /** 头像和店铺 Logo 单独限 2MB —— 商品图有 5MB 上限兜着 */
-    private static final long PRODUCT_IMAGE_MAX_BYTES = 5L * 1024 * 1024;
-    private static final long AVATAR_MAX_BYTES = 2L * 1024 * 1024;
-    private static final long MERCHANT_LOGO_MAX_BYTES = 2L * 1024 * 1024;
-    private static final long CHAT_IMAGE_MAX_BYTES = 5L * 1024 * 1024;
-    private static final long AFTER_SALE_IMAGE_MAX_BYTES = 5L * 1024 * 1024;
-
     @Override
     public String uploadProductImage(MultipartFile file) {
-        String url = upload(file, PRODUCT_PREFIX, PRODUCT_IMAGE_MAX_BYTES);
+        String url = upload(file, StorageConstants.PRODUCT_PREFIX, StorageConstants.PRODUCT_IMAGE_MAX_BYTES);
         // 上传即生成缩略图；生成失败只记日志，不影响上传结果
         ensureProductThumbnail(url);
         return url;
@@ -85,7 +63,7 @@ public class StorageServiceImpl implements StorageService {
     @Override
     public String ensureProductThumbnail(String imageUrl) {
         String objectName = productObjectName(imageUrl);
-        if (objectName == null || objectName.startsWith(THUMB_PREFIX)) {
+        if (objectName == null || objectName.startsWith(StorageConstants.THUMB_PREFIX)) {
             return objectName == null ? "" : imageUrl;
         }
         String thumbObject = thumbnailObjectName(objectName);
@@ -123,22 +101,22 @@ public class StorageServiceImpl implements StorageService {
 
     @Override
     public String uploadAvatar(MultipartFile file) {
-        return upload(file, "avatars/", AVATAR_MAX_BYTES);
+        return upload(file, "avatars/", StorageConstants.AVATAR_MAX_BYTES);
     }
 
     @Override
     public String uploadMerchantLogo(MultipartFile file) {
-        return upload(file, "merchants/", MERCHANT_LOGO_MAX_BYTES);
+        return upload(file, "merchants/", StorageConstants.MERCHANT_LOGO_MAX_BYTES);
     }
 
     @Override
     public String uploadChatImage(MultipartFile file) {
-        return upload(file, "chat/", CHAT_IMAGE_MAX_BYTES);
+        return upload(file, "chat/", StorageConstants.CHAT_IMAGE_MAX_BYTES);
     }
 
     @Override
     public String uploadAfterSaleImage(MultipartFile file) {
-        return upload(file, "aftersales/", AFTER_SALE_IMAGE_MAX_BYTES);
+        return upload(file, "aftersales/", StorageConstants.AFTER_SALE_IMAGE_MAX_BYTES);
     }
 
     @Override
@@ -166,7 +144,7 @@ public class StorageServiceImpl implements StorageService {
         }
         String extension = StringUtils.getFilenameExtension(file.getOriginalFilename());
         extension = extension == null ? "" : extension.toLowerCase(Locale.ROOT);
-        if (!ALLOWED_EXTENSIONS.contains(extension)) {
+        if (!StorageConstants.ALLOWED_EXTENSIONS.contains(extension)) {
             throw new BizException(ResultCode.BAD_REQUEST, "只允许上传 jpg / jpeg / png / gif / webp 图片");
         }
 
@@ -178,7 +156,7 @@ public class StorageServiceImpl implements StorageService {
                     .bucket(bucket)
                     .object(objectName)
                     .stream(in, file.getSize(), -1)
-                    .contentType(CONTENT_TYPES.getOrDefault(extension, "application/octet-stream"))
+                    .contentType(StorageConstants.CONTENT_TYPES.getOrDefault(extension, "application/octet-stream"))
                     .build());
         } catch (Exception e) {
             throw new BizException(ResultCode.INTERNAL_ERROR, "图片上传失败");
@@ -200,26 +178,26 @@ public class StorageServiceImpl implements StorageService {
         if (query >= 0) {
             object = object.substring(0, query);
         }
-        return object.startsWith(PRODUCT_PREFIX) ? object : null;
+        return object.startsWith(StorageConstants.PRODUCT_PREFIX) ? object : null;
     }
 
     /** products/seed/1722.<ext> → products/thumbs/seed/1722.jpg */
     private String thumbnailObjectName(String objectName) {
-        String relative = objectName.substring(PRODUCT_PREFIX.length());
+        String relative = objectName.substring(StorageConstants.PRODUCT_PREFIX.length());
         int dot = relative.lastIndexOf('.');
         if (dot > 0) {
             relative = relative.substring(0, dot);
         }
-        return THUMB_PREFIX + relative + ".jpg";
+        return StorageConstants.THUMB_PREFIX + relative + ".jpg";
     }
 
     /** 中心裁成正方形再缩到 400×400，和列表卡片的 object-fit: cover 视觉一致 */
     private byte[] renderThumbnail(BufferedImage source) throws IOException {
-        BufferedImage thumb = new BufferedImage(THUMB_SIZE, THUMB_SIZE, BufferedImage.TYPE_INT_RGB);
+        BufferedImage thumb = new BufferedImage(StorageConstants.THUMB_SIZE, StorageConstants.THUMB_SIZE, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = thumb.createGraphics();
         try {
             g.setColor(Color.WHITE);
-            g.fillRect(0, 0, THUMB_SIZE, THUMB_SIZE);
+            g.fillRect(0, 0, StorageConstants.THUMB_SIZE, StorageConstants.THUMB_SIZE);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                     RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
@@ -227,7 +205,7 @@ public class StorageServiceImpl implements StorageService {
             int side = Math.min(source.getWidth(), source.getHeight());
             int sx = (source.getWidth() - side) / 2;
             int sy = (source.getHeight() - side) / 2;
-            g.drawImage(source, 0, 0, THUMB_SIZE, THUMB_SIZE,
+            g.drawImage(source, 0, 0, StorageConstants.THUMB_SIZE, StorageConstants.THUMB_SIZE,
                     sx, sy, sx + side, sy + side, null);
         } finally {
             g.dispose();
@@ -237,7 +215,7 @@ public class StorageServiceImpl implements StorageService {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         ImageWriteParam param = writer.getDefaultWriteParam();
         param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-        param.setCompressionQuality(THUMB_QUALITY);
+        param.setCompressionQuality(StorageConstants.THUMB_QUALITY);
         try (ImageOutputStream ios = ImageIO.createImageOutputStream(out)) {
             writer.setOutput(ios);
             writer.write(null, new IIOImage(thumb, null, null), param);

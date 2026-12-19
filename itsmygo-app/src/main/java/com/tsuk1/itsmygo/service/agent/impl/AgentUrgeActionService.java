@@ -24,6 +24,7 @@ import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -45,12 +46,6 @@ import java.util.Map;
 @Slf4j
 @Component
 public class AgentUrgeActionService {
-
-    private static final String URGE_SEND_LOCK_PREFIX = "its-my-go:agent:urge-send:";
-    private static final String URGE_REFUND_SEND_LOCK_PREFIX =
-            "its-my-go:agent:urge-refund-send:";
-    private static final String URGE_PREPARE_LOCK_PREFIX = "its-my-go:agent:urge-prepare:";
-    private static final int URGE_COOLDOWN_MINUTES = 10;
 
     private final AgentActionMapper actionMapper;
     private final OrderMapper orderMapper;
@@ -194,7 +189,7 @@ public class AgentUrgeActionService {
     private AgentActionView prepareAndSend(long userId, String sessionId, Order order,
                                            UrgeKind kind, Map<String, Object> summary,
                                            Map<String, Object> payload) {
-        String lockKey = URGE_PREPARE_LOCK_PREFIX + kind.type.name() + ":"
+        String lockKey = AgentConstants.URGE_PREPARE_LOCK_PREFIX + kind.type.name() + ":"
                 + userId + ":" + order.getId();
         RedisLock.Handle lock = redisLock.tryLock(lockKey, Duration.ofSeconds(30));
         if (lock == null) {
@@ -243,10 +238,10 @@ public class AgentUrgeActionService {
         }
         LocalDateTime sentAt = latest.getExecutedAt() == null
                 ? latest.getUpdatedAt() : latest.getExecutedAt();
-        if (sentAt != null && sentAt.isAfter(now.minusMinutes(URGE_COOLDOWN_MINUTES))) {
+        if (sentAt != null && sentAt.isAfter(now.minusMinutes(AgentConstants.URGE_COOLDOWN_MINUTES))) {
             throw new BizException(ResultCode.BAD_REQUEST,
                     "刚刚已经" + kind.label + "了，请 "
-                            + URGE_COOLDOWN_MINUTES + " 分钟后再试");
+                            + AgentConstants.URGE_COOLDOWN_MINUTES + " 分钟后再试");
         }
     }
 
@@ -441,9 +436,9 @@ public class AgentUrgeActionService {
     /** 两类催办的差异都收在这里，执行/确认/发送逻辑共用。 */
     private enum UrgeKind {
         SHIPMENT(AgentActionType.URGE_SHIPMENT, "urge-shipment-confirmed",
-                URGE_SEND_LOCK_PREFIX, "催发货", "SHIPPED"),
+                AgentConstants.URGE_SEND_LOCK_PREFIX, "催发货", "SHIPPED"),
         REFUND(AgentActionType.URGE_REFUND, "urge-refund-confirmed",
-                URGE_REFUND_SEND_LOCK_PREFIX, "催退款", "REFUNDED");
+                AgentConstants.URGE_REFUND_SEND_LOCK_PREFIX, "催退款", "REFUNDED");
 
         private final AgentActionType type;
         private final String event;

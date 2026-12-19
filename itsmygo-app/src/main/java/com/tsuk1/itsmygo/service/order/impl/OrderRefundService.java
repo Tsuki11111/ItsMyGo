@@ -10,6 +10,7 @@ import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,7 +87,7 @@ public class OrderRefundService {
         Payment payment = paymentMapper.selectOne(
                 Wrappers.<Payment>lambdaQuery().eq(Payment::getOrderId, order.getId()));
         if (payment != null) {
-            payment.setStatus(Payment.STATUS_REFUNDED);
+            payment.setStatus(OrderConstants.STATUS_REFUNDED);
             payment.setRefundedAt(LocalDateTime.now());
             paymentMapper.updateById(payment);
         }

@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.config;
 
 import com.tsuk1.itsmygo.task.order.OrderCreatedConsumer;
-import com.tsuk1.itsmygo.common.order.OrderCreatedRabbitTopology;
 import com.tsuk1.itsmygo.service.order.OrderSettlementService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -28,13 +28,13 @@ public class OrderCreatedRabbitConfig {
     @Bean
     public Declarables orderCreatedTopology() {
         DirectExchange exchange = new DirectExchange(
-                OrderCreatedRabbitTopology.EXCHANGE, true, false);
-        Queue queue = QueueBuilder.durable(OrderCreatedRabbitTopology.QUEUE).build();
+                OrderConstants.ORDER_CREATED_EXCHANGE, true, false);
+        Queue queue = QueueBuilder.durable(OrderConstants.ORDER_CREATED_QUEUE).build();
         return new Declarables(
                 exchange,
                 queue,
                 BindingBuilder.bind(queue).to(exchange)
-                        .with(OrderCreatedRabbitTopology.ROUTING_KEY));
+                        .with(OrderConstants.ORDER_CREATED_ROUTING_KEY));
     }
 
     @Bean

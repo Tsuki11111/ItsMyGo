@@ -6,11 +6,6 @@ import com.tsuk1.itsmygo.pojo.vo.chat.ConversationView;
 /** SSE 事件协议。事件名与前端 EventSource 监听保持一致。 */
 public final class ChatEvent {
 
-    public static final String CONNECTED = "connected";
-    public static final String MESSAGE = "message";
-    public static final String READ = "read";
-    public static final String PRESENCE = "presence";
-
     private ChatEvent() {
     }
 

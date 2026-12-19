@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.service.agent;
 
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -23,14 +24,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Service
 public class AgentSessionEventService {
 
-    /** SSE 连接最长保持 30 分钟；超时后前端会自动重连 */
-    private static final long EMITTER_TIMEOUT_MS = 30 * 60 * 1000L;
-
     private final Map<Long, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
 
     /** 浏览器打开会话页时订阅；同一用户多标签会有多条连接，各自收到同一事件 */
     public SseEmitter subscribe(Long userId) {
-        SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(AgentConstants.EMITTER_TIMEOUT_MS);
         emitters.computeIfAbsent(userId, key -> new CopyOnWriteArrayList<>()).add(emitter);
         // 连接完成 / 超时 / 出错时移除，避免向已关闭的流写数据
         emitter.onCompletion(() -> remove(userId, emitter));

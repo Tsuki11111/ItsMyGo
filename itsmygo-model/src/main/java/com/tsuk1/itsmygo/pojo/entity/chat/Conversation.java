@@ -12,9 +12,6 @@ import java.time.LocalDateTime;
 @TableName("conversations")
 public class Conversation {
 
-    public static final String SIDE_CUSTOMER = "CUSTOMER";
-    public static final String SIDE_MERCHANT = "MERCHANT";
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

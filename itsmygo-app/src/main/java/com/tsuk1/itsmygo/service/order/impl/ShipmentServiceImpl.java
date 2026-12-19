@@ -10,12 +10,13 @@ import com.tsuk1.itsmygo.pojo.entity.order.ShipmentStatus;
 import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.order.ShipmentMapper;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
@@ -30,9 +31,6 @@ import java.util.Locale;
 @Service
 public class ShipmentServiceImpl implements ShipmentService {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
-    private static final List<String> CARRIERS = List.of("买够速运", "云达快递", "极速物流");
     private static final List<Courier> COURIERS = List.of(
             new Courier("王师傅", "13800001231"),
             new Courier("李师傅", "13800001232"),
@@ -58,7 +56,7 @@ public class ShipmentServiceImpl implements ShipmentService {
         if (order == null || order.getId() == null || find(order.getId()) != null) {
             return;
         }
-        int seed = (int) Math.floorMod(order.getId(), (long) CARRIERS.size());
+        int seed = (int) Math.floorMod(order.getId(), (long) OrderConstants.CARRIERS.size());
         Courier courier = COURIERS.get(seed);
 
         // 商家配了发货坐标就从商家发货；否则回退虚拟转运中心
@@ -86,7 +84,7 @@ public class ShipmentServiceImpl implements ShipmentService {
         shipment.setOrderId(order.getId());
         shipment.setTrackingNo(StringUtils.hasText(order.getTrackingNo())
                 ? order.getTrackingNo() : "MYG" + order.getOrderNo());
-        shipment.setCarrier(CARRIERS.get(seed));
+        shipment.setCarrier(OrderConstants.CARRIERS.get(seed));
         shipment.setCourierName(courier.name());
         shipment.setCourierPhone(courier.phone());
         shipment.setOriginName(originName);
@@ -193,7 +191,7 @@ public class ShipmentServiceImpl implements ShipmentService {
     }
 
     private String format(LocalDateTime time) {
-        return time == null ? "" : time.format(TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_TIME_FORMATTER);
     }
 
     private String nullToEmpty(String value) {

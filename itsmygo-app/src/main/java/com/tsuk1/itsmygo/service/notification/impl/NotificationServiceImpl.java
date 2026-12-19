@@ -1,7 +1,6 @@
 package com.tsuk1.itsmygo.service.notification.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.vo.notification.NotificationListView;
 import com.tsuk1.itsmygo.pojo.vo.notification.NotificationView;
 import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
@@ -11,6 +10,9 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.notification.NotificationMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.NotificationConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,8 +24,6 @@ import java.util.Objects;
 /** 站内通知实现：通知写入与铃铛读取。 */
 @Service
 public class NotificationServiceImpl implements NotificationService {
-
-    private static final int MAX_LIST = 50;
 
     private final NotificationMapper notificationMapper;
     private final MerchantMapper merchantMapper;
@@ -75,7 +75,7 @@ public class NotificationServiceImpl implements NotificationService {
         }
         // 平台自营店：商家侧消息由全部管理员接收（与聊天未读同口径）；
         // 管理员没有商家权限，跳转必须用 /admin/** 链接，否则会被路由守卫拦。
-        if (Objects.equals(merchant.getId(), Merchant.PLATFORM_MERCHANT_ID)) {
+        if (Objects.equals(merchant.getId(), MerchantConstants.PLATFORM_MERCHANT_ID)) {
             notifyAdmins(type, title, content, adminLink, bizKey);
         }
     }
@@ -84,7 +84,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void notifyAdmins(String type, String title, String content, String link, String bizKey) {
         List<User> admins = userMapper.selectList(Wrappers.<User>lambdaQuery()
-                .eq(User::getRole, Roles.ADMIN)
+                .eq(User::getRole, RoleConstants.ADMIN)
                 .eq(User::getStatus, 1));
         for (User admin : admins) {
             notifyUser(admin.getId(), type, title, content, link, bizKey);
@@ -93,7 +93,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public NotificationListView list(Long userId, int limit) {
-        int safeLimit = Math.min(Math.max(limit, 1), MAX_LIST);
+        int safeLimit = Math.min(Math.max(limit, 1), NotificationConstants.MAX_LIST);
         List<Notification> recent = notificationMapper.selectList(Wrappers.<Notification>lambdaQuery()
                 .eq(Notification::getUserId, userId)
                 .orderByDesc(Notification::getCreatedAt)

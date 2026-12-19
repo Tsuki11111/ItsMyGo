@@ -4,9 +4,9 @@ import com.tsuk1.itsmygo.pojo.vo.order.LogisticsView;
 import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -25,8 +25,6 @@ public record AgentOrderView(
         String shippedAt,
         Logistics logistics,
         List<Item> items) {
-
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public record Item(String productName, String specText, Integer quantity, String unitPrice) {
     }
@@ -73,7 +71,7 @@ public record AgentOrderView(
     }
 
     private static String format(LocalDateTime time) {
-        return time == null ? "" : time.format(TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_TIME_FORMATTER);
     }
 
     private static String nullToEmpty(String value) {

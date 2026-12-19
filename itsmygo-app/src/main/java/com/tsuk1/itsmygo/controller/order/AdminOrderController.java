@@ -9,6 +9,7 @@ import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,7 +25,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /** 管理端订单：查看全部订单、发货 */
@@ -32,9 +32,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin/orders")
 public class AdminOrderController {
-
-    private static final DateTimeFormatter EXPORT_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final OrderService orderService;
 
@@ -161,6 +158,6 @@ public class AdminOrderController {
     }
 
     private String format(java.time.LocalDateTime time) {
-        return time == null ? "" : time.format(EXPORT_TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_TIME_FORMATTER);
     }
 }

@@ -1,7 +1,6 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
 import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
@@ -10,7 +9,6 @@ import com.tsuk1.itsmygo.pojo.entity.cart.CartItem;
 import com.tsuk1.itsmygo.pojo.entity.category.Category;
 import com.tsuk1.itsmygo.pojo.entity.chat.ChatMessage;
 import com.tsuk1.itsmygo.pojo.entity.chat.Conversation;
-import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.entity.notification.Notification;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
@@ -31,18 +29,20 @@ import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 支付成功 → 通知商家发货（站内会话 SYSTEM 消息 + 商家未读 +1）。
@@ -102,7 +102,7 @@ class OrderPaidNotificationTest {
         Product product = new Product();
         product.setCategoryId(category.getId());
         // 平台自营店：商家侧由管理员代管（会话推给管理员）
-        product.setMerchantId(Merchant.PLATFORM_MERCHANT_ID);
+        product.setMerchantId(MerchantConstants.PLATFORM_MERCHANT_ID);
         product.setName("PaidNotify " + stamp);
         product.setSubtitle("");
         product.setMainImage("");
@@ -120,7 +120,7 @@ class OrderPaidNotificationTest {
         user.setNickname("payer");
         user.setPhone("");
         user.setStatus(1);
-        user.setRole(Roles.CUSTOMER);
+        user.setRole(RoleConstants.CUSTOMER);
         userMapper.insert(user);
         createdUserIds.add(user.getId());
         buyerId = user.getId();
@@ -166,7 +166,7 @@ class OrderPaidNotificationTest {
     private Conversation conversation() {
         return conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()
                 .eq(Conversation::getCustomerUserId, buyerId)
-                .eq(Conversation::getMerchantId, Merchant.PLATFORM_MERCHANT_ID));
+                .eq(Conversation::getMerchantId, MerchantConstants.PLATFORM_MERCHANT_ID));
     }
 
     private List<ChatMessage> systemMessages() {
@@ -176,7 +176,7 @@ class OrderPaidNotificationTest {
         }
         return chatMessageMapper.selectList(Wrappers.<ChatMessage>lambdaQuery()
                 .eq(ChatMessage::getConversationId, conversation.getId())
-                .eq(ChatMessage::getSenderType, ChatMessage.SENDER_SYSTEM));
+                .eq(ChatMessage::getSenderType, ChatConstants.SENDER_SYSTEM));
     }
 
     @Test
@@ -248,10 +248,10 @@ class OrderPaidNotificationTest {
 
         orderService.pay(buyerId, orderId);
 
-        List<ChatMessage> cards = messagesOfType(ChatMessage.TYPE_ORDER_CONFIRM);
+        List<ChatMessage> cards = messagesOfType(ChatConstants.TYPE_ORDER_CONFIRM);
         assertThat(cards).hasSize(1);
         ChatMessage card = cards.get(0);
-        assertThat(card.getSenderType()).isEqualTo(ChatMessage.SENDER_MERCHANT);
+        assertThat(card.getSenderType()).isEqualTo(ChatConstants.SENDER_MERCHANT);
         assertThat(card.getContent()).isEqualTo(orderNo);
         assertThat(card.getCardData()).contains("\"orderId\":" + orderId);
     }
@@ -309,7 +309,7 @@ class OrderPaidNotificationTest {
         other.setNickname("other");
         other.setPhone("");
         other.setStatus(1);
-        other.setRole(Roles.CUSTOMER);
+        other.setRole(RoleConstants.CUSTOMER);
         userMapper.insert(other);
         createdUserIds.add(other.getId());
         Address stolen = new Address();

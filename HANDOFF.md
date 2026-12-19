@@ -195,7 +195,7 @@ RBAC P2.1。
 ### 3.1 模块与包结构（多模块 Maven）
 
 ```
-itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流（common.ratelimit）/ 票据 / 日志 / StorageService
+itsmygo-common/       共享内核：Result / 异常 / 常量（common.constants）/ Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流（common.ratelimit）/ 票据 / 日志 / StorageService
 itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举）
 itsmygo-app/          服务端：ItsMyGoApplication / controller(59) / aspect（RateLimitAspect、AdminAuditAspect）/ config / task / resources / src/main/proto/agent.proto / src/test（全部测试）
                       业务代码按包分域：foundation（auth/user/address/profile/rbac/merchant/notification/chat）、
@@ -1740,6 +1740,17 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
+- **2026-12-19** 常量统一收口到 `itsmygo-common` 的 `common.constants`（D66）—— 按领域拆 24 个
+  `XxxConstants`（`Common` / `Storage` / `RateLimit` / `Role` / `Security` / `User` / `Auth` / `Admin` /
+  `Chat` / `Coupon` / `Checkin` / `Lottery` / `Agent` / `AfterSale` / `Order` / `Product` / `Category` /
+  `Cart` / `Footprint` / `Notification` / `Review` / `Merchant` / `Report` / `Policy`），迁移约 260 个
+  值常量（实体 `ChatMessage` / `Conversation` / `Coupon` / `UserCoupon` / `Merchant` / `Payment` /
+  `CheckinChestReward` / `CheckinChestView` 及 70+ 服务内私有常量）；删除 `Roles` / `UserStatus` /
+  `AdminInvitationStatus` / `OrderStatusValue` / `OrderCreatedRabbitTopology` /
+  `OrderTimeoutRabbitTopology`，`AfterSaleConstants` 整类迁入（`isRefundable` 归入 `OrderConstants`）；
+  `RedisScript` / `SecureRandom` / gRPC `Metadata.Key` / 可变 `META` / 依赖私有 record 的
+  `COURIERS` / `ORIGINS` 留原处。同步 decisions（D66）/ architecture / implementation。
+  **验证**：`./mvnw -DskipTests clean compile` 与 `test-compile` 通过，按要求未运行测试。
 - **2026-12-19** 合并为 3 个 Maven 模块（D65，取代 D63 八模块）—— `itsmygo-foundation` /
   `itsmygo-commerce` / `itsmygo-marketing` / `itsmygo-agent`（含 `agent.proto`）/ `itsmygo-platform`
   源码整体并入 `itsmygo-app`（229 个 Java 文件 + proto），保留 `itsmygo-common` / `itsmygo-model`；

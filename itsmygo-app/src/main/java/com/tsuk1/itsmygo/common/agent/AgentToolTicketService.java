@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.common.agent;
 
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.util.UUID;
 
 /**
@@ -17,10 +17,6 @@ import java.util.UUID;
 @Service
 public class AgentToolTicketService {
 
-    private static final String PREFIX = "its-my-go:agent:tool-ticket:";
-    private static final Duration TTL = Duration.ofMinutes(10);
-    private static final String SEP = "|";
-
     private final StringRedisTemplate redis;
 
     public AgentToolTicketService(StringRedisTemplate redis) {
@@ -29,8 +25,8 @@ public class AgentToolTicketService {
 
     public String issue(long userId, String sessionId) {
         String ticket = UUID.randomUUID().toString();
-        String value = userId + SEP + (sessionId == null ? "" : sessionId);
-        redis.opsForValue().set(PREFIX + ticket, value, TTL);
+        String value = userId + AgentConstants.TOOL_TICKET_SEP + (sessionId == null ? "" : sessionId);
+        redis.opsForValue().set(AgentConstants.TOOL_TICKET_KEY_PREFIX + ticket, value, AgentConstants.TOOL_TICKET_TTL);
         return ticket;
     }
 
@@ -39,11 +35,11 @@ public class AgentToolTicketService {
         if (!StringUtils.hasText(ticket)) {
             return null;
         }
-        String value = redis.opsForValue().get(PREFIX + ticket);
+        String value = redis.opsForValue().get(AgentConstants.TOOL_TICKET_KEY_PREFIX + ticket);
         if (value == null) {
             return null;
         }
-        int sep = value.indexOf(SEP);
+        int sep = value.indexOf(AgentConstants.TOOL_TICKET_SEP);
         if (sep < 0) {
             return null;
         }

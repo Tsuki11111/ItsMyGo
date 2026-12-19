@@ -1,11 +1,11 @@
 package com.tsuk1.itsmygo.common.chat;
 
 import com.tsuk1.itsmygo.pojo.vo.chat.ChatStreamTicketView;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.util.UUID;
 
 /**
@@ -15,9 +15,6 @@ import java.util.UUID;
 @Service
 public class ChatTicketService {
 
-    private static final String PREFIX = "its-my-go:chat:ticket:";
-    private static final Duration TTL = Duration.ofSeconds(60);
-
     private final StringRedisTemplate redis;
 
     public ChatTicketService(StringRedisTemplate redis) {
@@ -26,8 +23,8 @@ public class ChatTicketService {
 
     public ChatStreamTicketView issue(Long userId) {
         String ticket = UUID.randomUUID().toString();
-        redis.opsForValue().set(PREFIX + ticket, String.valueOf(userId), TTL);
-        return new ChatStreamTicketView(ticket, TTL.toSeconds());
+        redis.opsForValue().set(ChatConstants.TICKET_KEY_PREFIX + ticket, String.valueOf(userId), ChatConstants.TICKET_TTL);
+        return new ChatStreamTicketView(ticket, ChatConstants.TICKET_TTL.toSeconds());
     }
 
     /** @return 票据对应的 userId；不存在/已使用/过期时返回 null */
@@ -35,7 +32,7 @@ public class ChatTicketService {
         if (!StringUtils.hasText(ticket)) {
             return null;
         }
-        String value = redis.opsForValue().getAndDelete(PREFIX + ticket);
+        String value = redis.opsForValue().getAndDelete(ChatConstants.TICKET_KEY_PREFIX + ticket);
         return value == null ? null : Long.valueOf(value);
     }
 }

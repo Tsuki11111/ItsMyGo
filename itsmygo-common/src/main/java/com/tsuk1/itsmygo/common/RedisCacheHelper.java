@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common;
 
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -26,11 +27,6 @@ import java.util.function.Supplier;
 @Slf4j
 @Component
 public class RedisCacheHelper {
-
-    /** 加载锁的存活时间：只防「持有者崩了导致死锁」，要远小于一次业务耗时 */
-    private static final Duration LOAD_LOCK_TTL = Duration.ofSeconds(5);
-    private static final long WAIT_INTERVAL_MILLIS = 50;
-    private static final int MAX_WAIT_ROUNDS = 10;
 
     private final StringRedisTemplate redisTemplate;
     private final RedisLock redisLock;
@@ -62,7 +58,7 @@ public class RedisCacheHelper {
         }
 
         // ② 没命中：抢到锁的线程去查库，其余线程不查库，等缓存出现
-        RedisLock.Handle lock = redisLock.tryLock(key + ":loading", LOAD_LOCK_TTL);
+        RedisLock.Handle lock = redisLock.tryLock(key + ":loading", CommonConstants.LOAD_LOCK_TTL);
         if (lock != null) {
             try {
                 // 双重检查：从「发现没命中」到「抢到锁」之间，可能已经有人写好了
@@ -85,7 +81,7 @@ public class RedisCacheHelper {
         }
 
         // ③ 没抢到锁：别人正在回源，自旋等缓存出现，绝不能也去查库
-        for (int round = 0; round < MAX_WAIT_ROUNDS; round++) {
+        for (int round = 0; round < CommonConstants.MAX_WAIT_ROUNDS; round++) {
             sleep();
             String loaded = redisTemplate.opsForValue().get(key);
             if (loaded != null) {
@@ -132,7 +128,7 @@ public class RedisCacheHelper {
 
     private void sleep() {
         try {
-            Thread.sleep(WAIT_INTERVAL_MILLIS);
+            Thread.sleep(CommonConstants.WAIT_INTERVAL_MILLIS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

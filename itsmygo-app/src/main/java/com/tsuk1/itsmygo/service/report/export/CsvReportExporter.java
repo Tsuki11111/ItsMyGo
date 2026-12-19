@@ -2,6 +2,7 @@ package com.tsuk1.itsmygo.service.report.export;
 
 import com.tsuk1.itsmygo.pojo.dto.report.ExportFormat;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportData;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -19,9 +20,6 @@ import java.util.List;
 @Component
 public class CsvReportExporter implements ReportExporter {
 
-    private static final byte[] BOM = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
-    private static final String LINE_END = "\r\n";
-
     @Override
     public ExportFormat format() {
         return ExportFormat.CSV;
@@ -31,7 +29,7 @@ public class CsvReportExporter implements ReportExporter {
     public byte[] write(ReportData data) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            out.write(BOM);
+            out.write(ReportConstants.CSV_BOM);
             writeLine(out, data.headers());
             for (List<Object> row : data.rows()) {
                 writeLine(out, row);
@@ -50,7 +48,7 @@ public class CsvReportExporter implements ReportExporter {
             }
             line.append(csv(values.get(i)));
         }
-        line.append(LINE_END);
+        line.append(ReportConstants.CSV_LINE_END);
         out.write(line.toString().getBytes(StandardCharsets.UTF_8));
     }
 

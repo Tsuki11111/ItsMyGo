@@ -25,6 +25,8 @@ import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.review.ReviewService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.ReviewConstants;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,10 +41,6 @@ import java.util.Set;
 
 @Service
 public class ReviewServiceImpl implements ReviewService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int VISIBLE = 1;
-    private static final int HIDDEN = 0;
 
     private final ReviewMapper reviewMapper;
     private final OrderMapper orderMapper;
@@ -91,7 +89,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setSkuId(item.getSkuId());
         review.setRating(request.rating());
         review.setContent(request.content() == null ? "" : request.content().trim());
-        review.setStatus(VISIBLE);
+        review.setStatus(ReviewConstants.VISIBLE);
 
         try {
             reviewMapper.insert(review);
@@ -142,7 +140,7 @@ public class ReviewServiceImpl implements ReviewService {
                 new Page<>(normalizePage(page), normalizeSize(size)),
                 Wrappers.<Review>lambdaQuery()
                         .eq(Review::getProductId, productId)
-                        .eq(Review::getStatus, VISIBLE)
+                        .eq(Review::getStatus, ReviewConstants.VISIBLE)
                         .eq(rating != null, Review::getRating, rating)
                         .orderByDesc(Review::getId));
 
@@ -194,7 +192,7 @@ public class ReviewServiceImpl implements ReviewService {
         Page<Review> result = reviewMapper.selectPage(
                 new Page<>(normalizePage(page), normalizeSize(size)),
                 Wrappers.<Review>lambdaQuery()
-                        .eq(visible != null, Review::getStatus, Boolean.TRUE.equals(visible) ? VISIBLE : HIDDEN)
+                        .eq(visible != null, Review::getStatus, Boolean.TRUE.equals(visible) ? ReviewConstants.VISIBLE : ReviewConstants.HIDDEN)
                         .eq(merchantId != null, Review::getMerchantId, merchantId)
                         .like(StringUtils.hasText(keyword), Review::getContent, keyword)
                         .orderByDesc(Review::getId));
@@ -208,7 +206,7 @@ public class ReviewServiceImpl implements ReviewService {
                 new Page<>(normalizePage(page), normalizeSize(size)),
                 Wrappers.<Review>lambdaQuery()
                         .eq(Review::getMerchantId, merchantId)
-                        .eq(visible != null, Review::getStatus, Boolean.TRUE.equals(visible) ? VISIBLE : HIDDEN)
+                        .eq(visible != null, Review::getStatus, Boolean.TRUE.equals(visible) ? ReviewConstants.VISIBLE : ReviewConstants.HIDDEN)
                         .like(StringUtils.hasText(keyword), Review::getContent, keyword)
                         .orderByDesc(Review::getId));
         return toAdminPage(result);
@@ -252,7 +250,7 @@ public class ReviewServiceImpl implements ReviewService {
         }
         Review update = new Review();
         update.setId(reviewId);
-        update.setStatus(visible ? VISIBLE : HIDDEN);
+        update.setStatus(visible ? ReviewConstants.VISIBLE : ReviewConstants.HIDDEN);
         reviewMapper.updateById(update);
     }
 
@@ -264,7 +262,7 @@ public class ReviewServiceImpl implements ReviewService {
         }
         Review update = new Review();
         update.setId(reviewId);
-        update.setStatus(visible ? VISIBLE : HIDDEN);
+        update.setStatus(visible ? ReviewConstants.VISIBLE : ReviewConstants.HIDDEN);
         reviewMapper.updateById(update);
     }
 
@@ -318,6 +316,6 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

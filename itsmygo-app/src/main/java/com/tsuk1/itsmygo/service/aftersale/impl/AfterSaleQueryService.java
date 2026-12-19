@@ -15,6 +15,7 @@ import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleStatsView;
 import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
 import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;

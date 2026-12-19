@@ -1,7 +1,8 @@
 package com.tsuk1.itsmygo.common.chat;
 
-import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -43,7 +44,7 @@ public class ChatStreamRegistry {
             Long merchantId = presenceMerchantId(user);
             AtomicInteger count = merchantOnline.computeIfAbsent(merchantId, key -> new AtomicInteger());
             if (count.incrementAndGet() == 1) {
-                broadcast(ChatEvent.PRESENCE, new ChatEvent.Presence(merchantId, true));
+                broadcast(ChatConstants.PRESENCE, new ChatEvent.Presence(merchantId, true));
             }
         }
         return emitter;
@@ -99,7 +100,7 @@ public class ChatStreamRegistry {
             AtomicInteger count = merchantOnline.get(merchantId);
             if (count != null && count.decrementAndGet() <= 0) {
                 merchantOnline.remove(merchantId, count);
-                broadcast(ChatEvent.PRESENCE, new ChatEvent.Presence(merchantId, false));
+                broadcast(ChatConstants.PRESENCE, new ChatEvent.Presence(merchantId, false));
             }
         }
     }
@@ -107,10 +108,10 @@ public class ChatStreamRegistry {
     /** 商家在线状态：普通商家看自己的店，管理员统一算作平台自营店在线 */
     private Long presenceMerchantId(CurrentUser user) {
         if (user.isAdmin()) {
-            return Merchant.PLATFORM_MERCHANT_ID;
+            return MerchantConstants.PLATFORM_MERCHANT_ID;
         }
         if (user.isMerchant() && user.merchantId() != null
-                && user.merchantId() != Merchant.PLATFORM_MERCHANT_ID) {
+                && user.merchantId() != MerchantConstants.PLATFORM_MERCHANT_ID) {
             return user.merchantId();
         }
         return null;

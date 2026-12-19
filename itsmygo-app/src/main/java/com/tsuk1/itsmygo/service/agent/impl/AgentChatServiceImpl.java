@@ -33,6 +33,7 @@ import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.aftersale.AfterSaleService;
 import com.tsuk1.itsmygo.service.agent.AgentChatService;
 import com.tsuk1.itsmygo.service.agent.AgentPreferenceService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import io.grpc.Context;
 import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
@@ -62,10 +63,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @Slf4j
 @Service
 public class AgentChatServiceImpl implements AgentChatService {
-
-    private static final int MAX_HISTORY = 50;
-    private static final String FORM_TYPE_REFUND_REASON = "refund_reason";
-    private static final String FORM_FIELD_REASON = "reason";
 
     private final AgentGateway gateway;
     private final AgentProperties properties;
@@ -202,10 +199,10 @@ public class AgentChatServiceImpl implements AgentChatService {
      */
     private FormResult normalizeRefundReason(FormResult formResult) {
         Map<String, String> values = formResult.getValuesMap();
-        if (!values.containsKey(FORM_FIELD_REASON)) {
+        if (!values.containsKey(AgentConstants.FORM_FIELD_REASON)) {
             return formResult;
         }
-        String raw = values.get(FORM_FIELD_REASON);
+        String raw = values.get(AgentConstants.FORM_FIELD_REASON);
         if (!StringUtils.hasText(raw)) {
             return null;
         }
@@ -214,7 +211,7 @@ public class AgentChatServiceImpl implements AgentChatService {
             return null;
         }
         return reason.equals(raw) ? formResult
-                : formResult.toBuilder().putValues(FORM_FIELD_REASON, reason).build();
+                : formResult.toBuilder().putValues(AgentConstants.FORM_FIELD_REASON, reason).build();
     }
 
     /** 售后原因字典（启用中的）展示名集合：表单选项与提交校验共用这一份口径。 */
@@ -255,14 +252,14 @@ public class AgentChatServiceImpl implements AgentChatService {
     }
 
     private FormRequest fillRefundReasonOptions(FormRequest form) {
-        if (!FORM_TYPE_REFUND_REASON.equals(form.getFormType())) {
+        if (!AgentConstants.FORM_TYPE_REFUND_REASON.equals(form.getFormType())) {
             return form;
         }
         List<FormOption> options = null;
         boolean changed = false;
         List<FormField> fields = new ArrayList<>(form.getFieldsCount());
         for (FormField field : form.getFieldsList()) {
-            if (!FORM_FIELD_REASON.equals(field.getName()) || field.getOptionsCount() > 0) {
+            if (!AgentConstants.FORM_FIELD_REASON.equals(field.getName()) || field.getOptionsCount() > 0) {
                 fields.add(field);
                 continue;
             }
@@ -391,7 +388,7 @@ public class AgentChatServiceImpl implements AgentChatService {
     public AgentHistoryView history(CurrentUser user, String sessionId, int limit) {
         requireConfigured();
         requireOwned(sessionId, user.id());
-        int safeLimit = Math.min(Math.max(limit, 1), MAX_HISTORY);
+        int safeLimit = Math.min(Math.max(limit, 1), AgentConstants.MAX_HISTORY);
         try {
             List<HistoryMessage> raw = gateway.history(user.id(), sessionId, safeLimit);
             List<AgentHistoryMessage> messages = new ArrayList<>(raw.size());
@@ -487,7 +484,7 @@ public class AgentChatServiceImpl implements AgentChatService {
     @Override
     public List<AgentSessionView> sessions(CurrentUser user, int limit) {
         requireConfigured();
-        int safeLimit = Math.min(Math.max(limit, 1), MAX_HISTORY);
+        int safeLimit = Math.min(Math.max(limit, 1), AgentConstants.MAX_HISTORY);
         try {
             // agent 已按 x-user-id 过滤；这里再按 Java 的归属表过滤一次，双保险
             Set<String> owned = new HashSet<>();

@@ -1,7 +1,6 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
 import com.tsuk1.itsmygo.pojo.entity.address.Address;
 import com.tsuk1.itsmygo.pojo.entity.cart.CartItem;
@@ -20,11 +19,13 @@ import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -34,8 +35,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 库存并发：**本类刻意不加 @Transactional** —— 并发要的是真实提交，
@@ -112,7 +111,7 @@ class StockConcurrencyTest {
             user.setNickname("buyer");
             user.setPhone("");
             user.setStatus(1);
-            user.setRole(Roles.CUSTOMER);
+            user.setRole(RoleConstants.CUSTOMER);
             userMapper.insert(user);
             createdUserIds.add(user.getId());
 

@@ -7,7 +7,6 @@ import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.dto.chat.ChatOrderNotice;
 import com.tsuk1.itsmygo.pojo.dto.order.ShipRequest;
 import com.tsuk1.itsmygo.pojo.entity.address.Address;
-import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
 import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
@@ -16,6 +15,7 @@ import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.service.chat.ChatService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +56,7 @@ public class OrderShipService {
     public OrderView ship(Long orderId, ShipRequest request) {
         Order order = queryService.requireExists(orderId);
         // 发货权归店铺：管理端只代发平台自营店订单，第三方店铺必须由商家自己发
-        if (!Objects.equals(order.getMerchantId(), Merchant.PLATFORM_MERCHANT_ID)) {
+        if (!Objects.equals(order.getMerchantId(), MerchantConstants.PLATFORM_MERCHANT_ID)) {
             throw new BizException(ResultCode.FORBIDDEN, "第三方店铺订单由商家自行发货");
         }
         return doShip(order, request);

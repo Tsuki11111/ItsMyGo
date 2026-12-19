@@ -4,6 +4,8 @@ import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -29,22 +31,6 @@ import java.util.concurrent.ThreadLocalRandom;
 @Slf4j
 @Service
 public class StockServiceImpl implements StockService {
-
-    /** 粒度是 SKU —— 按商品建计数器的话，多规格商品的不同款式会共用一个数字 */
-    private static final String KEY_PREFIX = "its-my-go:stock:sku:";
-    /**
-     * 库存缓存的基础存活时间。**必须带 TTL**：共用 Redis 是 volatile-lru 策略，
-     * 不带 TTL 的 key 在内存打满时会让写入直接失败。
-     */
-    private static final Duration STOCK_TTL_BASE = Duration.ofMinutes(30);
-    /** 抖动范围 ±5 分钟 —— 防止批量加载的键在同一秒集体过期（缓存雪崩） */
-    private static final long STOCK_TTL_JITTER_SECONDS = 300;
-
-    /** 加载锁的存活时间：只是防「持有者崩了导致死锁」，要远小于一次业务耗时 */
-    private static final Duration LOAD_LOCK_TTL = Duration.ofSeconds(5);
-    private static final long WAIT_INTERVAL_MILLIS = 50;
-    /** 最多等 500ms；超时说明 Redis 或数据库出了问题，宁可快速失败也不放过去打数据库 */
-    private static final int MAX_WAIT_ROUNDS = 10;
 
     /**
      * KEYS[1] = 库存键，ARGV[1] = 本次要扣的数量
@@ -165,7 +151,7 @@ public class StockServiceImpl implements StockService {
 
         String lockKey = key + ":loading";
         // SETNX + TTL 一条命令完成，别拆成 SETNX 再 EXPIRE（两步之间崩掉就是死锁）。
-        RedisLock.Handle lock = redisLock.tryLock(lockKey, LOAD_LOCK_TTL);
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, CommonConstants.LOAD_LOCK_TTL);
 
         if (lock != null) {
             try {
@@ -189,9 +175,9 @@ public class StockServiceImpl implements StockService {
     }
 
     private void awaitLoaded(String key) {
-        for (int round = 0; round < MAX_WAIT_ROUNDS; round++) {
+        for (int round = 0; round < CommonConstants.MAX_WAIT_ROUNDS; round++) {
             try {
-                Thread.sleep(WAIT_INTERVAL_MILLIS);
+                Thread.sleep(CommonConstants.WAIT_INTERVAL_MILLIS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -228,11 +214,11 @@ public class StockServiceImpl implements StockService {
         // ThreadLocalRandom 是「每个线程独立」的随机数生成器：
         // 多线程同时调用不会像共享一个 Random 那样互相竞争。
         long jitter = ThreadLocalRandom.current()
-                .nextLong(-STOCK_TTL_JITTER_SECONDS, STOCK_TTL_JITTER_SECONDS + 1);
-        return STOCK_TTL_BASE.plusSeconds(jitter);
+                .nextLong(-ProductConstants.STOCK_TTL_JITTER_SECONDS, ProductConstants.STOCK_TTL_JITTER_SECONDS + 1);
+        return ProductConstants.STOCK_TTL_BASE.plusSeconds(jitter);
     }
 
     private String key(Long skuId) {
-        return KEY_PREFIX + skuId;
+        return ProductConstants.STOCK_KEY_PREFIX + skuId;
     }
 }

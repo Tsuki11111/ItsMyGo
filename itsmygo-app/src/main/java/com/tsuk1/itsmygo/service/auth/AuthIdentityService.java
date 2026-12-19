@@ -1,15 +1,15 @@
 package com.tsuk1.itsmygo.service.auth;
 
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
+import com.tsuk1.itsmygo.common.constants.AuthConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.springframework.stereotype.Service;
-
-import java.time.Duration;
 
 /**
  * 每次请求的**授权快照**：以数据库为准，不信任 JWT 里的 role/merchantId。
@@ -19,8 +19,6 @@ import java.time.Duration;
  */
 @Service
 public class AuthIdentityService {
-
-    private static final Duration TTL = Duration.ofSeconds(60);
 
     private final UserMapper userMapper;
     private final MerchantMapper merchantMapper;
@@ -35,7 +33,7 @@ public class AuthIdentityService {
 
     /** 返回有效身份；用户不存在/被禁用时返回 null */
     public CurrentUser load(Long userId) {
-        AuthSnapshot snapshot = cacheHelper.getOrLoad(key(userId), TTL, AuthSnapshot.class,
+        AuthSnapshot snapshot = cacheHelper.getOrLoad(key(userId), AuthConstants.IDENTITY_TTL, AuthSnapshot.class,
                 () -> loadSnapshot(userId));
         if (snapshot == null || !Integer.valueOf(1).equals(snapshot.status())) {
             return null;
@@ -43,10 +41,10 @@ public class AuthIdentityService {
 
         String role = snapshot.role();
         Long merchantId = snapshot.merchantId();
-        if (Roles.MERCHANT.equals(role)) {
+        if (RoleConstants.MERCHANT.equals(role)) {
             // 店铺非 ACTIVE 时，商家端权限立即降为普通顾客
-            if (merchantId == null || !Merchant.ACTIVE.equals(snapshot.merchantStatus())) {
-                role = Roles.CUSTOMER;
+            if (merchantId == null || !MerchantConstants.ACTIVE.equals(snapshot.merchantStatus())) {
+                role = RoleConstants.CUSTOMER;
                 merchantId = null;
             }
         } else {

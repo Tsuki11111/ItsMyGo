@@ -26,32 +26,19 @@ import com.tsuk1.itsmygo.service.product.ProductService;
 import com.tsuk1.itsmygo.service.product.ProductSkuService;
 import com.tsuk1.itsmygo.service.product.StockService;
 import com.tsuk1.itsmygo.service.common.StorageService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class ProductServiceImpl implements ProductService {
-
-    private static final int ON_SALE = 1;
-    private static final int MAX_PAGE_SIZE = 100;
-    /** 商品详情缓存时长；更新商品时主动删除，这个 TTL 只是删失败时的兜底 */
-    private static final Duration PRODUCT_CACHE_TTL = Duration.ofMinutes(10);
-    /** 品牌 Logo 是静态素材，文件名与品牌名的映射留在后端，前端只消费完整 URL */
-    private static final Map<String, String> BRAND_LOGO_FILES = Map.of(
-            "奔图", "pantum.png",
-            "联想", "lenovo.png",
-            "至像", "zhixiang.png",
-            "兄弟", "brother.png",
-            "华为", "huawei.png",
-            "H3C", "h3c.png",
-            "Aolynk", "aolynk.png",
-            "RS PRO", "rspro.png");
 
     private final ProductMapper productMapper;
     private final ProductSkuMapper productSkuMapper;
@@ -91,7 +78,7 @@ public class ProductServiceImpl implements ProductService {
         Page<Product> pageRequest = new Page<>(normalizePage(page), normalizeSize(size));
 
         var wrapper = Wrappers.<Product>lambdaQuery()
-                .eq(onlyOnSale, Product::getStatus, ON_SALE)
+                .eq(onlyOnSale, Product::getStatus, ProductConstants.ON_SALE)
                 .eq(merchantId != null, Product::getMerchantId, merchantId)
                 .eq(categoryId != null, Product::getCategoryId, categoryId)
                 .eq(StringUtils.hasText(brand), Product::getBrand, brand)
@@ -111,7 +98,7 @@ public class ProductServiceImpl implements ProductService {
     public List<BrandView> brands() {
         List<BrandView> rows = productMapper.selectBrandCounts();
         for (BrandView row : rows) {
-            String file = BRAND_LOGO_FILES.get(row.getName());
+            String file = ProductConstants.BRAND_LOGO_FILES.get(row.getName());
             row.setLogoUrl(file == null ? "" : storageService.publicUrl("brands/" + file));
         }
         return rows;
@@ -173,7 +160,7 @@ public class ProductServiceImpl implements ProductService {
         if (ids == null || ids.isEmpty() || ids.size() > 100) {
             throw new BizException(ResultCode.BAD_REQUEST, "请选择 1–100 个商品");
         }
-        int status = onSale ? ON_SALE : 0;
+        int status = onSale ? ProductConstants.ON_SALE : 0;
         var update = Wrappers.<Product>lambdaUpdate()
                 .in(Product::getId, ids)
                 .set(Product::getStatus, status);
@@ -203,7 +190,7 @@ public class ProductServiceImpl implements ProductService {
         if (!bloomFilter.mightContain(id)) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在或已下架");
         }
-        Product product = cacheHelper.getOrLoad(cacheKey(id), PRODUCT_CACHE_TTL, Product.class,
+        Product product = cacheHelper.getOrLoad(cacheKey(id), ProductConstants.PRODUCT_CACHE_TTL, Product.class,
                 () -> loadDetail(id));
         // 缓存里不含店铺状态：店铺被禁用后即使商品缓存还在，也必须 404
         requireActiveMerchant(product.getMerchantId());
@@ -249,7 +236,7 @@ public class ProductServiceImpl implements ProductService {
     public StockView stockForCustomer(Long id) {
         requireOnSale(id);
         // skuId 列表从详情缓存取，命中就零查库；库存走批量 multiGet
-        Product cached = cacheHelper.getOrLoad(cacheKey(id), PRODUCT_CACHE_TTL, Product.class,
+        Product cached = cacheHelper.getOrLoad(cacheKey(id), ProductConstants.PRODUCT_CACHE_TTL, Product.class,
                 () -> loadDetail(id));
         requireActiveMerchant(cached.getMerchantId());
         withRealtimeStock(cached);
@@ -263,7 +250,7 @@ public class ProductServiceImpl implements ProductService {
 
     private Product requireOnSale(Long id) {
         Product product = productMapper.selectById(id);
-        if (product == null || !Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+        if (product == null || !Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在或已下架");
         }
         return product;
@@ -295,7 +282,7 @@ public class ProductServiceImpl implements ProductService {
         Product product = requireOwned(id, merchantId);
         String previousMainImage = product.getMainImage();
         apply(product, request);
-        if (Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+        if (Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
             // 编辑后为在售 = 取消归档
             product.setArchivedAt(null);
         }
@@ -304,7 +291,7 @@ public class ProductServiceImpl implements ProductService {
             product.setThumbImage(storageService.ensureProductThumbnail(product.getMainImage()));
         }
         productMapper.updateById(product);
-        if (Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+        if (Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
             // updateById 默认忽略 null 字段，归档标记需要显式清空
             productMapper.update(null, Wrappers.<Product>lambdaUpdate()
                     .eq(Product::getId, id)
@@ -362,7 +349,7 @@ public class ProductServiceImpl implements ProductService {
         product.setPrice(request.price());
         product.setStock(request.stock());
         product.setDetail(request.detail());
-        product.setStatus(Boolean.TRUE.equals(request.onSale()) ? ON_SALE : 0);
+        product.setStatus(Boolean.TRUE.equals(request.onSale()) ? ProductConstants.ON_SALE : 0);
     }
 
     /** merchantId 为 null 表示平台管理员；非空时商品必须属于该商户 */
@@ -377,7 +364,7 @@ public class ProductServiceImpl implements ProductService {
 
     private void requireActiveMerchant(Long merchantId) {
         Merchant merchant = merchantId == null ? null : merchantMapper.selectById(merchantId);
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在或已下架");
         }
     }
@@ -387,6 +374,6 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

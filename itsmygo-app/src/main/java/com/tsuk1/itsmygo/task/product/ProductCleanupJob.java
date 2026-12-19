@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.task.product;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.product.ProductCleanupProperties;
 import com.tsuk1.itsmygo.service.product.ProductCleanupService;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,8 +17,6 @@ import java.util.concurrent.TimeUnit;
 @Component
 @ConditionalOnProperty(name = "itsmygo.product-cleanup.enabled", havingValue = "true")
 public class ProductCleanupJob {
-
-    private static final String LOCK_KEY = RedisCacheHelper.key("product-cleanup:scan-lock");
 
     private final ProductCleanupService cleanupService;
     private final ProductCleanupProperties properties;
@@ -36,7 +34,7 @@ public class ProductCleanupJob {
     public void scan() {
         RedisLock.Handle lock;
         try {
-            lock = redisLock.tryLock(LOCK_KEY,
+            lock = redisLock.tryLock(ProductConstants.CLEANUP_SCAN_LOCK_KEY,
                     Duration.ofSeconds(properties.getScanLockTtlSeconds()));
         } catch (RuntimeException e) {
             log.warn("商品清理扫描抢锁异常，跳过本轮: {}", e.getMessage());

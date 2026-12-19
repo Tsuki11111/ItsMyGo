@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.task.aftersale;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.after_sale.AfterSaleProperties;
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.service.aftersale.AfterSaleService;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,8 +30,6 @@ import java.util.UUID;
         havingValue = "true", matchIfMissing = true)
 public class AfterSaleScanJob {
 
-    private static final String LOCK_KEY = RedisCacheHelper.key("after-sale:scan-lock");
-
     private final AfterSaleService afterSaleService;
     private final RedisLock redisLock;
     private final AfterSaleProperties properties;
@@ -46,19 +44,19 @@ public class AfterSaleScanJob {
 
     @Scheduled(fixedDelayString = "${itsmygo.after-sale.scan-interval-ms:300000}")
     public void scan() {
-        MDC.put(RequestIdFilter.TRACE_ID,
+        MDC.put(CommonConstants.TRACE_ID,
                 "aftersale-scan-" + UUID.randomUUID().toString().replace("-", ""));
         try {
             doScan();
         } finally {
-            MDC.remove(RequestIdFilter.TRACE_ID);
+            MDC.remove(CommonConstants.TRACE_ID);
         }
     }
 
     private void doScan() {
         RedisLock.Handle lock;
         try {
-            lock = redisLock.tryLock(LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+            lock = redisLock.tryLock(AfterSaleConstants.SCAN_LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
         } catch (RuntimeException e) {
             log.warn("售后超时扫描抢锁失败，跳过本轮: {}", e.getMessage());
             return;

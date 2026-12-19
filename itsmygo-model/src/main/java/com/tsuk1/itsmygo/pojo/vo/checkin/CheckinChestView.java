@@ -12,7 +12,4 @@ public record CheckinChestView(
         String stateLabel,
         List<CheckinChestRewardView> rewards
 ) {
-    public static final String LOCKED = "LOCKED";
-    public static final String CLAIMABLE = "CLAIMABLE";
-    public static final String CLAIMED = "CLAIMED";
 }

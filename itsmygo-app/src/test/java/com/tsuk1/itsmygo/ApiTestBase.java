@@ -2,7 +2,6 @@ package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.RedisCacheHelper;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.dto.category.CategoryRequest;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
 import com.tsuk1.itsmygo.pojo.dto.merchant.MerchantRequest;
@@ -26,6 +25,7 @@ import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -35,13 +35,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -122,7 +121,7 @@ abstract class ApiTestBase {
         admin.setNickname("admin");
         admin.setPhone("");
         admin.setStatus(1);
-        admin.setRole(Roles.ADMIN);
+        admin.setRole(RoleConstants.ADMIN);
         userMapper.insert(admin);
 
         String body = mockMvc.perform(post("/api/auth/login")

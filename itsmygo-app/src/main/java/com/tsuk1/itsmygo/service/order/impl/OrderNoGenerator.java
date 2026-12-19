@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.service.order.impl;
 
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import com.baomidou.mybatisplus.core.toolkit.Sequence;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,8 +12,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OrderNoGenerator {
-
-    private static final String PAYMENT_PREFIX = "PAY";
 
     private final Sequence sequence;
 
@@ -32,6 +31,6 @@ public class OrderNoGenerator {
     }
 
     public String nextPaymentNo() {
-        return PAYMENT_PREFIX + sequence.nextId();
+        return OrderConstants.PAYMENT_PREFIX + sequence.nextId();
     }
 }

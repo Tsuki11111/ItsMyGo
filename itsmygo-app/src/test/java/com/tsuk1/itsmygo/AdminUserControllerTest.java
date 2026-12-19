@@ -1,13 +1,12 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.service.admin.AdminUserService;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -92,7 +91,7 @@ class AdminUserControllerTest extends ApiTestBase {
         // 用例自隔离：库是共享测试库，可能已有别的活跃管理员；
         // 在本次事务内把其余活跃管理员临时停用（事务回滚后恢复），才能稳定验证「最后一个管理员」规则
         userMapper.update(null, Wrappers.<User>lambdaUpdate()
-                .eq(User::getRole, Roles.ADMIN)
+                .eq(User::getRole, RoleConstants.ADMIN)
                 .eq(User::getStatus, 1)
                 .ne(User::getId, adminId)
                 .set(User::getStatus, 0));

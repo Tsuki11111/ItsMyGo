@@ -20,6 +20,7 @@ import com.tsuk1.itsmygo.mapper.coupon.CouponMapper;
 import com.tsuk1.itsmygo.service.checkin.CheckinService;
 import com.tsuk1.itsmygo.service.coupon.CouponService;
 import com.tsuk1.itsmygo.service.lottery.LotteryChanceService;
+import com.tsuk1.itsmygo.common.constants.CheckinConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -50,10 +51,6 @@ import java.util.Set;
 @Slf4j
 @Service
 public class CheckinServiceImpl implements CheckinService {
-
-    private static final int ENABLED = 1;
-    private static final int WEEKDAY_ENERGY = 10;
-    private static final int WEEKEND_ENERGY = 20;
 
     private final CheckinRecordMapper checkinRecordMapper;
     private final CheckinChestMapper chestMapper;
@@ -121,7 +118,7 @@ public class CheckinServiceImpl implements CheckinService {
     @Transactional
     public CheckinOverviewView openChest(Long userId, Long chestId) {
         CheckinChest chest = chestMapper.selectById(chestId);
-        if (chest == null || !Integer.valueOf(ENABLED).equals(chest.getEnabled())) {
+        if (chest == null || !Integer.valueOf(CheckinConstants.ENABLED).equals(chest.getEnabled())) {
             throw new BizException(ResultCode.NOT_FOUND, "宝箱不存在");
         }
         YearMonth month = YearMonth.now();
@@ -151,9 +148,9 @@ public class CheckinServiceImpl implements CheckinService {
                         .eq(CheckinChestReward::getChestId, chestId)
                         .orderByAsc(CheckinChestReward::getId));
         for (CheckinChestReward reward : rewards) {
-            if (CheckinChestReward.TYPE_COUPON.equals(reward.getRewardType())) {
+            if (CheckinConstants.TYPE_COUPON.equals(reward.getRewardType())) {
                 couponService.issueForCheckin(userId, reward.getCouponId(), claimId);
-            } else if (CheckinChestReward.TYPE_LOTTERY_CHANCE.equals(reward.getRewardType())) {
+            } else if (CheckinConstants.TYPE_LOTTERY_CHANCE.equals(reward.getRewardType())) {
                 chanceService.add(userId, reward.getAmount());
             }
         }
@@ -218,12 +215,12 @@ public class CheckinServiceImpl implements CheckinService {
     private int energyFor(LocalDate date) {
         DayOfWeek day = date.getDayOfWeek();
         return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY
-                ? WEEKEND_ENERGY : WEEKDAY_ENERGY;
+                ? CheckinConstants.WEEKEND_ENERGY : CheckinConstants.WEEKDAY_ENERGY;
     }
 
     private List<CheckinChestView> chestViews(Long userId, YearMonth month, int energy) {
         List<CheckinChest> chests = chestMapper.selectList(Wrappers.<CheckinChest>lambdaQuery()
-                .eq(CheckinChest::getEnabled, ENABLED)
+                .eq(CheckinChest::getEnabled, CheckinConstants.ENABLED)
                 .orderByAsc(CheckinChest::getEnergyThreshold)
                 .orderByAsc(CheckinChest::getLevel));
         if (chests.isEmpty()) {
@@ -242,13 +239,13 @@ public class CheckinServiceImpl implements CheckinService {
             String state;
             String stateLabel;
             if (claimedIds.contains(chest.getId())) {
-                state = CheckinChestView.CLAIMED;
+                state = CheckinConstants.CLAIMED;
                 stateLabel = "已领取";
             } else if (energy >= chest.getEnergyThreshold()) {
-                state = CheckinChestView.CLAIMABLE;
+                state = CheckinConstants.CLAIMABLE;
                 stateLabel = "可开启";
             } else {
-                state = CheckinChestView.LOCKED;
+                state = CheckinConstants.LOCKED;
                 stateLabel = "未解锁";
             }
             List<CheckinChestRewardView> rewardViews = new ArrayList<>();
@@ -264,12 +261,12 @@ public class CheckinServiceImpl implements CheckinService {
 
     private CheckinChestRewardView toRewardView(CheckinChestReward reward,
                                                 Map<Long, Coupon> coupons) {
-        if (CheckinChestReward.TYPE_COUPON.equals(reward.getRewardType())) {
+        if (CheckinConstants.TYPE_COUPON.equals(reward.getRewardType())) {
             Coupon coupon = reward.getCouponId() == null ? null : coupons.get(reward.getCouponId());
-            return new CheckinChestRewardView(CheckinChestReward.TYPE_COUPON,
+            return new CheckinChestRewardView(CheckinConstants.TYPE_COUPON,
                     coupon == null ? "优惠券" : coupon.getName(), reward.getAmount());
         }
-        return new CheckinChestRewardView(CheckinChestReward.TYPE_LOTTERY_CHANCE,
+        return new CheckinChestRewardView(CheckinConstants.TYPE_LOTTERY_CHANCE,
                 "抽奖机会", reward.getAmount());
     }
 

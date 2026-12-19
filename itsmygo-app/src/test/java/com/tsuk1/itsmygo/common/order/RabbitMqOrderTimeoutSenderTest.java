@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.order;
 
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.AmqpException;
@@ -7,7 +8,6 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessagePostProcessor;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,8 +24,8 @@ class RabbitMqOrderTimeoutSenderTest {
     @Test
     void sendsOrderIdToDelayQueueWithOrderNoAsMessageId() {
         doNothing().when(rabbitTemplate).convertAndSend(
-                eq(OrderTimeoutRabbitTopology.EXCHANGE),
-                eq(OrderTimeoutRabbitTopology.DELAY_ROUTING_KEY),
+                eq(OrderConstants.ORDER_TIMEOUT_EXCHANGE),
+                eq(OrderConstants.ORDER_TIMEOUT_DELAY_ROUTING_KEY),
                 eq("42"),
                 any(MessagePostProcessor.class));
 
@@ -34,8 +34,8 @@ class RabbitMqOrderTimeoutSenderTest {
         ArgumentCaptor<MessagePostProcessor> captor =
                 ArgumentCaptor.forClass(MessagePostProcessor.class);
         verify(rabbitTemplate).convertAndSend(
-                eq(OrderTimeoutRabbitTopology.EXCHANGE),
-                eq(OrderTimeoutRabbitTopology.DELAY_ROUTING_KEY),
+                eq(OrderConstants.ORDER_TIMEOUT_EXCHANGE),
+                eq(OrderConstants.ORDER_TIMEOUT_DELAY_ROUTING_KEY),
                 eq("42"), captor.capture());
 
         Message message = captor.getValue()

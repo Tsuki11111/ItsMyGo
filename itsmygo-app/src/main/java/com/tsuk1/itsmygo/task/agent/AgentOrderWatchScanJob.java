@@ -1,14 +1,12 @@
 package com.tsuk1.itsmygo.task.agent;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
 
 /**
  * 订单关注扫描（M32）：兜底处理漏发、过期、目标不可达的关注。
@@ -22,9 +20,6 @@ import java.time.Duration;
         havingValue = "true", matchIfMissing = true)
 public class AgentOrderWatchScanJob {
 
-    private static final String LOCK_KEY = RedisCacheHelper.key("agent:watch-scan-lock");
-    private static final Duration LOCK_TTL = Duration.ofSeconds(55);
-
     private final AgentOrderWatchService watchService;
     private final RedisLock redisLock;
 
@@ -36,7 +31,7 @@ public class AgentOrderWatchScanJob {
 
     @Scheduled(fixedDelayString = "${itsmygo.agent.watch-scan-interval-ms:60000}")
     public void scan() {
-        RedisLock.Handle lock = redisLock.tryLock(LOCK_KEY, LOCK_TTL);
+        RedisLock.Handle lock = redisLock.tryLock(AgentConstants.WATCH_SCAN_LOCK_KEY, AgentConstants.WATCH_SCAN_LOCK_TTL);
         if (lock == null) {
             return;
         }

@@ -1,10 +1,11 @@
 package com.tsuk1.itsmygo.common.security;
 
 import io.jsonwebtoken.JwtException;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.service.auth.AuthIdentityService;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.common.rbac.PermissionReader;
+import com.tsuk1.itsmygo.common.constants.SecurityConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,9 +28,6 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final String HEADER = "Authorization";
-    private static final String PREFIX = "Bearer ";
-
     private final JwtService jwtService;
     private final AuthIdentityService authIdentityService;
     private final PermissionReader permissionReader;
@@ -44,18 +42,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String header = request.getHeader(HEADER);
-        if (header != null && header.startsWith(PREFIX)) {
+        String header = request.getHeader(SecurityConstants.AUTH_HEADER);
+        if (header != null && header.startsWith(SecurityConstants.BEARER_PREFIX)) {
             try {
                 // JWT 只负责证明「你是谁」；角色/店铺状态以数据库快照为准
-                CurrentUser parsed = jwtService.parse(header.substring(PREFIX.length()));
+                CurrentUser parsed = jwtService.parse(header.substring(SecurityConstants.BEARER_PREFIX.length()));
                 CurrentUser user = authIdentityService.load(parsed.id());
                 if (user != null) {
                     // Spring Security 的 hasRole("ADMIN") 匹配的是 ROLE_ADMIN 这个 authority；
                     // 管理端再附加权限码（rbac 关闭时 RbacService 返回全部权限码，等价旧行为）
                     List<GrantedAuthority> authorities = new ArrayList<>();
                     authorities.add(new SimpleGrantedAuthority("ROLE_" + user.role()));
-                    if (Roles.ADMIN.equals(user.role())) {
+                    if (RoleConstants.ADMIN.equals(user.role())) {
                         permissionReader.permissionCodes(user.id())
                                 .forEach(code -> authorities.add(new SimpleGrantedAuthority(code)));
                     }

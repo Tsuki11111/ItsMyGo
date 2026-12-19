@@ -3,7 +3,6 @@ package com.tsuk1.itsmygo.service.merchant.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.dto.admin.AdminDailySales;
 import com.tsuk1.itsmygo.pojo.vo.admin.AdminDashboardView;
@@ -26,6 +25,10 @@ import com.tsuk1.itsmygo.service.auth.AuthIdentityService;
 import com.tsuk1.itsmygo.service.merchant.MerchantAdminQueryPort;
 import com.tsuk1.itsmygo.service.merchant.MerchantService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -36,7 +39,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,12 +49,6 @@ import java.util.Set;
 @Slf4j
 @Service
 public class MerchantServiceImpl implements MerchantService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int LOW_STOCK_THRESHOLD = 10;
-    private static final int TOP_PRODUCT_LIMIT = 5;
-    private static final int RECENT_ORDER_LIMIT = 5;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final MerchantMapper merchantMapper;
     private final UserMapper userMapper;
@@ -78,20 +74,20 @@ public class MerchantServiceImpl implements MerchantService {
         if (user == null) {
             throw new BizException(ResultCode.NOT_FOUND, "用户不存在");
         }
-        if (Roles.MERCHANT.equals(user.getRole())) {
+        if (RoleConstants.MERCHANT.equals(user.getRole())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该账号已是商家");
         }
 
         Merchant existing = merchantMapper.selectOne(Wrappers.<Merchant>lambdaQuery()
                 .eq(Merchant::getOwnerUserId, userId));
         if (existing != null) {
-            if (Merchant.PENDING.equals(existing.getStatus())) {
+            if (MerchantConstants.PENDING.equals(existing.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "入驻申请审核中");
             }
-            if (Merchant.ACTIVE.equals(existing.getStatus())) {
+            if (MerchantConstants.ACTIVE.equals(existing.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "该账号已是商家");
             }
-            if (Merchant.DISABLED.equals(existing.getStatus())) {
+            if (MerchantConstants.DISABLED.equals(existing.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "店铺已被禁用");
             }
             return resubmit(existing.getId(), request);
@@ -99,7 +95,7 @@ public class MerchantServiceImpl implements MerchantService {
 
         Merchant merchant = new Merchant();
         applyFields(merchant, request);
-        merchant.setStatus(Merchant.PENDING);
+        merchant.setStatus(MerchantConstants.PENDING);
         merchant.setOwnerUserId(userId);
         merchant.setRejectReason("");
         try {
@@ -114,11 +110,11 @@ public class MerchantServiceImpl implements MerchantService {
     private MerchantView resubmit(Long merchantId, MerchantRequest request) {
         Merchant update = new Merchant();
         applyFields(update, request);
-        update.setStatus(Merchant.PENDING);
+        update.setStatus(MerchantConstants.PENDING);
         update.setRejectReason("");
         int rows = merchantMapper.update(update, Wrappers.<Merchant>lambdaUpdate()
                 .eq(Merchant::getId, merchantId)
-                .eq(Merchant::getStatus, Merchant.REJECTED));
+                .eq(Merchant::getStatus, MerchantConstants.REJECTED));
         if (rows == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "申请状态已变化，请刷新后重试");
         }
@@ -151,7 +147,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Override
     public MerchantView publicShop(Long merchantId) {
         Merchant merchant = merchantMapper.selectById(merchantId);
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "店铺不存在");
         }
         // 公开店铺页不能泄露发货仓地址 / 坐标
@@ -244,7 +240,7 @@ public class MerchantServiceImpl implements MerchantService {
             }
             Map<Long, AdminMerchantInventoryRow> inventory = new HashMap<>();
             for (AdminMerchantInventoryRow row
-                    : adminQueryPort.merchantInventory(merchantIds, LOW_STOCK_THRESHOLD)) {
+                    : adminQueryPort.merchantInventory(merchantIds, ProductConstants.LOW_STOCK_THRESHOLD)) {
                 inventory.put(row.getMerchantId(), row);
             }
             List<AdminMerchantView> enrichedViews = new ArrayList<>(views.size());
@@ -278,7 +274,7 @@ public class MerchantServiceImpl implements MerchantService {
         AdminMerchantSalesRow sale = first(adminQueryPort
                 .merchantSales(List.of(merchantId), start, end));
         AdminMerchantInventoryRow stock = first(adminQueryPort
-                .merchantInventory(List.of(merchantId), LOW_STOCK_THRESHOLD));
+                .merchantInventory(List.of(merchantId), ProductConstants.LOW_STOCK_THRESHOLD));
         AdminMerchantView enriched = base.withStats(
                 money(sale == null ? null : sale.getGmv30()),
                 sale == null || sale.getOrders30() == null ? 0 : sale.getOrders30(),
@@ -319,7 +315,7 @@ public class MerchantServiceImpl implements MerchantService {
 
     private List<AdminMerchantOperationsView.TopProduct> topProducts(Long merchantId) {
         List<AdminMerchantOperationsView.TopProduct> products = new ArrayList<>();
-        for (AdminTopProductRow row : adminQueryPort.topProducts(merchantId, TOP_PRODUCT_LIMIT)) {
+        for (AdminTopProductRow row : adminQueryPort.topProducts(merchantId, MerchantConstants.TOP_PRODUCT_LIMIT)) {
             products.add(new AdminMerchantOperationsView.TopProduct(
                     row.getProductId(), nullToEmpty(row.getName()),
                     nullToEmpty(row.getImage()), money(row.getPrice()),
@@ -330,7 +326,7 @@ public class MerchantServiceImpl implements MerchantService {
     }
 
     private List<AdminMerchantOperationsView.RecentOrder> recentOrders(Long merchantId) {
-        List<Order> orders = adminQueryPort.recentOrders(merchantId, RECENT_ORDER_LIMIT);
+        List<Order> orders = adminQueryPort.recentOrders(merchantId, MerchantConstants.RECENT_ORDER_LIMIT);
         List<AdminMerchantOperationsView.RecentOrder> views = new ArrayList<>(orders.size());
         for (Order order : orders) {
             views.add(new AdminMerchantOperationsView.RecentOrder(
@@ -359,7 +355,7 @@ public class MerchantServiceImpl implements MerchantService {
     }
 
     private String format(LocalDateTime time) {
-        return time == null ? "" : time.format(TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_MINUTE_FORMATTER);
     }
 
     private String nullToEmpty(String value) {
@@ -370,10 +366,10 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional
     public void approve(Long merchantId) {
         Merchant merchant = requireMerchant(merchantId);
-        if (Merchant.PLATFORM_MERCHANT_ID == merchantId) {
+        if (MerchantConstants.PLATFORM_MERCHANT_ID == merchantId) {
             throw new BizException(ResultCode.BAD_REQUEST, "平台自营店铺不能审核");
         }
-        if (!Merchant.PENDING.equals(merchant.getStatus())) {
+        if (!MerchantConstants.PENDING.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该申请不在待审核状态");
         }
         Long ownerId = merchant.getOwnerUserId();
@@ -393,7 +389,7 @@ public class MerchantServiceImpl implements MerchantService {
 
         User update = new User();
         update.setId(ownerId);
-        update.setRole(Roles.MERCHANT);
+        update.setRole(RoleConstants.MERCHANT);
         update.setMerchantId(merchantId);
         userMapper.updateById(update);
         authIdentityService.evict(ownerId);
@@ -403,10 +399,10 @@ public class MerchantServiceImpl implements MerchantService {
     @Transactional
     public void reject(Long merchantId, String reason) {
         Merchant merchant = requireMerchant(merchantId);
-        if (Merchant.PLATFORM_MERCHANT_ID == merchantId) {
+        if (MerchantConstants.PLATFORM_MERCHANT_ID == merchantId) {
             throw new BizException(ResultCode.BAD_REQUEST, "平台自营店铺不能审核");
         }
-        if (!Merchant.PENDING.equals(merchant.getStatus())) {
+        if (!MerchantConstants.PENDING.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该申请不在待审核状态");
         }
         if (merchantMapper.rejectIfPending(merchantId, reason) == 0) {
@@ -418,7 +414,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Override
     @Transactional
     public void disable(Long merchantId) {
-        if (Merchant.PLATFORM_MERCHANT_ID == merchantId) {
+        if (MerchantConstants.PLATFORM_MERCHANT_ID == merchantId) {
             throw new BizException(ResultCode.BAD_REQUEST, "平台自营店铺不能禁用");
         }
         Merchant merchant = requireMerchant(merchantId);
@@ -431,7 +427,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Override
     @Transactional
     public void enable(Long merchantId) {
-        if (Merchant.PLATFORM_MERCHANT_ID == merchantId) {
+        if (MerchantConstants.PLATFORM_MERCHANT_ID == merchantId) {
             throw new BizException(ResultCode.BAD_REQUEST, "平台自营店铺不能操作");
         }
         Merchant merchant = requireMerchant(merchantId);
@@ -444,7 +440,7 @@ public class MerchantServiceImpl implements MerchantService {
     @Override
     public Merchant requireActive(Long merchantId) {
         Merchant merchant = merchantId == null ? null : merchantMapper.selectById(merchantId);
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "店铺不存在或已停用");
         }
         return merchant;
@@ -502,6 +498,6 @@ public class MerchantServiceImpl implements MerchantService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

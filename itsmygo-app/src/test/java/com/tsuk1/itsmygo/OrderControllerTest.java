@@ -24,18 +24,13 @@ import com.tsuk1.itsmygo.service.order.OrderService;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
 import com.tsuk1.itsmygo.service.product.StockService;
 import com.tsuk1.itsmygo.service.order.impl.OrderQueryService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,6 +39,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 class OrderControllerTest extends ApiTestBase {
 
@@ -733,7 +733,7 @@ class OrderControllerTest extends ApiTestBase {
         assertThat(payment).isNotNull();
         assertThat(payment.getPaymentNo()).startsWith("PAY");
         assertThat(payment.getAmount()).isEqualByComparingTo("99.00");
-        assertThat(payment.getStatus()).isEqualTo(Payment.STATUS_SUCCESS);
+        assertThat(payment.getStatus()).isEqualTo(OrderConstants.STATUS_SUCCESS);
         assertThat(payment.getPaidAt()).isNotNull();
         assertThat(payment.getRefundedAt()).isNull();
         // 冗余的订单号也要对得上，排查问题时才不用 join
@@ -775,7 +775,7 @@ class OrderControllerTest extends ApiTestBase {
 
         Payment payment = paymentMapper.selectOne(
                 Wrappers.<Payment>lambdaQuery().eq(Payment::getOrderId, orderId));
-        assertThat(payment.getStatus()).isEqualTo(Payment.STATUS_REFUNDED);
+        assertThat(payment.getStatus()).isEqualTo(OrderConstants.STATUS_REFUNDED);
         assertThat(payment.getRefundedAt()).isNotNull();
     }
 

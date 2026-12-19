@@ -7,6 +7,7 @@ import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderStatus;
 import com.tsuk1.itsmygo.pojo.vo.order.OrderView;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,9 +18,6 @@ import java.util.List;
 @Slf4j
 @Service
 public class OrderCancelService {
-
-    /** 超时未支付自动取消的默认时长（分钟） */
-    private static final int DEFAULT_CANCEL_EXPIRED_MINUTES = 30;
 
     private final OrderMapper orderMapper;
     private final OrderStateService stateService;
@@ -61,7 +59,7 @@ public class OrderCancelService {
      */
     @Transactional
     public int cancelExpired(int minutes) {
-        int window = minutes > 0 ? minutes : DEFAULT_CANCEL_EXPIRED_MINUTES;
+        int window = minutes > 0 ? minutes : OrderConstants.DEFAULT_CANCEL_EXPIRED_MINUTES;
 
         // ⚠️ 时间基准必须用数据库的 NOW()，不能拿 JVM 的 LocalDateTime.now() 去比。
         // 本机 MySQL 容器跑在 UTC、应用跑在 UTC+8，两者差 8 小时 ——
@@ -85,7 +83,7 @@ public class OrderCancelService {
 
     @Transactional
     public boolean cancelIfExpired(Long orderId, int minutes) {
-        int window = minutes > 0 ? minutes : DEFAULT_CANCEL_EXPIRED_MINUTES;
+        int window = minutes > 0 ? minutes : OrderConstants.DEFAULT_CANCEL_EXPIRED_MINUTES;
         Order order = orderMapper.selectOne(Wrappers.<Order>lambdaQuery()
                 .eq(Order::getId, orderId)
                 .eq(Order::getStatus, OrderStatus.PENDING_PAYMENT.name())

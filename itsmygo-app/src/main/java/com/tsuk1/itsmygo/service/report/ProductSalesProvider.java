@@ -6,6 +6,7 @@ import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
 import com.tsuk1.itsmygo.mapper.report.DataReportMapper;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -18,13 +19,6 @@ import java.util.List;
  */
 @Component
 public class ProductSalesProvider implements ReportProvider {
-
-    private static final List<String> ADMIN_HEADERS = List.of(
-            "店铺", "商品ID", "商品名", "SKU ID", "规格",
-            "销量", "销售额", "退款件数", "退款金额", "当前库存");
-    private static final List<String> MERCHANT_HEADERS = List.of(
-            "商品ID", "商品名", "SKU ID", "规格",
-            "销量", "销售额", "退款件数", "退款金额", "当前库存");
 
     private final DataReportMapper reportMapper;
 
@@ -58,6 +52,6 @@ public class ProductSalesProvider implements ReportProvider {
             values.add(row.getStock() == null ? "" : row.getStock());
             rows.add(values);
         }
-        return new ReportData(type().title(), scope.admin() ? ADMIN_HEADERS : MERCHANT_HEADERS, rows);
+        return new ReportData(type().title(), scope.admin() ? ReportConstants.PRODUCT_SALES_ADMIN_HEADERS : ReportConstants.PRODUCT_SALES_MERCHANT_HEADERS, rows);
     }
 }

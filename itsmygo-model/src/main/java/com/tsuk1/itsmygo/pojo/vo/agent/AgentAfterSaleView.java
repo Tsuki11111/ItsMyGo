@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.pojo.vo.agent;
 
 import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
 import com.tsuk1.itsmygo.pojo.entity.aftersale.AfterSaleItem;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -28,8 +28,6 @@ public record AgentAfterSaleView(
         String rejectReason,
         String returnTrackingNo,
         List<Item> items) {
-
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public record Item(String productName, String specText, Integer quantity, String refundAmount) {
     }
@@ -65,7 +63,7 @@ public record AgentAfterSaleView(
     }
 
     private static String format(LocalDateTime time) {
-        return time == null ? "" : time.format(TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_TIME_FORMATTER);
     }
 
     private static String nullToEmpty(String value) {

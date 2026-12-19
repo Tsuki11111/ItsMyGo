@@ -10,6 +10,8 @@ import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
 import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.report.DataReportMapper;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,10 +28,6 @@ import java.util.Map;
  */
 @Component
 public class MerchantSummaryProvider implements ReportProvider {
-
-    private static final List<String> HEADERS = List.of(
-            "店铺ID", "店铺名", "店铺状态", "下单数", "支付订单数",
-            "成交额", "退款额", "净成交额", "售后单数", "在售商品数");
 
     private final DataReportMapper reportMapper;
     private final MerchantMapper merchantMapper;
@@ -92,7 +90,7 @@ public class MerchantSummaryProvider implements ReportProvider {
                 break;
             }
         }
-        return new ReportData(type().title(), HEADERS, rows);
+        return new ReportData(type().title(), ReportConstants.MERCHANT_SUMMARY_HEADERS, rows);
     }
 
     private BigDecimal amountOf(MerchantAmountRow row) {
@@ -104,16 +102,16 @@ public class MerchantSummaryProvider implements ReportProvider {
     }
 
     private String statusLabel(String status) {
-        if (Merchant.PENDING.equals(status)) {
+        if (MerchantConstants.PENDING.equals(status)) {
             return "待审核";
         }
-        if (Merchant.ACTIVE.equals(status)) {
+        if (MerchantConstants.ACTIVE.equals(status)) {
             return "营业中";
         }
-        if (Merchant.REJECTED.equals(status)) {
+        if (MerchantConstants.REJECTED.equals(status)) {
             return "已驳回";
         }
-        if (Merchant.DISABLED.equals(status)) {
+        if (MerchantConstants.DISABLED.equals(status)) {
             return "已禁用";
         }
         return ReportFormats.text(status);

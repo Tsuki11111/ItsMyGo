@@ -15,6 +15,9 @@ import com.tsuk1.itsmygo.mapper.coupon.CouponMapper;
 import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
 import com.tsuk1.itsmygo.service.coupon.CouponService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.CouponConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -34,10 +37,6 @@ import java.util.Set;
 @Service
 public class CouponServiceImpl implements CouponService {
 
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int ENABLED = 1;
-    private static final int DISABLED = 0;
-
     private final CouponMapper couponMapper;
     private final UserCouponMapper userCouponMapper;
     private final MerchantMapper merchantMapper;
@@ -52,7 +51,7 @@ public class CouponServiceImpl implements CouponService {
     @Override
     public List<CouponView> claimable(Long userId) {
         List<Coupon> coupons = couponMapper.selectList(Wrappers.<Coupon>lambdaQuery()
-                .eq(Coupon::getStatus, ENABLED)
+                .eq(Coupon::getStatus, CouponConstants.ENABLED)
                 // 内部券（visible = 0）只在签到宝箱等渠道发放，领券中心不展示
                 .eq(Coupon::getVisible, 1)
                 .apply("valid_from <= NOW() AND valid_to >= NOW() AND claimed_count < total_count")
@@ -74,7 +73,7 @@ public class CouponServiceImpl implements CouponService {
         if (userId != null) {
             List<UserCoupon> claimed = userCouponMapper.selectList(Wrappers.<UserCoupon>lambdaQuery()
                     .eq(UserCoupon::getUserId, userId)
-                    .eq(UserCoupon::getSource, UserCoupon.SOURCE_CLAIM)
+                    .eq(UserCoupon::getSource, CouponConstants.SOURCE_CLAIM)
                     .in(UserCoupon::getCouponId, couponIds));
             for (UserCoupon userCoupon : claimed) {
                 claimedIds.add(userCoupon.getCouponId());
@@ -107,7 +106,7 @@ public class CouponServiceImpl implements CouponService {
         if (coupon == null) {
             throw new BizException(ResultCode.NOT_FOUND, "优惠券不存在");
         }
-        if (!Integer.valueOf(ENABLED).equals(coupon.getStatus())) {
+        if (!Integer.valueOf(CouponConstants.ENABLED).equals(coupon.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "优惠券已停用");
         }
         // 内部券（签到宝箱等渠道专用）不允许绕过发放渠道直接领取
@@ -120,7 +119,7 @@ public class CouponServiceImpl implements CouponService {
         }
 
         UserCoupon userCoupon = buildUserCoupon(coupon, userId,
-                UserCoupon.SOURCE_CLAIM, 0L);
+                CouponConstants.SOURCE_CLAIM, 0L);
 
         try {
             userCouponMapper.insert(userCoupon);
@@ -141,7 +140,7 @@ public class CouponServiceImpl implements CouponService {
             throw new BizException(ResultCode.BAD_REQUEST, "奖品券模板不存在");
         }
         UserCoupon userCoupon = buildUserCoupon(coupon, userId,
-                UserCoupon.SOURCE_LOTTERY, drawRecordId);
+                CouponConstants.SOURCE_LOTTERY, drawRecordId);
         try {
             // 奖品券不占模板的领取库存：中奖是承诺，不能因为领券中心领完了发不出
             userCouponMapper.insert(userCoupon);
@@ -159,7 +158,7 @@ public class CouponServiceImpl implements CouponService {
             throw new BizException(ResultCode.BAD_REQUEST, "宝箱券模板不存在");
         }
         UserCoupon userCoupon = buildUserCoupon(coupon, userId,
-                UserCoupon.SOURCE_CHECKIN, claimId);
+                CouponConstants.SOURCE_CHECKIN, claimId);
         try {
             // 同一条宝箱领取记录只会发一次；重复调用忽略
             userCouponMapper.insert(userCoupon);
@@ -184,16 +183,16 @@ public class CouponServiceImpl implements CouponService {
         userCoupon.setDiscountRate(coupon.getDiscountRate());
         userCoupon.setValidFrom(coupon.getValidFrom());
         userCoupon.setValidTo(coupon.getValidTo());
-        userCoupon.setStatus(UserCoupon.UNUSED);
+        userCoupon.setStatus(CouponConstants.UNUSED);
         return userCoupon;
     }
 
     @Override
     public PageResponse<UserCouponView> mine(Long userId, int page, int size, String status) {
         if (StringUtils.hasText(status)
-                && !UserCoupon.UNUSED.equals(status)
-                && !UserCoupon.USED.equals(status)
-                && !UserCoupon.EXPIRED.equals(status)) {
+                && !CouponConstants.UNUSED.equals(status)
+                && !CouponConstants.USED.equals(status)
+                && !CouponConstants.EXPIRED.equals(status)) {
             throw new BizException(ResultCode.BAD_REQUEST, "未知的券状态");
         }
         Page<UserCoupon> result = userCouponMapper.selectMinePage(
@@ -248,7 +247,7 @@ public class CouponServiceImpl implements CouponService {
                 new Page<>(normalizePage(page), normalizeSize(size)),
                 Wrappers.<Coupon>lambdaQuery()
                         .eq(enabled != null, Coupon::getStatus,
-                                Boolean.TRUE.equals(enabled) ? ENABLED : DISABLED)
+                                Boolean.TRUE.equals(enabled) ? CouponConstants.ENABLED : CouponConstants.DISABLED)
                         .eq(merchantId != null, Coupon::getMerchantId, merchantId)
                         .like(StringUtils.hasText(keyword), Coupon::getName, keyword)
                         .orderByDesc(Coupon::getId));
@@ -354,7 +353,7 @@ public class CouponServiceImpl implements CouponService {
     }
 
     private boolean isActive(Merchant merchant) {
-        return merchant != null && Merchant.ACTIVE.equals(merchant.getStatus());
+        return merchant != null && MerchantConstants.ACTIVE.equals(merchant.getStatus());
     }
 
     private void apply(Coupon coupon, CouponRequest request) {
@@ -363,7 +362,7 @@ public class CouponServiceImpl implements CouponService {
         coupon.setName(request.name().trim());
         coupon.setDiscountType(type);
         coupon.setThresholdAmount(request.thresholdAmount());
-        if (Coupon.TYPE_RATE.equals(type)) {
+        if (CouponConstants.TYPE_RATE.equals(type)) {
             coupon.setDiscountAmount(BigDecimal.ZERO);
             coupon.setDiscountRate(request.discountRate());
         } else {
@@ -373,17 +372,17 @@ public class CouponServiceImpl implements CouponService {
         coupon.setTotalCount(request.totalCount());
         coupon.setValidFrom(request.validFrom());
         coupon.setValidTo(request.validTo());
-        coupon.setStatus(Boolean.TRUE.equals(request.enabled()) ? ENABLED : DISABLED);
+        coupon.setStatus(Boolean.TRUE.equals(request.enabled()) ? CouponConstants.ENABLED : CouponConstants.DISABLED);
     }
 
     /** 券类型规范化：没传按满减处理 */
     private String normalizeType(String type) {
-        return Coupon.TYPE_RATE.equals(type) ? Coupon.TYPE_RATE : Coupon.TYPE_AMOUNT;
+        return CouponConstants.TYPE_RATE.equals(type) ? CouponConstants.TYPE_RATE : CouponConstants.TYPE_AMOUNT;
     }
 
     /** 满减券必须给正数减免；折扣券必须给 0-1 之间的折扣率（0.70 = 7 折） */
     private void validateDiscountTerms(CouponRequest request) {
-        if (Coupon.TYPE_RATE.equals(normalizeType(request.discountType()))) {
+        if (CouponConstants.TYPE_RATE.equals(normalizeType(request.discountType()))) {
             BigDecimal rate = request.discountRate();
             if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0
                     || rate.compareTo(BigDecimal.ONE) > 0) {
@@ -416,6 +415,6 @@ public class CouponServiceImpl implements CouponService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

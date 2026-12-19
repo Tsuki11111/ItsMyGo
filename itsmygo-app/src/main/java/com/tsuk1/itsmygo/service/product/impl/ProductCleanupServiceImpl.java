@@ -17,6 +17,7 @@ import com.tsuk1.itsmygo.mapper.product.ProductSpecMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductSpecValueMapper;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
 import com.tsuk1.itsmygo.service.product.ProductCleanupService;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +35,6 @@ import java.util.List;
 @Slf4j
 @Service
 public class ProductCleanupServiceImpl implements ProductCleanupService {
-
-    private static final int OFF_SHELF = 0;
-    private static final String CACHE_KEY_PREFIX = "product:";
 
     private final ProductMapper productMapper;
     private final ProductSkuMapper productSkuMapper;
@@ -75,7 +73,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
         int batch = Math.max(1, Math.min(properties.getBatchLimit(), 500));
 
         List<Product> archiveCandidates = productMapper.selectList(Wrappers.<Product>lambdaQuery()
-                .eq(Product::getStatus, OFF_SHELF)
+                .eq(Product::getStatus, ProductConstants.OFF_SHELF)
                 .isNull(Product::getArchivedAt)
                 .le(Product::getUpdatedAt, now.minusDays(properties.getOffShelfDays()))
                 .orderByAsc(Product::getId)
@@ -86,7 +84,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
             for (Product product : archiveCandidates) {
                 int rows = productMapper.update(null, Wrappers.<Product>lambdaUpdate()
                         .eq(Product::getId, product.getId())
-                        .eq(Product::getStatus, OFF_SHELF)
+                        .eq(Product::getStatus, ProductConstants.OFF_SHELF)
                         .isNull(Product::getArchivedAt)
                         .set(Product::getArchivedAt, now));
                 if (rows > 0) {
@@ -94,13 +92,13 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
                     // 归档后清购物车里的失效行（不进订单，无历史价值）
                     cartItemMapper.delete(Wrappers.<CartItem>lambdaQuery()
                             .eq(CartItem::getProductId, product.getId()));
-                    cacheHelper.evict(RedisCacheHelper.key(CACHE_KEY_PREFIX + product.getId()));
+                    cacheHelper.evict(RedisCacheHelper.key(ProductConstants.CACHE_KEY_PREFIX + product.getId()));
                 }
             }
         }
 
         List<Product> purgeCandidates = productMapper.selectList(Wrappers.<Product>lambdaQuery()
-                .eq(Product::getStatus, OFF_SHELF)
+                .eq(Product::getStatus, ProductConstants.OFF_SHELF)
                 .isNotNull(Product::getArchivedAt)
                 .le(Product::getArchivedAt, now.minusDays(properties.getArchiveGraceDays()))
                 .orderByAsc(Product::getId)
@@ -146,7 +144,7 @@ public class ProductCleanupServiceImpl implements ProductCleanupService {
         productSkuMapper.delete(Wrappers.<ProductSku>lambdaQuery()
                 .eq(ProductSku::getProductId, productId));
         productMapper.deleteById(productId);
-        cacheHelper.evict(RedisCacheHelper.key(CACHE_KEY_PREFIX + productId));
+        cacheHelper.evict(RedisCacheHelper.key(ProductConstants.CACHE_KEY_PREFIX + productId));
         log.info("已物理清理无引用归档商品: productId={}", productId);
     }
 

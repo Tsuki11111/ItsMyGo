@@ -1,23 +1,22 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.dto.auth.SmsCodeRequest;
 import com.tsuk1.itsmygo.pojo.dto.auth.SmsLoginRequest;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.concurrent.TimeUnit;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * 短信验证码登录：发码 / 冷却 / 一次性 / 错 5 次作废 / 自动注册 / 禁用账号。
@@ -58,7 +57,7 @@ class SmsAuthControllerTest extends ApiTestBase {
         user.setNickname("existing");
         user.setPhone(phone);
         user.setStatus(status);
-        user.setRole(Roles.CUSTOMER);
+        user.setRole(RoleConstants.CUSTOMER);
         userMapper.insert(user);
         return user;
     }

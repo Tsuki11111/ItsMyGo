@@ -4,20 +4,20 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
 import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
+import com.tsuk1.itsmygo.common.constants.CouponConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /** 优惠券：领取、重复领取、领完、状态计算、管理端模板 */
 class CouponControllerTest extends ApiTestBase {
@@ -168,7 +168,7 @@ class CouponControllerTest extends ApiTestBase {
         expired.setDiscountAmount(new BigDecimal("5.00"));
         expired.setValidFrom(LocalDateTime.now().minusDays(2));
         expired.setValidTo(LocalDateTime.now().minusDays(1));
-        expired.setStatus(UserCoupon.UNUSED);
+        expired.setStatus(CouponConstants.UNUSED);
         userCouponMapper.insert(expired);
 
         mockMvc.perform(get("/api/coupons/mine")

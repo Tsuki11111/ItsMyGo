@@ -17,19 +17,6 @@ import java.time.LocalDateTime;
 @TableName("user_coupons")
 public class UserCoupon {
 
-    public static final String UNUSED = "UNUSED";
-    public static final String USED = "USED";
-    public static final String EXPIRED = "EXPIRED";
-
-    /** 领券中心领取 */
-    public static final String SOURCE_CLAIM = "CLAIM";
-
-    /** 抽奖中奖发放 */
-    public static final String SOURCE_LOTTERY = "LOTTERY";
-
-    /** 签到宝箱发放 */
-    public static final String SOURCE_CHECKIN = "CHECKIN";
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

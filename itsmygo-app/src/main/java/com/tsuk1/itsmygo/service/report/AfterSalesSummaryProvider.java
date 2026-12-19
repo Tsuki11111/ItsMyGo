@@ -8,6 +8,7 @@ import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
 import com.tsuk1.itsmygo.mapper.report.DataReportMapper;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -23,13 +24,6 @@ import java.util.Map;
  */
 @Component
 public class AfterSalesSummaryProvider implements ReportProvider {
-
-    private static final List<String> DAY_HEADERS = List.of(
-            "日期", "售后单数", "申请金额", "已退款金额",
-            "仅退款单数", "退货退款单数", "处理中单数", "已驳回单数", "已取消单数");
-    private static final List<String> MERCHANT_HEADERS = List.of(
-            "店铺ID", "店铺名", "售后单数", "申请金额", "已退款金额",
-            "仅退款单数", "退货退款单数", "处理中单数", "已驳回单数", "已取消单数");
 
     private final DataReportMapper reportMapper;
 
@@ -52,7 +46,7 @@ public class AfterSalesSummaryProvider implements ReportProvider {
             List<AfterSaleSummaryRow> data = reportMapper.afterSaleSummaryByMerchant(
                     query.start(), query.endExclusive(), query.merchantId());
             List<List<Object>> rows = toMerchantRows(data, limit);
-            return new ReportData(type().title(), MERCHANT_HEADERS, rows);
+            return new ReportData(type().title(), ReportConstants.AFTER_SALES_MERCHANT_HEADERS, rows);
         }
         if (!"day".equals(groupBy)) {
             throw new BizException(ResultCode.BAD_REQUEST, "groupBy 只支持 day 或 merchant");
@@ -70,7 +64,7 @@ public class AfterSalesSummaryProvider implements ReportProvider {
                 break;
             }
         }
-        return new ReportData(type().title(), DAY_HEADERS, rows);
+        return new ReportData(type().title(), ReportConstants.AFTER_SALES_DAY_HEADERS, rows);
     }
 
     private List<List<Object>> toMerchantRows(List<AfterSaleSummaryRow> data, int limit) {

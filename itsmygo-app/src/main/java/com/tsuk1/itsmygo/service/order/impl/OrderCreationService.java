@@ -9,7 +9,6 @@ import com.tsuk1.itsmygo.common.order.OrderCreatedMqPublisher;
 import com.tsuk1.itsmygo.pojo.dto.order.CreateOrderRequest;
 import com.tsuk1.itsmygo.pojo.entity.address.Address;
 import com.tsuk1.itsmygo.pojo.entity.cart.CartItem;
-import com.tsuk1.itsmygo.pojo.entity.coupon.Coupon;
 import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import com.tsuk1.itsmygo.pojo.entity.merchant.Merchant;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
@@ -29,6 +28,9 @@ import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
 import com.tsuk1.itsmygo.service.order.OrderSettlementService;
 import com.tsuk1.itsmygo.service.product.StockService;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.CouponConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,8 +57,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 @Service
 public class OrderCreationService {
-
-    private static final int ON_SALE = 1;
 
     private final OrderTokenService tokenService;
     private final AddressMapper addressMapper;
@@ -207,7 +207,7 @@ public class OrderCreationService {
         Set<Long> merchantIds = new HashSet<>();
         for (OrderLine line : lines) {
             Product product = products.get(line.productId());
-            if (product == null || !Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+            if (product == null || !Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST,
                         fromCart ? "商品已下架，请先移出购物车" : "商品已下架");
             }
@@ -215,7 +215,7 @@ public class OrderCreationService {
             if (sku == null || !line.productId().equals(sku.getProductId())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "商品规格不存在，请重新选择");
             }
-            if (!Integer.valueOf(ON_SALE).equals(sku.getStatus())) {
+            if (!Integer.valueOf(ProductConstants.ON_SALE).equals(sku.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "该规格已停售");
             }
             merchantIds.add(product.getMerchantId());
@@ -230,7 +230,7 @@ public class OrderCreationService {
         }
         for (Long merchantId : groups.keySet()) {
             Merchant merchant = merchants.get(merchantId);
-            if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+            if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "店铺已停用，请先移出购物车");
             }
         }
@@ -250,7 +250,7 @@ public class OrderCreationService {
      * 折扣券按组总额 ×（1 - 折扣率），四舍五入到分，且不超过组总额。
      */
     private BigDecimal couponDiscount(UserCoupon coupon, BigDecimal groupTotal) {
-        if (Coupon.TYPE_RATE.equals(coupon.getDiscountType())) {
+        if (CouponConstants.TYPE_RATE.equals(coupon.getDiscountType())) {
             BigDecimal rate = coupon.getDiscountRate() == null
                     ? BigDecimal.ONE : coupon.getDiscountRate();
             BigDecimal discount = groupTotal.multiply(BigDecimal.ONE.subtract(rate))
@@ -423,7 +423,7 @@ public class OrderCreationService {
                 // 别人的券一律当不存在
                 throw new BizException(ResultCode.NOT_FOUND, "优惠券不存在");
             }
-            if (!UserCoupon.UNUSED.equals(coupon.getStatus())) {
+            if (!CouponConstants.UNUSED.equals(coupon.getStatus())) {
                 throw new BizException(ResultCode.BAD_REQUEST, "优惠券已使用");
             }
             if (coupon.getMerchantId() != null && !coupon.getMerchantId().equals(merchantId)) {

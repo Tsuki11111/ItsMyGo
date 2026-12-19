@@ -1,9 +1,9 @@
 package com.tsuk1.itsmygo.task.order;
 
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.common.order.OrderCreatedEvent;
-import com.tsuk1.itsmygo.common.order.OrderCreatedRabbitTopology;
 import com.tsuk1.itsmygo.service.order.OrderSettlementService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -33,18 +33,18 @@ public class OrderCreatedConsumer {
         this.objectMapper = objectMapper;
     }
 
-    @RabbitListener(queues = OrderCreatedRabbitTopology.QUEUE)
+    @RabbitListener(queues = OrderConstants.ORDER_CREATED_QUEUE)
     public void onMessage(Message message) {
         String traceId = (String) message.getMessageProperties().getHeaders()
-                .get(RequestIdFilter.TRACE_HEADER);
+                .get(CommonConstants.TRACE_HEADER);
         if (traceId == null || traceId.isBlank()) {
             traceId = "mq-" + UUID.randomUUID().toString().replace("-", "");
         }
-        MDC.put(RequestIdFilter.TRACE_ID, traceId);
+        MDC.put(CommonConstants.TRACE_ID, traceId);
         try {
             handlePayload(new String(message.getBody(), StandardCharsets.UTF_8));
         } finally {
-            MDC.remove(RequestIdFilter.TRACE_ID);
+            MDC.remove(CommonConstants.TRACE_ID);
         }
     }
 

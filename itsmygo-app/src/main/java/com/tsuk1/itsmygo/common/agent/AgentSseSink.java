@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.common.agent;
 
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.ObjectMapper;
@@ -16,8 +17,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Slf4j
 public class AgentSseSink {
-
-    private static final long HEARTBEAT_SECONDS = 20;
 
     private final SseEmitter emitter;
     private final ObjectMapper objectMapper;
@@ -38,7 +37,7 @@ public class AgentSseSink {
         sendComment("connected");
         heartbeat = scheduler.scheduleAtFixedRate(
                 () -> sendComment("ping"),
-                HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
+                AgentConstants.HEARTBEAT_SECONDS, AgentConstants.HEARTBEAT_SECONDS, TimeUnit.SECONDS);
     }
 
     public boolean send(String event, Map<String, Object> data) {

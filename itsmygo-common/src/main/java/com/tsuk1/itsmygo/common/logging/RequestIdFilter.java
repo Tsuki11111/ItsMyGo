@@ -1,6 +1,7 @@
 package com.tsuk1.itsmygo.common.logging;
 
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +17,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * 为每个 HTTP 请求生成 / 透传 traceId，并把 userId 一起放进 MDC。
@@ -29,21 +29,15 @@ import java.util.regex.Pattern;
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class RequestIdFilter extends OncePerRequestFilter {
 
-    public static final String TRACE_ID = "traceId";
-    public static final String USER_ID = "userId";
-    public static final String TRACE_HEADER = "X-Trace-Id";
-
-    private static final Pattern VALID_TRACE = Pattern.compile("[A-Za-z0-9._-]{1,64}");
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        String traceId = request.getHeader(TRACE_HEADER);
-        if (traceId == null || !VALID_TRACE.matcher(traceId).matches()) {
+        String traceId = request.getHeader(CommonConstants.TRACE_HEADER);
+        if (traceId == null || !CommonConstants.TRACE_PATTERN.matcher(traceId).matches()) {
             traceId = UUID.randomUUID().toString().replace("-", "");
         }
-        MDC.put(TRACE_ID, traceId);
-        response.setHeader(TRACE_HEADER, traceId);
+        MDC.put(CommonConstants.TRACE_ID, traceId);
+        response.setHeader(CommonConstants.TRACE_HEADER, traceId);
         putUserId();
 
         long start = System.currentTimeMillis();
@@ -53,8 +47,8 @@ public class RequestIdFilter extends OncePerRequestFilter {
             log.info("HTTP {} {} -> {} ({}ms)",
                     request.getMethod(), request.getRequestURI(),
                     response.getStatus(), System.currentTimeMillis() - start);
-            MDC.remove(TRACE_ID);
-            MDC.remove(USER_ID);
+            MDC.remove(CommonConstants.TRACE_ID);
+            MDC.remove(CommonConstants.USER_ID);
         }
     }
 
@@ -64,7 +58,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
             return;
         }
         if (authentication.getPrincipal() instanceof CurrentUser user && user.id() != null) {
-            MDC.put(USER_ID, String.valueOf(user.id()));
+            MDC.put(CommonConstants.USER_ID, String.valueOf(user.id()));
         }
     }
 }

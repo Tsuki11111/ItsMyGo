@@ -13,9 +13,6 @@ import java.time.LocalDateTime;
 @TableName("payments")
 public class Payment {
 
-    public static final String STATUS_SUCCESS = "SUCCESS";
-    public static final String STATUS_REFUNDED = "REFUNDED";
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

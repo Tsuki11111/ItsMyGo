@@ -15,19 +15,19 @@ import com.tsuk1.itsmygo.pojo.entity.order.Payment;
 import com.tsuk1.itsmygo.pojo.entity.product.ProductSku;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-
-import java.math.BigDecimal;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 售后（M30）端到端用例：申请 / 审核 / 部分退款金额 / 整单退完 / 退货退款 / 撤销 / 越权。
@@ -210,7 +210,7 @@ class AfterSaleControllerTest extends ApiTestBase {
         // 支付流水未退款（只退了一部分）
         Payment payment = paymentMapper.selectOne(Wrappers.<Payment>lambdaQuery()
                 .eq(Payment::getOrderId, orderId));
-        assertThat(payment.getStatus()).isEqualTo(Payment.STATUS_SUCCESS);
+        assertThat(payment.getStatus()).isEqualTo(OrderConstants.STATUS_SUCCESS);
     }
 
     @Test
@@ -251,7 +251,7 @@ class AfterSaleControllerTest extends ApiTestBase {
         assertThat(after.getRefundedAmount()).isEqualByComparingTo("150.00");
         Payment payment = paymentMapper.selectOne(Wrappers.<Payment>lambdaQuery()
                 .eq(Payment::getOrderId, orderId));
-        assertThat(payment.getStatus()).isEqualTo(Payment.STATUS_REFUNDED);
+        assertThat(payment.getStatus()).isEqualTo(OrderConstants.STATUS_REFUNDED);
     }
 
     @Test

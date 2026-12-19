@@ -23,6 +23,7 @@ import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.service.agent.AgentOrderWatchService;
 import com.tsuk1.itsmygo.service.agent.AgentSessionEventService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -51,15 +52,6 @@ import java.util.Map;
 @Slf4j
 @Service
 public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
-
-    private static final String WATCH_LOCK_PREFIX = "its-my-go:agent:watch:";
-    private static final Duration WATCH_TTL = Duration.ofDays(7);
-    private static final Duration DELIVERY_LOCK_TTL = Duration.ofSeconds(30);
-    private static final int MAX_DELIVERY_ATTEMPTS = 3;
-    private static final int SCAN_BATCH = 200;
-    private static final Duration STALE_EXECUTING = Duration.ofMinutes(5);
-    private static final String EVENT_SHIPPED = "SHIPPED";
-    private static final String EVENT_REFUNDED = "REFUNDED";
 
     private final AgentActionMapper actionMapper;
     private final OrderMapper orderMapper;
@@ -131,7 +123,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         action.setPayloadJson(support.json(watchPayload(order, normalizedEvent, 0)));
         action.setSummaryJson(support.json(watchSummary(order, normalizedEvent)));
         action.setErrorMessage("");
-        action.setExpiresAt(LocalDateTime.now().plus(WATCH_TTL));
+        action.setExpiresAt(LocalDateTime.now().plus(AgentConstants.WATCH_TTL));
         actionMapper.insert(action);
         return toView(action, order.getOrderNo(), normalizedEvent);
     }
@@ -162,7 +154,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         if (event == null || event.userId() == null || event.orderId() == null) {
             return;
         }
-        if (!EVENT_SHIPPED.equals(event.to()) && !EVENT_REFUNDED.equals(event.to())) {
+        if (!AgentConstants.EVENT_SHIPPED.equals(event.to()) && !AgentConstants.EVENT_REFUNDED.equals(event.to())) {
             return;
         }
         List<AgentAction> watches = actionMapper.selectList(Wrappers.<AgentAction>lambdaQuery()
@@ -187,12 +179,12 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
                         AgentActionStatus.PENDING.name(),
                         AgentActionStatus.EXECUTING.name())
                 .orderByAsc(AgentAction::getId)
-                .last("LIMIT " + SCAN_BATCH));
+                .last("LIMIT " + AgentConstants.SCAN_BATCH));
         LocalDateTime now = LocalDateTime.now();
         for (AgentAction watch : watches) {
             if (AgentActionStatus.EXECUTING.name().equals(watch.getStatus())) {
                 LocalDateTime updatedAt = watch.getUpdatedAt();
-                if (updatedAt != null && updatedAt.isBefore(now.minus(STALE_EXECUTING))) {
+                if (updatedAt != null && updatedAt.isBefore(now.minus(AgentConstants.STALE_EXECUTING))) {
                     requeueExecuting(watch, "上次投递中断，重新排队");
                 }
                 continue;
@@ -229,8 +221,8 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     }
 
     private void deliver(AgentAction watch) {
-        String lockKey = WATCH_LOCK_PREFIX + watch.getActionNo();
-        RedisLock.Handle lock = redisLock.tryLock(lockKey, DELIVERY_LOCK_TTL);
+        String lockKey = AgentConstants.WATCH_LOCK_PREFIX + watch.getActionNo();
+        RedisLock.Handle lock = redisLock.tryLock(lockKey, AgentConstants.DELIVERY_LOCK_TTL);
         if (lock == null) {
             return;
         }
@@ -268,7 +260,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
             int finished = actionMapper.finishExecution(watch.getActionNo(), watch.getUserId(),
                     support.json(Map.of("delivered", true)));
             // 只有真正把关注标成成功的这一路才发通知，避免并发取消后还推消息
-            if (finished > 0 && EVENT_REFUNDED.equals(event)) {
+            if (finished > 0 && AgentConstants.EVENT_REFUNDED.equals(event)) {
                 notifyRefundFollowUp(watch, order);
             }
         } catch (Exception e) {
@@ -321,7 +313,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         payload.put("itemCount", itemCount);
         payload.put("trackingNo", support.nullToEmpty(order.getTrackingNo()));
         payload.put("refundAmount", support.money(refundAmount));
-        payload.put("goal", EVENT_SHIPPED.equals(event) ? "发货后告诉我" : "退款到账后告诉我");
+        payload.put("goal", AgentConstants.EVENT_SHIPPED.equals(event) ? "发货后告诉我" : "退款到账后告诉我");
         payload.put("occurredAt", LocalDateTime.now().toString());
         return payload;
     }
@@ -350,7 +342,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         JsonNode payload = support.readTree(watch.getPayloadJson());
         int attempts = payload.path("attempts").asInt(0) + 1;
         String message = support.truncate(error.getMessage(), 255);
-        if (attempts >= MAX_DELIVERY_ATTEMPTS) {
+        if (attempts >= AgentConstants.MAX_DELIVERY_ATTEMPTS) {
             actionMapper.failExecution(watch.getActionNo(), watch.getUserId(), message);
             return;
         }
@@ -386,7 +378,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
 
     private void refreshWatch(AgentAction watch, String sessionId, Order order, String event) {
         watch.setSessionId(sessionId);
-        watch.setExpiresAt(LocalDateTime.now().plus(WATCH_TTL));
+        watch.setExpiresAt(LocalDateTime.now().plus(AgentConstants.WATCH_TTL));
         watch.setPayloadJson(support.json(watchPayload(order, event, 0)));
         watch.setSummaryJson(support.json(watchSummary(order, event)));
         actionMapper.updateById(watch);
@@ -405,7 +397,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("orderNo", support.nullToEmpty(order.getOrderNo()));
         summary.put("event", event);
-        summary.put("eventLabel", EVENT_SHIPPED.equals(event) ? "发货" : "退款完成");
+        summary.put("eventLabel", AgentConstants.EVENT_SHIPPED.equals(event) ? "发货" : "退款完成");
         summary.put("note", "买小购会在订单状态变化后回访用户");
         return summary;
     }
@@ -451,7 +443,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
 
     private void validateTarget(Order order, String event) {
         OrderStatus status = support.parseStatus(order.getStatus());
-        if (EVENT_SHIPPED.equals(event)) {
+        if (AgentConstants.EVENT_SHIPPED.equals(event)) {
             if (order.getShippedAt() != null || status == OrderStatus.SHIPPED) {
                 throw new BizException(ResultCode.BAD_REQUEST, "订单已经发货了，无需关注");
             }
@@ -476,7 +468,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     }
 
     private boolean targetReached(Order order, String event) {
-        if (EVENT_SHIPPED.equals(event)) {
+        if (AgentConstants.EVENT_SHIPPED.equals(event)) {
             return order.getShippedAt() != null
                     || OrderStatus.SHIPPED.name().equals(order.getStatus())
                     || OrderStatus.COMPLETED.name().equals(order.getStatus());
@@ -486,7 +478,7 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
 
     private boolean targetImpossible(Order order, String event) {
         String status = order.getStatus();
-        if (EVENT_SHIPPED.equals(event)) {
+        if (AgentConstants.EVENT_SHIPPED.equals(event)) {
             return OrderStatus.CANCELLED.name().equals(status)
                     || OrderStatus.CREATE_FAILED.name().equals(status)
                     || OrderStatus.REFUNDED.name().equals(status);
@@ -500,18 +492,18 @@ public class AgentOrderWatchServiceImpl implements AgentOrderWatchService {
     }
 
     private boolean isKnownEvent(String event) {
-        return EVENT_SHIPPED.equals(event) || EVENT_REFUNDED.equals(event);
+        return AgentConstants.EVENT_SHIPPED.equals(event) || AgentConstants.EVENT_REFUNDED.equals(event);
     }
 
     private String normalizeEvent(String event) {
         String value = event == null ? "" : event.trim().toUpperCase(Locale.ROOT);
         if ("发货".equals(event) || "SHIP".equals(value)) {
-            return EVENT_SHIPPED;
+            return AgentConstants.EVENT_SHIPPED;
         }
         if ("退款".equals(event) || "退款完成".equals(event) || "REFUND".equals(value)) {
-            return EVENT_REFUNDED;
+            return AgentConstants.EVENT_REFUNDED;
         }
-        if (EVENT_SHIPPED.equals(value) || EVENT_REFUNDED.equals(value)) {
+        if (AgentConstants.EVENT_SHIPPED.equals(value) || AgentConstants.EVENT_REFUNDED.equals(value)) {
             return value;
         }
         throw new BizException(ResultCode.BAD_REQUEST,

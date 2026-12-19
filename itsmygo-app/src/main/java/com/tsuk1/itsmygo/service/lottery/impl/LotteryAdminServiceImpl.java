@@ -29,6 +29,8 @@ import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.lottery.LotteryAdminService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.LotteryConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -44,9 +46,6 @@ import java.util.Set;
 @Slf4j
 @Service
 public class LotteryAdminServiceImpl implements LotteryAdminService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int COUPON_ENABLED = 1;
 
     private final ActivityMapper activityMapper;
     private final LotteryPrizeMapper prizeMapper;
@@ -200,7 +199,7 @@ public class LotteryAdminServiceImpl implements LotteryAdminService {
     public PageResponse<LotteryRecordAdminView> listRecords(Long activityId, int page, int size) {
         requireLotteryActivity(activityId);
         int safePage = Math.max(1, page);
-        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        int safeSize = Math.min(Math.max(1, size), CommonConstants.MAX_PAGE_SIZE);
         Page<LotteryDrawRecord> result = drawRecordMapper.selectPage(
                 new Page<>(safePage, safeSize),
                 Wrappers.<LotteryDrawRecord>lambdaQuery()
@@ -314,7 +313,7 @@ public class LotteryAdminServiceImpl implements LotteryAdminService {
         if (coupon.getMerchantId() != null) {
             throw new BizException(ResultCode.BAD_REQUEST, "抽奖奖品只能使用平台券");
         }
-        if (!Integer.valueOf(COUPON_ENABLED).equals(coupon.getStatus())) {
+        if (!Integer.valueOf(LotteryConstants.COUPON_ENABLED).equals(coupon.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "优惠券已停用");
         }
         // 无限期活动没有结束时间，券按自身有效期发放即可，不要求覆盖「永久」

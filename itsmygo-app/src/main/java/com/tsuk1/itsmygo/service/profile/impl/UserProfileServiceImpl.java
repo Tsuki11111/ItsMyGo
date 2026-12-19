@@ -8,13 +8,13 @@ import com.tsuk1.itsmygo.pojo.dto.profile.ProfileSummaryRow;
 import com.tsuk1.itsmygo.pojo.vo.profile.UserProfileView;
 import com.tsuk1.itsmygo.mapper.profile.UserProfileMapper;
 import com.tsuk1.itsmygo.service.profile.UserProfileService;
+import com.tsuk1.itsmygo.common.constants.UserConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -27,12 +27,6 @@ import java.util.List;
 @Slf4j
 @Service
 public class UserProfileServiceImpl implements UserProfileService {
-
-    private static final String CACHE_PREFIX = "its-my-go:agent:profile:";
-    private static final Duration CACHE_TTL = Duration.ofMinutes(30);
-    private static final int CATEGORY_LIMIT = 5;
-    private static final int BRAND_LIMIT = 3;
-    private static final int RECENT_LIMIT = 3;
 
     private final UserProfileMapper profileMapper;
     private final StringRedisTemplate redis;
@@ -48,7 +42,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     @Override
     public UserProfileView profile(long userId) {
-        String key = CACHE_PREFIX + userId;
+        String key = UserConstants.PROFILE_CACHE_PREFIX + userId;
         String cached = readCache(key);
         if (cached != null) {
             try {
@@ -75,11 +69,11 @@ public class UserProfileServiceImpl implements UserProfileService {
                 ? null : summary.getLastOrderAt().toLocalDate();
 
         List<UserProfileView.CategoryPref> topCategories = profileMapper
-                .topCategories(userId, CATEGORY_LIMIT).stream()
+                .topCategories(userId, UserConstants.CATEGORY_LIMIT).stream()
                 .map(UserProfileServiceImpl::category)
                 .toList();
         List<UserProfileView.BrandPref> topBrands = profileMapper
-                .topBrands(userId, BRAND_LIMIT).stream()
+                .topBrands(userId, UserConstants.BRAND_LIMIT).stream()
                 .map(row -> new UserProfileView.BrandPref(
                         row.getName(), count(row.getCount())))
                 .toList();
@@ -89,11 +83,11 @@ public class UserProfileServiceImpl implements UserProfileService {
                 money(price == null ? null : price.getAvgPrice()),
                 money(price == null ? null : price.getMaxPrice()));
         List<UserProfileView.CategoryPref> recentViews = profileMapper
-                .recentViewCategories(userId, RECENT_LIMIT).stream()
+                .recentViewCategories(userId, UserConstants.RECENT_LIMIT).stream()
                 .map(UserProfileServiceImpl::category)
                 .toList();
         List<UserProfileView.CategoryPref> favorites = profileMapper
-                .favoriteCategories(userId, RECENT_LIMIT).stream()
+                .favoriteCategories(userId, UserConstants.RECENT_LIMIT).stream()
                 .map(UserProfileServiceImpl::category)
                 .toList();
         Double avgRating = profileMapper.averageRating(userId);
@@ -114,7 +108,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     private void writeCache(String key, UserProfileView view) {
         try {
-            redis.opsForValue().set(key, objectMapper.writeValueAsString(view), CACHE_TTL);
+            redis.opsForValue().set(key, objectMapper.writeValueAsString(view), UserConstants.PROFILE_CACHE_TTL);
         } catch (RuntimeException e) {
             log.warn("用户画像缓存写入失败，不影响本次返回：{}", e.getMessage());
         }

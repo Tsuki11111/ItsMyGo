@@ -15,6 +15,7 @@ import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.mapper.order.PaymentMapper;
 import com.tsuk1.itsmygo.service.chat.ChatService;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,7 +74,7 @@ public class OrderPaymentService {
         payment.setUserId(userId);
         payment.setAmount(order.getTotalAmount());
         payment.setMethod("MOCK");
-        payment.setStatus(Payment.STATUS_SUCCESS);
+        payment.setStatus(OrderConstants.STATUS_SUCCESS);
         payment.setPaidAt(order.getPaidAt());
         paymentMapper.insert(payment);
 

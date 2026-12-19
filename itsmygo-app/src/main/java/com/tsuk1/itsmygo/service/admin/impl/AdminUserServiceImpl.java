@@ -3,16 +3,17 @@ package com.tsuk1.itsmygo.service.admin.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.exception.BizException;
 import com.tsuk1.itsmygo.pojo.vo.admin.AdminUserView;
 import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.pojo.entity.user.UserStatus;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.auth.AuthIdentityService;
 import com.tsuk1.itsmygo.service.admin.AdminUserService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
+import com.tsuk1.itsmygo.common.constants.UserConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -21,8 +22,6 @@ import java.util.List;
 
 @Service
 public class AdminUserServiceImpl implements AdminUserService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final UserMapper userMapper;
     private final AuthIdentityService authIdentityService;
@@ -37,7 +36,7 @@ public class AdminUserServiceImpl implements AdminUserService {
                                              Integer status) {
         String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
         Page<User> result = userMapper.selectPage(
-                new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), MAX_PAGE_SIZE)),
+                new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE)),
                 Wrappers.<User>lambdaQuery()
                         .select(User::getId, User::getUsername, User::getNickname, User::getPhone,
                                 User::getAvatar, User::getStatus, User::getRole,
@@ -58,13 +57,13 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     @Transactional
     public void disable(Long actorId, Long userId) {
-        changeStatus(actorId, userId, UserStatus.DISABLED);
+        changeStatus(actorId, userId, UserConstants.DISABLED);
     }
 
     @Override
     @Transactional
     public void enable(Long actorId, Long userId) {
-        changeStatus(actorId, userId, UserStatus.ACTIVE);
+        changeStatus(actorId, userId, UserConstants.ACTIVE);
     }
 
     private void changeStatus(Long actorId, Long userId, int targetStatus) {
@@ -72,12 +71,12 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (target == null) {
             throw new BizException(ResultCode.NOT_FOUND, "用户不存在");
         }
-        if (targetStatus == UserStatus.DISABLED && actorId.equals(userId)) {
+        if (targetStatus == UserConstants.DISABLED && actorId.equals(userId)) {
             throw new BizException(ResultCode.BAD_REQUEST, "不能禁用当前登录账号");
         }
-        if (targetStatus == UserStatus.DISABLED
-                && Roles.ADMIN.equals(target.getRole())
-                && Integer.valueOf(UserStatus.ACTIVE).equals(target.getStatus())) {
+        if (targetStatus == UserConstants.DISABLED
+                && RoleConstants.ADMIN.equals(target.getRole())
+                && Integer.valueOf(UserConstants.ACTIVE).equals(target.getStatus())) {
             // 锁住活跃管理员，避免两个并发禁用请求同时通过「只剩一个」检查
             List<Long> activeAdmins = userMapper.selectActiveAdminIdsForUpdate();
             if (activeAdmins.size() <= 1) {

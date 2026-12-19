@@ -20,6 +20,9 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.service.cart.CartService;
+import com.tsuk1.itsmygo.common.constants.CartConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -35,9 +38,6 @@ import java.util.Set;
 
 @Service
 public class CartServiceImpl implements CartService {
-
-    private static final int ON_SALE = 1;
-    private static final int MAX_QUANTITY = 999;
 
     private final CartItemMapper cartItemMapper;
     private final ProductMapper productMapper;
@@ -74,7 +74,7 @@ public class CartServiceImpl implements CartService {
     @Override
     public CartView add(Long userId, CartAddRequest request) {
         Product product = productMapper.selectById(request.productId());
-        if (product == null || !Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+        if (product == null || !Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在或已下架");
         }
         requireActiveMerchant(product.getMerchantId());
@@ -93,7 +93,7 @@ public class CartServiceImpl implements CartService {
         CartItem item = requireOwned(userId, itemId);
 
         Product product = productMapper.selectById(item.getProductId());
-        if (product == null || !Integer.valueOf(ON_SALE).equals(product.getStatus())) {
+        if (product == null || !Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "商品已下架，无法修改数量");
         }
         requireActiveMerchant(product.getMerchantId());
@@ -102,7 +102,7 @@ public class CartServiceImpl implements CartService {
             throw new BizException(ResultCode.BAD_REQUEST, "库存不足");
         }
 
-        item.setQuantity(Math.min(request.quantity(), MAX_QUANTITY));
+        item.setQuantity(Math.min(request.quantity(), CartConstants.MAX_QUANTITY));
         item.setSelected(Boolean.TRUE.equals(request.selected()) ? 1 : 0);
         cartItemMapper.updateById(item);
         eventPublisher.publishEvent(new CartChangedEvent(userId));
@@ -189,11 +189,11 @@ public class CartServiceImpl implements CartService {
             }
 
             Merchant merchant = merchants.get(product.getMerchantId());
-            boolean merchantActive = merchant != null && Merchant.ACTIVE.equals(merchant.getStatus());
+            boolean merchantActive = merchant != null && MerchantConstants.ACTIVE.equals(merchant.getStatus());
 
             // 商品、规格、店铺三者都正常才算在售
-            boolean onSale = Integer.valueOf(ON_SALE).equals(product.getStatus())
-                    && Integer.valueOf(ON_SALE).equals(sku.getStatus())
+            boolean onSale = Integer.valueOf(ProductConstants.ON_SALE).equals(product.getStatus())
+                    && Integer.valueOf(ProductConstants.ON_SALE).equals(sku.getStatus())
                     && merchantActive;
             boolean available = onSale && sku.getStock() >= item.getQuantity();
             BigDecimal subtotal = sku.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
@@ -217,7 +217,7 @@ public class CartServiceImpl implements CartService {
 
     private void requireActiveMerchant(Long merchantId) {
         Merchant merchant = merchantId == null ? null : merchantMapper.selectById(merchantId);
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "店铺不存在或已停用");
         }
     }
@@ -228,7 +228,7 @@ public class CartServiceImpl implements CartService {
         if (sku == null || !productId.equals(sku.getProductId())) {
             throw new BizException(ResultCode.NOT_FOUND, "商品规格不存在");
         }
-        if (!Integer.valueOf(ON_SALE).equals(sku.getStatus())) {
+        if (!Integer.valueOf(ProductConstants.ON_SALE).equals(sku.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该规格已停售");
         }
         return sku;

@@ -14,6 +14,7 @@ import com.tsuk1.itsmygo.mapper.checkin.CheckinChestMapper;
 import com.tsuk1.itsmygo.mapper.checkin.CheckinChestRewardMapper;
 import com.tsuk1.itsmygo.mapper.coupon.CouponMapper;
 import com.tsuk1.itsmygo.service.checkin.CheckinAdminService;
+import com.tsuk1.itsmygo.common.constants.CheckinConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,9 +28,6 @@ import java.util.Set;
 /** 签到宝箱配置：全局 5 档，修改时奖励组合整体替换 */
 @Service
 public class CheckinAdminServiceImpl implements CheckinAdminService {
-
-    private static final int ENABLED = 1;
-    private static final int DISABLED = 0;
 
     private final CheckinChestMapper chestMapper;
     private final CheckinChestRewardMapper rewardMapper;
@@ -61,7 +59,7 @@ public class CheckinAdminServiceImpl implements CheckinAdminService {
                         coupon == null ? null : coupon.getName(), reward.getAmount()));
             }
             views.add(new CheckinChestAdminView(chest.getId(), chest.getLevel(),
-                    chest.getEnergyThreshold(), Integer.valueOf(ENABLED).equals(chest.getEnabled()),
+                    chest.getEnergyThreshold(), Integer.valueOf(CheckinConstants.ENABLED).equals(chest.getEnabled()),
                     rewardViews));
         }
         return views;
@@ -77,7 +75,7 @@ public class CheckinAdminServiceImpl implements CheckinAdminService {
         validateRewards(request);
 
         chest.setEnergyThreshold(request.energyThreshold());
-        chest.setEnabled(Boolean.TRUE.equals(request.enabled()) ? ENABLED : DISABLED);
+        chest.setEnabled(Boolean.TRUE.equals(request.enabled()) ? CheckinConstants.ENABLED : CheckinConstants.DISABLED);
         chestMapper.updateById(chest);
 
         // 奖励组合整体替换：先删后插，避免逐条比对
@@ -87,7 +85,7 @@ public class CheckinAdminServiceImpl implements CheckinAdminService {
             CheckinChestReward reward = new CheckinChestReward();
             reward.setChestId(chestId);
             reward.setRewardType(item.rewardType());
-            reward.setCouponId(CheckinChestReward.TYPE_COUPON.equals(item.rewardType())
+            reward.setCouponId(CheckinConstants.TYPE_COUPON.equals(item.rewardType())
                     ? item.couponId() : null);
             reward.setAmount(item.amount());
             rewardMapper.insert(reward);
@@ -99,7 +97,7 @@ public class CheckinAdminServiceImpl implements CheckinAdminService {
     private void validateRewards(CheckinChestUpdateRequest request) {
         Set<Long> couponIds = new HashSet<>();
         for (CheckinChestRewardRequest item : request.rewards()) {
-            if (!CheckinChestReward.TYPE_COUPON.equals(item.rewardType())) {
+            if (!CheckinConstants.TYPE_COUPON.equals(item.rewardType())) {
                 continue;
             }
             if (item.couponId() == null) {

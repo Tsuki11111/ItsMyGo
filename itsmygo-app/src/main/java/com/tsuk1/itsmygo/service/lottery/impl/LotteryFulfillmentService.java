@@ -8,7 +8,6 @@ import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryDrawRecord;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrize;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrizeClaim;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrizeType;
-import com.tsuk1.itsmygo.pojo.entity.coupon.UserCoupon;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeClaimMapper;
 import com.tsuk1.itsmygo.service.coupon.CouponService;

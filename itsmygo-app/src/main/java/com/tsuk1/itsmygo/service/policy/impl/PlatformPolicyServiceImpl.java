@@ -12,6 +12,7 @@ import com.tsuk1.itsmygo.pojo.entity.policy.PlatformPolicySection;
 import com.tsuk1.itsmygo.mapper.policy.PlatformPolicyMapper;
 import com.tsuk1.itsmygo.mapper.policy.PlatformPolicySectionMapper;
 import com.tsuk1.itsmygo.service.policy.PlatformPolicyService;
+import com.tsuk1.itsmygo.common.constants.PolicyConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,7 +74,7 @@ public class PlatformPolicyServiceImpl implements PlatformPolicyService {
     @Override
     @Transactional
     public void importMarkdown(String policyKey, String markdown) {
-        if (policyKey == null || !PlatformPolicyParser.POLICY_KEYS.contains(policyKey)) {
+        if (policyKey == null || !PolicyConstants.POLICY_KEYS.contains(policyKey)) {
             throw new BizException(ResultCode.BAD_REQUEST, "不支持的政策标识：" + policyKey);
         }
         if (markdown == null || markdown.isBlank()) {

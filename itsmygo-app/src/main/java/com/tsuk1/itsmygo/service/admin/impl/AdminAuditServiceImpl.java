@@ -7,6 +7,7 @@ import com.tsuk1.itsmygo.pojo.dto.common.PageResponse;
 import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 import com.tsuk1.itsmygo.mapper.admin.AdminAuditLogMapper;
 import com.tsuk1.itsmygo.service.admin.AdminAuditService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -16,8 +17,6 @@ import java.util.List;
 
 @Service
 public class AdminAuditServiceImpl implements AdminAuditService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final AdminAuditLogMapper auditLogMapper;
 
@@ -38,7 +37,7 @@ public class AdminAuditServiceImpl implements AdminAuditService {
                                               String result, LocalDate dateFrom, LocalDate dateTo) {
         String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
         Page<AdminAuditLog> pageResult = auditLogMapper.selectPage(
-                new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), MAX_PAGE_SIZE)),
+                new Page<>(Math.max(page, 1), Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE)),
                 Wrappers.<AdminAuditLog>lambdaQuery()
                         .eq(StringUtils.hasText(action), AdminAuditLog::getAction, action)
                         .eq(StringUtils.hasText(result), AdminAuditLog::getResult, result)

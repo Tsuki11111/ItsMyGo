@@ -1,6 +1,5 @@
 package com.tsuk1.itsmygo.task.order;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.RedisLock;
 import com.tsuk1.itsmygo.common.order.OrderCreateProperties;
 import com.tsuk1.itsmygo.common.order.OrderCreatedEvent;
@@ -8,6 +7,7 @@ import com.tsuk1.itsmygo.common.order.OrderCreatedSender;
 import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.service.order.OrderSettlementService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -28,9 +28,6 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "itsmygo.order-create", name = "scan-enabled",
         havingValue = "true", matchIfMissing = true)
 public class OrderCreationScanJob {
-
-    private static final String LOCK_KEY = RedisCacheHelper.key("order-create:scan-lock");
-    private static final int BATCH = 50;
 
     private final OrderCreateProperties properties;
     private final OrderMapper orderMapper;
@@ -53,13 +50,13 @@ public class OrderCreationScanJob {
     @Scheduled(fixedDelayString = "${itsmygo.order-create.scan-interval-ms:60000}")
     public void scan() {
         RedisLock.Handle lock = redisLock.tryLock(
-                LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+                OrderConstants.ORDER_CREATE_SCAN_LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
         if (lock == null) {
             return;
         }
         try {
             List<Order> stuck = orderMapper.selectCreatingBefore(
-                    properties.creatingTimeoutSeconds(), BATCH);
+                    properties.creatingTimeoutSeconds(), OrderConstants.ORDER_CREATE_SCAN_BATCH);
             for (Order order : stuck) {
                 handle(order);
             }

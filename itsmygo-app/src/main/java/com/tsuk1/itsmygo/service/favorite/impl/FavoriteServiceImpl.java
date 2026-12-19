@@ -13,6 +13,7 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.favorite.UserFavoriteMapper;
 import com.tsuk1.itsmygo.service.favorite.FavoriteService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -23,8 +24,6 @@ import java.util.stream.Collectors;
 
 @Service
 public class FavoriteServiceImpl implements FavoriteService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final UserFavoriteMapper favoriteMapper;
     private final ProductMapper productMapper;
@@ -109,6 +108,6 @@ public class FavoriteServiceImpl implements FavoriteService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

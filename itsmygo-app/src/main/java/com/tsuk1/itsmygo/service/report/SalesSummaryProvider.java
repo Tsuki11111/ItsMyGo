@@ -6,6 +6,7 @@ import com.tsuk1.itsmygo.pojo.dto.report.ReportQuery;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportScope;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportType;
 import com.tsuk1.itsmygo.mapper.report.DataReportMapper;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -21,9 +22,6 @@ import java.util.Map;
  */
 @Component
 public class SalesSummaryProvider implements ReportProvider {
-
-    private static final List<String> HEADERS = List.of(
-            "日期", "下单数", "支付订单数", "成交额", "退款额", "净成交额", "客单价");
 
     private final DataReportMapper reportMapper;
 
@@ -65,6 +63,6 @@ public class SalesSummaryProvider implements ReportProvider {
                 break;
             }
         }
-        return new ReportData(type().title(), HEADERS, rows);
+        return new ReportData(type().title(), ReportConstants.SALES_SUMMARY_HEADERS, rows);
     }
 }

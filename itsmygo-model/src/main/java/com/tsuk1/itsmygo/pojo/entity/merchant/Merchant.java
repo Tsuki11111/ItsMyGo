@@ -13,14 +13,6 @@ import java.time.LocalDateTime;
 @TableName("merchants")
 public class Merchant {
 
-    public static final String PENDING = "PENDING";
-    public static final String ACTIVE = "ACTIVE";
-    public static final String REJECTED = "REJECTED";
-    public static final String DISABLED = "DISABLED";
-
-    /** 平台自营默认商户 */
-    public static final long PLATFORM_MERCHANT_ID = 1L;
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

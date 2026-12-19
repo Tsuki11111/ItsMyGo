@@ -11,20 +11,15 @@ import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.category.CategoryMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.service.category.CategoryService;
+import com.tsuk1.itsmygo.common.constants.CategoryConstants;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
 public class CategoryServiceImpl implements CategoryService {
-
-    private static final long TOP_LEVEL = 0L;
-    /** 分类树是「极热点 + 极少变」，缓存收益最高；变更时主动删，TTL 只是兜底 */
-    private static final Duration TREE_CACHE_TTL = Duration.ofMinutes(30);
-    private static final String TREE_CACHE_KEY = RedisCacheHelper.key("category:tree");
 
     private final CategoryMapper categoryMapper;
     private final ProductMapper productMapper;
@@ -47,7 +42,7 @@ public class CategoryServiceImpl implements CategoryService {
             return buildTree(false);
         }
         // 用数组而不是 List 收缓存：Class<T> 传不了泛型，数组能绕开
-        CategoryNode[] cached = cacheHelper.getOrLoad(TREE_CACHE_KEY, TREE_CACHE_TTL,
+        CategoryNode[] cached = cacheHelper.getOrLoad(CategoryConstants.TREE_CACHE_KEY, CategoryConstants.TREE_CACHE_TTL,
                 CategoryNode[].class,
                 () -> buildTree(true).toArray(new CategoryNode[0]));
         return List.of(cached);
@@ -63,7 +58,7 @@ public class CategoryServiceImpl implements CategoryService {
         Map<Long, List<Category>> byParent = all.stream()
                 .collect(Collectors.groupingBy(Category::getParentId));
 
-        return buildNodes(TOP_LEVEL, byParent);
+        return buildNodes(CategoryConstants.TOP_LEVEL, byParent);
     }
 
     private List<CategoryNode> buildNodes(Long parentId, Map<Long, List<Category>> byParent) {
@@ -78,7 +73,7 @@ public class CategoryServiceImpl implements CategoryService {
         Category category = new Category();
         apply(category, request);
         categoryMapper.insert(category);
-        cacheHelper.evict(TREE_CACHE_KEY);
+        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
         return category;
     }
 
@@ -90,7 +85,7 @@ public class CategoryServiceImpl implements CategoryService {
             throw new BizException(ResultCode.BAD_REQUEST, "不能把自己设为父分类");
         }
         categoryMapper.updateById(category);
-        cacheHelper.evict(TREE_CACHE_KEY);
+        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
         return category;
     }
 
@@ -111,12 +106,12 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         categoryMapper.deleteById(id);
-        cacheHelper.evict(TREE_CACHE_KEY);
+        cacheHelper.evict(CategoryConstants.TREE_CACHE_KEY);
     }
 
     private void apply(Category category, CategoryRequest request) {
-        Long parentId = request.parentId() == null ? TOP_LEVEL : request.parentId();
-        if (parentId != TOP_LEVEL) {
+        Long parentId = request.parentId() == null ? CategoryConstants.TOP_LEVEL : request.parentId();
+        if (parentId != CategoryConstants.TOP_LEVEL) {
             requireExists(parentId);
         }
         category.setParentId(parentId);

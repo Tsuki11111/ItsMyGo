@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.config;
 
 import com.tsuk1.itsmygo.task.order.OrderTimeoutConsumer;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
-import com.tsuk1.itsmygo.common.order.OrderTimeoutRabbitTopology;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutSender;
 import com.tsuk1.itsmygo.common.order.RabbitMqOrderTimeoutSender;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -32,24 +32,24 @@ public class OrderTimeoutRabbitConfig {
     @Bean
     public Declarables orderTimeoutTopology(OrderTimeoutProperties properties) {
         DirectExchange exchange = new DirectExchange(
-                OrderTimeoutRabbitTopology.EXCHANGE, true, false);
+                OrderConstants.ORDER_TIMEOUT_EXCHANGE, true, false);
 
-        Queue delayQueue = QueueBuilder.durable(OrderTimeoutRabbitTopology.DELAY_QUEUE)
+        Queue delayQueue = QueueBuilder.durable(OrderConstants.ORDER_TIMEOUT_DELAY_QUEUE)
                 // 队列级 TTL：所有消息超时时间一致，先进先过期，不会出现队头阻塞
                 .ttl((int) (properties.minutes() * 60_000L))
-                .deadLetterExchange(OrderTimeoutRabbitTopology.EXCHANGE)
-                .deadLetterRoutingKey(OrderTimeoutRabbitTopology.WORK_ROUTING_KEY)
+                .deadLetterExchange(OrderConstants.ORDER_TIMEOUT_EXCHANGE)
+                .deadLetterRoutingKey(OrderConstants.ORDER_TIMEOUT_WORK_ROUTING_KEY)
                 .build();
-        Queue workQueue = QueueBuilder.durable(OrderTimeoutRabbitTopology.WORK_QUEUE).build();
+        Queue workQueue = QueueBuilder.durable(OrderConstants.ORDER_TIMEOUT_WORK_QUEUE).build();
 
         return new Declarables(
                 exchange,
                 delayQueue,
                 workQueue,
                 BindingBuilder.bind(delayQueue).to(exchange)
-                        .with(OrderTimeoutRabbitTopology.DELAY_ROUTING_KEY),
+                        .with(OrderConstants.ORDER_TIMEOUT_DELAY_ROUTING_KEY),
                 BindingBuilder.bind(workQueue).to(exchange)
-                        .with(OrderTimeoutRabbitTopology.WORK_ROUTING_KEY));
+                        .with(OrderConstants.ORDER_TIMEOUT_WORK_ROUTING_KEY));
     }
 
     @Bean

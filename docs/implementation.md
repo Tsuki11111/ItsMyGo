@@ -196,6 +196,22 @@ ItsMyGo（`rag_helper/deploy.sh joint` 已处理顺序与共享密钥）。
 停服、日志、状态、重新导入和清空数据卷。联合部署由 `rag_helper/deploy.sh joint` 负责
 （见其 implementation §9）。
 
+### 2.6 领域常量（`common.constants`，D66）
+
+所有**值常量**统一收口到 `itsmygo-common` 的 `com.tsuk1.itsmygo.common.constants` 包，按领域拆 24 个
+`XxxConstants`（`CommonConstants` / `OrderConstants` / `ProductConstants` …），全部是 `public static final`，
+构造器私有。原散落在实体（`ChatMessage.SENDER_*` / `Merchant.PLATFORM_MERCHANT_ID`）、服务内的
+`MAX_PAGE_SIZE` / Redis key 前缀 / TTL / 表头等都已迁入；`AfterSaleConstants` 整类搬入（含
+`nullToEmpty` / `nz` 小工具，`isRefundable` 归入 `OrderConstants`）。
+
+**不迁入常量类的东西**（留在原类作为运行时对象 / 状态）：
+
+- `RedisScript`（Lua 脚本）、`SecureRandom`
+- gRPC `Metadata.Key`（`AgentGrpcClient`）
+- 可变的 `PlatformPolicyParser.META` 注册表、`Logger`
+- 依赖私有嵌套 record 的 `ShipmentServiceImpl.COURIERS` / `ORIGINS`
+
+新增常量时放进对应领域常量类；跨领域通用的（分页上限、日期格式、缓存加载锁等待参数）放 `CommonConstants`。
 
 ---
 
@@ -203,7 +219,7 @@ ItsMyGo（`rag_helper/deploy.sh joint` 已处理顺序与共享密钥）。
 
 ### 3.1 账号（`AuthServiceImpl`）
 
-已在 §2.3 讲完注册/登录。补充：注册出来的用户 role 固定为 `Roles.CUSTOMER`，
+已在 §2.3 讲完注册/登录。补充：注册出来的用户 role 固定为 `RoleConstants.CUSTOMER`，
 **管理员不开放自助注册**（只能直接改数据库），否则任何人都能把自己提权成管理员。
 
 **用户中心的三件事**（`UserServiceImpl` + `UserController`，`/api/user/*`）：
@@ -3356,7 +3372,7 @@ DELETE /api/agent/sessions/{sessionId}
 
 **实现**（`AfterSaleApplyService` / `AfterSaleStateService` / `AfterSaleReviewService`，未新增表 / 字段）：
 
-- `apply`：校验从 `OrderStatusValue.isRefundable(status)` 放宽为 `canApplyAfterSale`（原状态或
+- `apply`：校验从 `OrderConstants.isRefundable(status)` 放宽为 `canApplyAfterSale`（原状态或
   `AFTER_SALE`，售后中可对其他订单项继续申请）；退货退款的「已发货」校验同样接受
   `AFTER_SALE`。插入售后单前调用 `markOrderAfterSale(order)`：
   - `compareAndSetStatus(id, 当前状态, AFTER_SALE)` 乐观锁 CAS，失败说明状态已被改，

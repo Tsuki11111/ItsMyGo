@@ -3,7 +3,6 @@ package com.tsuk1.itsmygo.service.chat.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tsuk1.itsmygo.common.ResultCode;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.chat.ChatEvent;
 import com.tsuk1.itsmygo.common.chat.ChatStreamRegistry;
 import com.tsuk1.itsmygo.common.exception.BizException;
@@ -28,6 +27,10 @@ import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.chat.ChatCardProvider;
 import com.tsuk1.itsmygo.service.chat.ChatService;
 import com.tsuk1.itsmygo.service.common.StorageService;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,11 +52,6 @@ import java.util.Set;
 @Slf4j
 @Service
 public class ChatServiceImpl implements ChatService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int DEFAULT_MESSAGE_SIZE = 30;
-    private static final int MAX_TEXT_LENGTH = 2000;
-    private static final int PREVIEW_LENGTH = 60;
 
     private final ConversationMapper conversationMapper;
     private final ChatMessageMapper chatMessageMapper;
@@ -87,11 +85,11 @@ public class ChatServiceImpl implements ChatService {
         }
 
         Merchant merchant = merchantMapper.selectById(request.merchantId());
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "店铺不存在或已停用");
         }
         if (merchant.getOwnerUserId() == null
-                && merchant.getId() != Merchant.PLATFORM_MERCHANT_ID) {
+                && merchant.getId() != MerchantConstants.PLATFORM_MERCHANT_ID) {
             throw new BizException(ResultCode.BAD_REQUEST, "店铺暂未绑定商家账号");
         }
         if (user.merchantId() != null && user.merchantId().equals(merchant.getId())) {
@@ -109,18 +107,18 @@ public class ChatServiceImpl implements ChatService {
         // 只在新建会话时附带卡片，避免每次点「联系卖家」都重复发卡片
         if (inserted > 0 && request.productId() != null) {
             ChatCard.Product card = cardProvider.productCard(request.productId(), merchant.getId());
-            appendMessage(conversation, user.id(), ChatMessage.SENDER_CUSTOMER,
-                    ChatMessage.TYPE_PRODUCT, card.name(), objectMapper.writeValueAsString(card));
+            appendMessage(conversation, user.id(), ChatConstants.SENDER_CUSTOMER,
+                    ChatConstants.TYPE_PRODUCT, card.name(), objectMapper.writeValueAsString(card));
         } else if (inserted > 0 && request.orderId() != null) {
             ChatCard.Order card = cardProvider.orderCard(request.orderId(),
                     conversation.getMerchantId(), conversation.getCustomerUserId());
-            appendMessage(conversation, user.id(), ChatMessage.SENDER_CUSTOMER,
-                    ChatMessage.TYPE_ORDER, card.orderNo(), objectMapper.writeValueAsString(card));
+            appendMessage(conversation, user.id(), ChatConstants.SENDER_CUSTOMER,
+                    ChatConstants.TYPE_ORDER, card.orderNo(), objectMapper.writeValueAsString(card));
         }
 
         Conversation fresh = conversationMapper.selectById(conversation.getId());
         User customer = userMapper.selectById(fresh.getCustomerUserId());
-        return toConversationView(fresh, Conversation.SIDE_CUSTOMER,
+        return toConversationView(fresh, ChatConstants.SIDE_CUSTOMER,
                 registry.isMerchantOnline(fresh.getMerchantId()), merchant, customer);
     }
 
@@ -133,14 +131,14 @@ public class ChatServiceImpl implements ChatService {
                         .isNotNull(Conversation::getLastMessageId)
                         .orderByDesc(Conversation::getLastMessageAt)
                         .orderByDesc(Conversation::getId));
-        return toConversationPage(result, Conversation.SIDE_CUSTOMER);
+        return toConversationPage(result, ChatConstants.SIDE_CUSTOMER);
     }
 
     @Override
     public ConversationView customerConversation(CurrentUser user, Long conversationId) {
         requireNotAdmin(user);
         Conversation conversation = requireCustomerConversation(conversationId, user.id());
-        return detailView(conversation, Conversation.SIDE_CUSTOMER);
+        return detailView(conversation, ChatConstants.SIDE_CUSTOMER);
     }
 
     @Override
@@ -148,7 +146,7 @@ public class ChatServiceImpl implements ChatService {
                                             Long beforeId, Long afterId, int size) {
         requireNotAdmin(user);
         Conversation conversation = requireCustomerConversation(conversationId, user.id());
-        return messagePage(conversation, Conversation.SIDE_CUSTOMER, beforeId, afterId, size);
+        return messagePage(conversation, ChatConstants.SIDE_CUSTOMER, beforeId, afterId, size);
     }
 
     @Override
@@ -157,7 +155,7 @@ public class ChatServiceImpl implements ChatService {
                                         SendChatMessageRequest request) {
         requireNotAdmin(user);
         Conversation conversation = requireCustomerConversation(conversationId, user.id());
-        return send(conversation, Conversation.SIDE_CUSTOMER, user.id(), request);
+        return send(conversation, ChatConstants.SIDE_CUSTOMER, user.id(), request);
     }
 
     @Override
@@ -167,11 +165,11 @@ public class ChatServiceImpl implements ChatService {
             throw new BizException(ResultCode.BAD_REQUEST, "消息内容不能为空");
         }
         Merchant merchant = merchantMapper.selectById(merchantId);
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "店铺不存在或已停用");
         }
         if (merchant.getOwnerUserId() == null
-                && merchant.getId() != Merchant.PLATFORM_MERCHANT_ID) {
+                && merchant.getId() != MerchantConstants.PLATFORM_MERCHANT_ID) {
             throw new BizException(ResultCode.BAD_REQUEST, "店铺暂未绑定商家账号");
         }
         conversationMapper.insertIgnore(customerUserId, merchantId);
@@ -182,12 +180,12 @@ public class ChatServiceImpl implements ChatService {
             throw new BizException(ResultCode.INTERNAL_ERROR, "会话创建失败");
         }
         String content = text.trim();
-        if (content.length() > MAX_TEXT_LENGTH) {
-            content = content.substring(0, MAX_TEXT_LENGTH);
+        if (content.length() > ChatConstants.MAX_TEXT_LENGTH) {
+            content = content.substring(0, ChatConstants.MAX_TEXT_LENGTH);
         }
         // sender_user_id 仍记发起顾客（表非空），展示与未读由 sender_type=AGENT 决定
         ChatMessage message = appendMessage(conversation, customerUserId,
-                ChatMessage.SENDER_AGENT, ChatMessage.TYPE_TEXT, content, null);
+                ChatConstants.SENDER_AGENT, ChatConstants.TYPE_TEXT, content, null);
         return toMessageView(message);
     }
 
@@ -198,13 +196,13 @@ public class ChatServiceImpl implements ChatService {
             return;
         }
         Merchant merchant = merchantMapper.selectById(order.merchantId());
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             log.warn("订单 {} 支付成功，但店铺 {} 不存在/已停用，跳过商家发货通知",
                     order.orderNo(), order.merchantId());
             return;
         }
         if (merchant.getOwnerUserId() == null
-                && !Objects.equals(merchant.getId(), Merchant.PLATFORM_MERCHANT_ID)) {
+                && !Objects.equals(merchant.getId(), MerchantConstants.PLATFORM_MERCHANT_ID)) {
             log.warn("订单 {} 支付成功，但店铺 {} 未绑定商家账号，跳过发货通知",
                     order.orderNo(), merchant.getId());
             return;
@@ -221,12 +219,12 @@ public class ChatServiceImpl implements ChatService {
                 ? order.firstProductName() : "商品";
         String content = String.format("订单 %s 已支付，请及时发货：%s 等 %d 件，金额 ¥%s。",
                 order.orderNo(), firstItem, order.itemCount(), order.totalAmount());
-        if (content.length() > MAX_TEXT_LENGTH) {
-            content = content.substring(0, MAX_TEXT_LENGTH);
+        if (content.length() > ChatConstants.MAX_TEXT_LENGTH) {
+            content = content.substring(0, ChatConstants.MAX_TEXT_LENGTH);
         }
         // sender_type=SYSTEM：商家未读 +1；SSE 同时推给顾客与商家（顾客侧仅作确认，不加未读）
-        appendMessage(conversation, order.userId(), ChatMessage.SENDER_SYSTEM,
-                ChatMessage.TYPE_TEXT, content, null);
+        appendMessage(conversation, order.userId(), ChatConstants.SENDER_SYSTEM,
+                ChatConstants.TYPE_TEXT, content, null);
         log.info("已通知商家发货：订单 {}，店铺 {}", order.orderNo(), order.merchantId());
     }
 
@@ -238,7 +236,7 @@ public class ChatServiceImpl implements ChatService {
             throw new BizException(ResultCode.BAD_REQUEST, "订单信息不完整，无法发送确认卡片");
         }
         Merchant merchant = merchantMapper.selectById(order.merchantId());
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "店铺不存在或已停用");
         }
         conversationMapper.insertIgnore(order.userId(), order.merchantId());
@@ -259,7 +257,7 @@ public class ChatServiceImpl implements ChatService {
         }
         // sender_type=MERCHANT：顾客未读 +1；sender_user_id 记商家账号（平台自营店取管理员兜底）
         ChatMessage message = appendMessage(conversation, merchantSenderId(merchant, order.userId()),
-                ChatMessage.SENDER_MERCHANT, ChatMessage.TYPE_ORDER_CONFIRM,
+                ChatConstants.SENDER_MERCHANT, ChatConstants.TYPE_ORDER_CONFIRM,
                 order.orderNo(), cardData);
         log.info("已发送订单确认卡片：订单 {}，顾客 {}", order.orderNo(), order.userId());
         return toMessageView(message);
@@ -279,11 +277,11 @@ public class ChatServiceImpl implements ChatService {
         }
         String content = String.format("买家已修改收货地址：%s %s，%s。发货前请按新地址寄送。",
                 order.receiver(), order.phone(), order.address());
-        if (content.length() > MAX_TEXT_LENGTH) {
-            content = content.substring(0, MAX_TEXT_LENGTH);
+        if (content.length() > ChatConstants.MAX_TEXT_LENGTH) {
+            content = content.substring(0, ChatConstants.MAX_TEXT_LENGTH);
         }
-        appendMessage(conversation, order.userId(), ChatMessage.SENDER_SYSTEM,
-                ChatMessage.TYPE_TEXT, content, null);
+        appendMessage(conversation, order.userId(), ChatConstants.SENDER_SYSTEM,
+                ChatConstants.TYPE_TEXT, content, null);
         log.info("已通知商家地址变更：订单 {}", order.orderNo());
     }
 
@@ -293,7 +291,7 @@ public class ChatServiceImpl implements ChatService {
             return merchant.getOwnerUserId();
         }
         List<User> admins = userMapper.selectList(Wrappers.<User>lambdaQuery()
-                .eq(User::getRole, Roles.ADMIN)
+                .eq(User::getRole, RoleConstants.ADMIN)
                 .eq(User::getStatus, 1)
                 .last("LIMIT 1"));
         return admins.isEmpty() ? fallbackUserId : admins.get(0).getId();
@@ -304,7 +302,7 @@ public class ChatServiceImpl implements ChatService {
     public long customerRead(CurrentUser user, Long conversationId, Long lastMessageId) {
         requireNotAdmin(user);
         Conversation conversation = requireCustomerConversation(conversationId, user.id());
-        return markRead(conversation, Conversation.SIDE_CUSTOMER, lastMessageId);
+        return markRead(conversation, ChatConstants.SIDE_CUSTOMER, lastMessageId);
     }
 
     @Override
@@ -312,7 +310,7 @@ public class ChatServiceImpl implements ChatService {
         if (user.isAdmin()) {
             // 平台自营店的商家侧未读由管理员共同承担
             return new ChatUnreadView(0,
-                    conversationMapper.sumMerchantUnread(Merchant.PLATFORM_MERCHANT_ID));
+                    conversationMapper.sumMerchantUnread(MerchantConstants.PLATFORM_MERCHANT_ID));
         }
         requireNotAdmin(user);
         long customerUnread = conversationMapper.sumCustomerUnread(user.id());
@@ -330,14 +328,14 @@ public class ChatServiceImpl implements ChatService {
                         .isNotNull(Conversation::getLastMessageId)
                         .orderByDesc(Conversation::getLastMessageAt)
                         .orderByDesc(Conversation::getId));
-        return toConversationPage(result, Conversation.SIDE_MERCHANT);
+        return toConversationPage(result, ChatConstants.SIDE_MERCHANT);
     }
 
     @Override
     public ConversationView merchantConversation(CurrentUser user, Long conversationId) {
         requireMerchant(user);
         Conversation conversation = requireMerchantConversation(conversationId, user.merchantId());
-        return detailView(conversation, Conversation.SIDE_MERCHANT);
+        return detailView(conversation, ChatConstants.SIDE_MERCHANT);
     }
 
     @Override
@@ -345,7 +343,7 @@ public class ChatServiceImpl implements ChatService {
                                             Long beforeId, Long afterId, int size) {
         requireMerchant(user);
         Conversation conversation = requireMerchantConversation(conversationId, user.merchantId());
-        return messagePage(conversation, Conversation.SIDE_MERCHANT, beforeId, afterId, size);
+        return messagePage(conversation, ChatConstants.SIDE_MERCHANT, beforeId, afterId, size);
     }
 
     @Override
@@ -354,7 +352,7 @@ public class ChatServiceImpl implements ChatService {
                                         SendChatMessageRequest request) {
         requireMerchant(user);
         Conversation conversation = requireMerchantConversation(conversationId, user.merchantId());
-        return send(conversation, Conversation.SIDE_MERCHANT, user.id(), request);
+        return send(conversation, ChatConstants.SIDE_MERCHANT, user.id(), request);
     }
 
     @Override
@@ -362,7 +360,7 @@ public class ChatServiceImpl implements ChatService {
     public long merchantRead(CurrentUser user, Long conversationId, Long lastMessageId) {
         requireMerchant(user);
         Conversation conversation = requireMerchantConversation(conversationId, user.merchantId());
-        return markRead(conversation, Conversation.SIDE_MERCHANT, lastMessageId);
+        return markRead(conversation, ChatConstants.SIDE_MERCHANT, lastMessageId);
     }
 
     // ── 平台自营店：管理员以商家身份处理会话 ──
@@ -372,18 +370,18 @@ public class ChatServiceImpl implements ChatService {
         requireAdmin(user);
         Page<Conversation> result = conversationMapper.selectPage(page(page, size),
                 Wrappers.<Conversation>lambdaQuery()
-                        .eq(Conversation::getMerchantId, Merchant.PLATFORM_MERCHANT_ID)
+                        .eq(Conversation::getMerchantId, MerchantConstants.PLATFORM_MERCHANT_ID)
                         .isNotNull(Conversation::getLastMessageId)
                         .orderByDesc(Conversation::getLastMessageAt)
                         .orderByDesc(Conversation::getId));
-        return toConversationPage(result, Conversation.SIDE_MERCHANT);
+        return toConversationPage(result, ChatConstants.SIDE_MERCHANT);
     }
 
     @Override
     public ConversationView adminConversation(CurrentUser user, Long conversationId) {
         requireAdmin(user);
         Conversation conversation = requirePlatformConversation(conversationId);
-        return detailView(conversation, Conversation.SIDE_MERCHANT);
+        return detailView(conversation, ChatConstants.SIDE_MERCHANT);
     }
 
     @Override
@@ -391,7 +389,7 @@ public class ChatServiceImpl implements ChatService {
                                          Long beforeId, Long afterId, int size) {
         requireAdmin(user);
         Conversation conversation = requirePlatformConversation(conversationId);
-        return messagePage(conversation, Conversation.SIDE_MERCHANT, beforeId, afterId, size);
+        return messagePage(conversation, ChatConstants.SIDE_MERCHANT, beforeId, afterId, size);
     }
 
     @Override
@@ -400,7 +398,7 @@ public class ChatServiceImpl implements ChatService {
                                      SendChatMessageRequest request) {
         requireAdmin(user);
         Conversation conversation = requirePlatformConversation(conversationId);
-        return send(conversation, Conversation.SIDE_MERCHANT, user.id(), request);
+        return send(conversation, ChatConstants.SIDE_MERCHANT, user.id(), request);
     }
 
     @Override
@@ -408,7 +406,7 @@ public class ChatServiceImpl implements ChatService {
     public long adminRead(CurrentUser user, Long conversationId, Long lastMessageId) {
         requireAdmin(user);
         Conversation conversation = requirePlatformConversation(conversationId);
-        return markRead(conversation, Conversation.SIDE_MERCHANT, lastMessageId);
+        return markRead(conversation, ChatConstants.SIDE_MERCHANT, lastMessageId);
     }
 
     // ── 发送 / 已读 ──
@@ -416,7 +414,7 @@ public class ChatServiceImpl implements ChatService {
     private ChatMessageView send(Conversation conversation, String senderType, Long senderUserId,
                                  SendChatMessageRequest request) {
         Merchant merchant = merchantMapper.selectById(conversation.getMerchantId());
-        if (merchant == null || !Merchant.ACTIVE.equals(merchant.getStatus())) {
+        if (merchant == null || !MerchantConstants.ACTIVE.equals(merchant.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "店铺已停用，暂时无法发送消息");
         }
 
@@ -426,23 +424,23 @@ public class ChatServiceImpl implements ChatService {
         // Java 14+ 的 switch 表达式：每个 case 用箭头写法，直接给 content/cardData 赋值，
         // 不需要写 break；default 直接抛异常。
         switch (type) {
-            case ChatMessage.TYPE_TEXT -> {
+            case ChatConstants.TYPE_TEXT -> {
                 if (!StringUtils.hasText(request.text())) {
                     throw new BizException(ResultCode.BAD_REQUEST, "消息内容不能为空");
                 }
                 content = request.text().trim();
-                if (content.length() > MAX_TEXT_LENGTH) {
+                if (content.length() > ChatConstants.MAX_TEXT_LENGTH) {
                     throw new BizException(ResultCode.BAD_REQUEST,
-                            "消息不能超过 " + MAX_TEXT_LENGTH + " 字");
+                            "消息不能超过 " + ChatConstants.MAX_TEXT_LENGTH + " 字");
                 }
             }
-            case ChatMessage.TYPE_IMAGE -> {
+            case ChatConstants.TYPE_IMAGE -> {
                 if (!storageService.isChatImageUrl(request.imageUrl())) {
                     throw new BizException(ResultCode.BAD_REQUEST, "图片地址不合法，请重新上传");
                 }
                 content = request.imageUrl();
             }
-            case ChatMessage.TYPE_PRODUCT -> {
+            case ChatConstants.TYPE_PRODUCT -> {
                 if (request.productId() == null) {
                     throw new BizException(ResultCode.BAD_REQUEST, "缺少商品 ID");
                 }
@@ -451,7 +449,7 @@ public class ChatServiceImpl implements ChatService {
                 content = card.name();
                 cardData = objectMapper.writeValueAsString(card);
             }
-            case ChatMessage.TYPE_ORDER -> {
+            case ChatConstants.TYPE_ORDER -> {
                 if (request.orderId() == null) {
                     throw new BizException(ResultCode.BAD_REQUEST, "缺少订单 ID");
                 }
@@ -469,13 +467,13 @@ public class ChatServiceImpl implements ChatService {
 
     private long markRead(Conversation conversation, String side, Long lastMessageId) {
         if (lastMessageId == null || lastMessageId <= 0) {
-            return side.equals(Conversation.SIDE_CUSTOMER)
+            return side.equals(ChatConstants.SIDE_CUSTOMER)
                     ? conversation.getCustomerUnread() : conversation.getMerchantUnread();
         }
         long lastId = conversation.getLastMessageId() == null ? 0 : conversation.getLastMessageId();
         long effective = Math.min(lastMessageId, lastId);
 
-        if (side.equals(Conversation.SIDE_CUSTOMER)) {
+        if (side.equals(ChatConstants.SIDE_CUSTOMER)) {
             conversationMapper.advanceCustomerRead(conversation.getId(), effective);
             conversationMapper.recountCustomerUnread(conversation.getId());
         } else {
@@ -484,12 +482,12 @@ public class ChatServiceImpl implements ChatService {
         }
 
         Conversation fresh = conversationMapper.selectById(conversation.getId());
-        long unread = Conversation.SIDE_CUSTOMER.equals(side)
+        long unread = ChatConstants.SIDE_CUSTOMER.equals(side)
                 ? conversationMapper.sumCustomerUnread(fresh.getCustomerUserId())
                 : conversationMapper.sumMerchantUnread(fresh.getMerchantId());
 
         Merchant merchant = merchantMapper.selectById(conversation.getMerchantId());
-        List<Long> peerUserIds = Conversation.SIDE_CUSTOMER.equals(side)
+        List<Long> peerUserIds = ChatConstants.SIDE_CUSTOMER.equals(side)
                 ? merchantRecipients(merchant)
                 : List.of(conversation.getCustomerUserId());
         if (!peerUserIds.isEmpty()) {
@@ -497,7 +495,7 @@ public class ChatServiceImpl implements ChatService {
             Long conversationId = conversation.getId();
             afterCommit(() -> {
                 for (Long peerUserId : peerUserIds) {
-                    registry.sendToUser(peerUserId, ChatEvent.READ,
+                    registry.sendToUser(peerUserId, ChatConstants.READ,
                             new ChatEvent.Read(conversationId, readerType, effective));
                 }
             });
@@ -522,7 +520,7 @@ public class ChatServiceImpl implements ChatService {
                 message.getCreatedAt());
         // MERCHANT 消息加顾客未读；CUSTOMER / AGENT 都加商家未读
         // （AGENT 是买小购替顾客发给商家的通知，顾客自己不需要未读）
-        boolean fromMerchant = ChatMessage.SENDER_MERCHANT.equals(senderType);
+        boolean fromMerchant = ChatConstants.SENDER_MERCHANT.equals(senderType);
         conversationMapper.addUnread(conversation.getId(),
                 fromMerchant ? 1 : 0, fromMerchant ? 0 : 1);
 
@@ -544,20 +542,20 @@ public class ChatServiceImpl implements ChatService {
 
         if (customer != null) {
             ConversationView customerView = toConversationView(conversation,
-                    Conversation.SIDE_CUSTOMER, registry.isMerchantOnline(conversation.getMerchantId()),
+                    ChatConstants.SIDE_CUSTOMER, registry.isMerchantOnline(conversation.getMerchantId()),
                     merchant, customer);
-            registry.sendToUser(customer.getId(), ChatEvent.MESSAGE,
-                    new ChatEvent.Message(Conversation.SIDE_CUSTOMER, view, customerView,
+            registry.sendToUser(customer.getId(), ChatConstants.MESSAGE,
+                    new ChatEvent.Message(ChatConstants.SIDE_CUSTOMER, view, customerView,
                             conversationMapper.sumCustomerUnread(customer.getId())));
         }
         List<Long> recipients = merchantRecipients(merchant);
         if (merchant != null && !recipients.isEmpty()) {
             ConversationView merchantView = toConversationView(conversation,
-                    Conversation.SIDE_MERCHANT, false, merchant, customer);
+                    ChatConstants.SIDE_MERCHANT, false, merchant, customer);
             long unread = conversationMapper.sumMerchantUnread(merchant.getId());
             for (Long recipient : recipients) {
-                registry.sendToUser(recipient, ChatEvent.MESSAGE,
-                        new ChatEvent.Message(Conversation.SIDE_MERCHANT, view, merchantView, unread));
+                registry.sendToUser(recipient, ChatConstants.MESSAGE,
+                        new ChatEvent.Message(ChatConstants.SIDE_MERCHANT, view, merchantView, unread));
             }
         }
     }
@@ -578,7 +576,7 @@ public class ChatServiceImpl implements ChatService {
             records.add(toMessageView(row));
         }
         java.util.Collections.reverse(records);
-        Long peerLastRead = Conversation.SIDE_CUSTOMER.equals(side)
+        Long peerLastRead = ChatConstants.SIDE_CUSTOMER.equals(side)
                 ? conversation.getMerchantLastReadMessageId()
                 : conversation.getCustomerLastReadMessageId();
         return new ChatMessagePage(records, hasMore, peerLastRead);
@@ -596,7 +594,7 @@ public class ChatServiceImpl implements ChatService {
         Map<Long, Merchant> merchants = loadMerchants(merchantIds);
         Map<Long, User> customers = loadUsers(customerIds);
 
-        boolean customerSide = Conversation.SIDE_CUSTOMER.equals(side);
+        boolean customerSide = ChatConstants.SIDE_CUSTOMER.equals(side);
         List<ConversationView> views = new ArrayList<>(records.size());
         for (Conversation conversation : records) {
             boolean peerOnline = customerSide
@@ -612,14 +610,14 @@ public class ChatServiceImpl implements ChatService {
         Merchant merchant = merchantMapper.selectById(conversation.getMerchantId());
         User customer = userMapper.selectById(conversation.getCustomerUserId());
         return toConversationView(conversation, side,
-                Conversation.SIDE_CUSTOMER.equals(side)
+                ChatConstants.SIDE_CUSTOMER.equals(side)
                         && registry.isMerchantOnline(conversation.getMerchantId()),
                 merchant, customer);
     }
 
     private ConversationView toConversationView(Conversation conversation, String side,
                                                 boolean peerOnline, Merchant merchant, User customer) {
-        long unread = Conversation.SIDE_CUSTOMER.equals(side)
+        long unread = ChatConstants.SIDE_CUSTOMER.equals(side)
                 ? value(conversation.getCustomerUnread())
                 : value(conversation.getMerchantUnread());
         return new ConversationView(
@@ -686,7 +684,7 @@ public class ChatServiceImpl implements ChatService {
     private Conversation requirePlatformConversation(Long conversationId) {
         Conversation conversation = conversationMapper.selectById(conversationId);
         if (conversation == null
-                || !Objects.equals(conversation.getMerchantId(), Merchant.PLATFORM_MERCHANT_ID)) {
+                || !Objects.equals(conversation.getMerchantId(), MerchantConstants.PLATFORM_MERCHANT_ID)) {
             throw new BizException(ResultCode.NOT_FOUND, "会话不存在");
         }
         return conversation;
@@ -702,9 +700,9 @@ public class ChatServiceImpl implements ChatService {
         if (merchant.getOwnerUserId() != null) {
             return List.of(merchant.getOwnerUserId());
         }
-        if (Objects.equals(merchant.getId(), Merchant.PLATFORM_MERCHANT_ID)) {
+        if (Objects.equals(merchant.getId(), MerchantConstants.PLATFORM_MERCHANT_ID)) {
             List<User> admins = userMapper.selectList(Wrappers.<User>lambdaQuery()
-                    .eq(User::getRole, Roles.ADMIN)
+                    .eq(User::getRole, RoleConstants.ADMIN)
                     .eq(User::getStatus, 1));
             List<Long> ids = new ArrayList<>(admins.size());
             for (User admin : admins) {
@@ -751,20 +749,20 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private String preview(String type, String content) {
-        if (ChatMessage.TYPE_IMAGE.equals(type)) {
+        if (ChatConstants.TYPE_IMAGE.equals(type)) {
             return "[图片]";
         }
-        if (ChatMessage.TYPE_PRODUCT.equals(type)) {
+        if (ChatConstants.TYPE_PRODUCT.equals(type)) {
             return "[商品] " + content;
         }
-        if (ChatMessage.TYPE_ORDER.equals(type)) {
+        if (ChatConstants.TYPE_ORDER.equals(type)) {
             return "[订单] " + content;
         }
         // 普通文本：太长就截断，避免会话列表撑爆
-        if (content.length() <= PREVIEW_LENGTH) {
+        if (content.length() <= ChatConstants.PREVIEW_LENGTH) {
             return content;
         }
-        return content.substring(0, PREVIEW_LENGTH) + "…";
+        return content.substring(0, ChatConstants.PREVIEW_LENGTH) + "…";
     }
 
     private Page<Conversation> page(int page, int size) {
@@ -773,8 +771,8 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private int normalizeSize(int size) {
-        if (size <= 0) return DEFAULT_MESSAGE_SIZE;
-        return Math.min(size, MAX_PAGE_SIZE);
+        if (size <= 0) return ChatConstants.DEFAULT_MESSAGE_SIZE;
+        return Math.min(size, CommonConstants.MAX_PAGE_SIZE);
     }
 
     private long value(Integer number) {

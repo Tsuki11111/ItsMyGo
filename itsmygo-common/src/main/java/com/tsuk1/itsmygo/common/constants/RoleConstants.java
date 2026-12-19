@@ -1,11 +1,12 @@
-package com.tsuk1.itsmygo.common;
+package com.tsuk1.itsmygo.common.constants;
 
-public final class Roles {
+/** 用户角色常量。 */
+public final class RoleConstants {
 
     public static final String CUSTOMER = "CUSTOMER";
     public static final String MERCHANT = "MERCHANT";
     public static final String ADMIN = "ADMIN";
 
-    private Roles() {
+    private RoleConstants() {
     }
 }

@@ -5,14 +5,11 @@ import com.tsuk1.itsmygo.pojo.vo.agent.AgentPreferenceView;
 import com.tsuk1.itsmygo.pojo.entity.agent.AgentPreference;
 import com.tsuk1.itsmygo.mapper.agent.AgentPreferenceMapper;
 import com.tsuk1.itsmygo.service.agent.AgentPreferenceService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AgentPreferenceServiceImpl implements AgentPreferenceService {
-
-    // 与 V33 建表默认值保持一致：联网开、流式关
-    private static final boolean DEFAULT_WEB_SEARCH_ENABLED = true;
-    private static final boolean DEFAULT_STREAM_ENABLED = false;
 
     private final AgentPreferenceMapper preferenceMapper;
 
@@ -24,7 +21,7 @@ public class AgentPreferenceServiceImpl implements AgentPreferenceService {
     public AgentPreferenceView get(long userId) {
         AgentPreference stored = preferenceMapper.selectById(userId);
         if (stored == null) {
-            return new AgentPreferenceView(DEFAULT_WEB_SEARCH_ENABLED, DEFAULT_STREAM_ENABLED);
+            return new AgentPreferenceView(AgentConstants.DEFAULT_WEB_SEARCH_ENABLED, AgentConstants.DEFAULT_STREAM_ENABLED);
         }
         return new AgentPreferenceView(
                 Boolean.TRUE.equals(stored.getWebSearchEnabled()),

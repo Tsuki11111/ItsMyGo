@@ -1,7 +1,6 @@
 package com.tsuk1.itsmygo.controller.auth;
 
 import com.tsuk1.itsmygo.common.Result;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginRequest;
 import com.tsuk1.itsmygo.pojo.dto.auth.LoginResponse;
@@ -13,6 +12,7 @@ import com.tsuk1.itsmygo.pojo.dto.auth.SmsLoginRequest;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.auth.AuthService;
 import com.tsuk1.itsmygo.service.rbac.RbacService;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -70,7 +70,7 @@ public class AuthController {
     /** 当前管理员的子角色与权限码；非管理员返回空列表（前端只用于菜单/按钮显隐，后端仍会校验） */
     @GetMapping("/permissions")
     public Result<PermissionView> permissions(@AuthenticationPrincipal CurrentUser currentUser) {
-        if (currentUser == null || !Roles.ADMIN.equals(currentUser.role())) {
+        if (currentUser == null || !RoleConstants.ADMIN.equals(currentUser.role())) {
             return Result.ok(new PermissionView(java.util.List.of(), java.util.List.of()));
         }
         return Result.ok(new PermissionView(

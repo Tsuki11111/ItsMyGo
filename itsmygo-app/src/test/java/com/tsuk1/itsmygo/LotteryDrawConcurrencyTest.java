@@ -1,7 +1,6 @@
 package com.tsuk1.itsmygo;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.dto.lottery.LotteryDrawResponse;
 import com.tsuk1.itsmygo.pojo.entity.activity.Activity;
 import com.tsuk1.itsmygo.pojo.entity.activity.ActivityStatus;
@@ -15,12 +14,14 @@ import com.tsuk1.itsmygo.mapper.lottery.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.lottery.LotteryService;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,8 +33,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 抽奖并发：20 个用户抢 5 份奖品，必须恰好 5 个 WIN、15 个 THANKS。
@@ -159,7 +158,7 @@ class LotteryDrawConcurrencyTest {
             user.setNickname("lottery");
             user.setPhone("");
             user.setStatus(1);
-            user.setRole(Roles.CUSTOMER);
+            user.setRole(RoleConstants.CUSTOMER);
             userMapper.insert(user);
             userIds.add(user.getId());
         }

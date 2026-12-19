@@ -13,15 +13,15 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.order.OrderItemMapper;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 个人消费报告：聚合口径、用户隔离、参数校验与内部票据接口。
@@ -87,7 +87,7 @@ class ConsumptionReportTest extends ApiTestBase {
         merchant.setDescription("");
         merchant.setContactName("店主");
         merchant.setContactPhone("13800000000");
-        merchant.setStatus(Merchant.ACTIVE);
+        merchant.setStatus(MerchantConstants.ACTIVE);
         merchantMapper.insert(merchant);
         return merchant;
     }

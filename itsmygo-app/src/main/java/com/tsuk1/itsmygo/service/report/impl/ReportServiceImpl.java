@@ -12,6 +12,7 @@ import com.tsuk1.itsmygo.pojo.vo.report.ReportView;
 import com.tsuk1.itsmygo.service.report.ReportService;
 import com.tsuk1.itsmygo.service.report.ReportProvider;
 import com.tsuk1.itsmygo.service.report.export.ReportExporter;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Service;
 
 import java.time.temporal.ChronoUnit;
@@ -29,13 +30,6 @@ import java.util.stream.Collectors;
 @Service
 public class ReportServiceImpl implements ReportService {
 
-    /** 单次导出上限，与订单导出一致 */
-    static final int MAX_ROWS = 5000;
-    /** 页面预览上限 */
-    static final int PREVIEW_ROWS = 200;
-    /** 日期跨度上限（含首尾） */
-    static final int MAX_DAYS = 366;
-
     private final Map<ReportType, ReportProvider> providers;
     private final Map<ExportFormat, ReportExporter> exporters;
 
@@ -50,14 +44,14 @@ public class ReportServiceImpl implements ReportService {
     public ReportView preview(ReportScope scope, String type, ReportQuery query) {
         ReportType reportType = ReportType.fromCode(type);
         ReportQuery normalized = validate(scope, reportType, query);
-        ReportData data = provider(reportType).data(scope, normalized, MAX_ROWS);
+        ReportData data = provider(reportType).data(scope, normalized, ReportConstants.MAX_ROWS);
 
         int total = data.rows().size();
-        List<List<Object>> previewRows = total > PREVIEW_ROWS
-                ? new ArrayList<>(data.rows().subList(0, PREVIEW_ROWS))
+        List<List<Object>> previewRows = total > ReportConstants.PREVIEW_ROWS
+                ? new ArrayList<>(data.rows().subList(0, ReportConstants.PREVIEW_ROWS))
                 : data.rows();
         return new ReportView(reportType.code(), data.title(), data.headers(),
-                previewRows, total, total >= MAX_ROWS);
+                previewRows, total, total >= ReportConstants.MAX_ROWS);
     }
 
     @Override
@@ -65,7 +59,7 @@ public class ReportServiceImpl implements ReportService {
         ReportType reportType = ReportType.fromCode(type);
         ReportQuery normalized = validate(scope, reportType, query);
         ExportFormat exportFormat = ExportFormat.fromCode(format);
-        ReportData data = provider(reportType).data(scope, normalized, MAX_ROWS);
+        ReportData data = provider(reportType).data(scope, normalized, ReportConstants.MAX_ROWS);
 
         ReportExporter exporter = exporters.get(exportFormat);
         if (exporter == null) {
@@ -100,7 +94,7 @@ public class ReportServiceImpl implements ReportService {
             throw new BizException(ResultCode.BAD_REQUEST, "开始日期不能晚于结束日期");
         }
         long days = ChronoUnit.DAYS.between(query.dateFrom(), query.dateTo()) + 1;
-        if (days > MAX_DAYS) {
+        if (days > ReportConstants.MAX_DAYS) {
             throw new BizException(ResultCode.BAD_REQUEST, "日期跨度不能超过 366 天");
         }
 

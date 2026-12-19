@@ -1,17 +1,17 @@
 package com.tsuk1.itsmygo.common.chat;
 
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * 断连回归：浏览器断开后 Tomcat 的异步 error dispatch 会抛
@@ -26,7 +26,7 @@ class ChatStreamRegistryTest {
     void broadcastToDisconnectedClientIsSilentlyDropped() {
         ChatStreamRegistry registry = new ChatStreamRegistry();
         registry.register(user, new DeadEmitter());
-        assertDoesNotThrow(() -> registry.broadcast(ChatEvent.CONNECTED, Map.of("a", 1)));
+        assertDoesNotThrow(() -> registry.broadcast(ChatConstants.CONNECTED, Map.of("a", 1)));
         assertDoesNotThrow(registry::heartbeat);
     }
 

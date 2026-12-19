@@ -20,6 +20,7 @@ import com.tsuk1.itsmygo.pojo.entity.agent.AgentActionType;
 import com.tsuk1.itsmygo.mapper.agent.AgentActionMapper;
 import com.tsuk1.itsmygo.service.agent.AgentActionService;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -52,8 +53,6 @@ import java.util.Map;
 @Slf4j
 @Service
 public class AgentActionServiceImpl implements AgentActionService {
-
-    private static final String TOKEN_PREFIX = "its-my-go:agent:action-token:";
 
     private final AgentActionMapper actionMapper;
     private final OrderService orderService;
@@ -126,7 +125,7 @@ public class AgentActionServiceImpl implements AgentActionService {
         AgentAction action = support.newAction(userId, sessionId, AgentActionType.CREATE_ORDER,
                 draft.payload(), draft.summary(), null);
         String token = orderService.issueToken(userId);
-        redis.opsForValue().set(TOKEN_PREFIX + action.getActionNo(), token,
+        redis.opsForValue().set(AgentConstants.TOKEN_PREFIX + action.getActionNo(), token,
                 Duration.ofSeconds(properties.expirySeconds()));
         actionMapper.insert(action);
         return support.toView(action);
@@ -310,7 +309,7 @@ public class AgentActionServiceImpl implements AgentActionService {
     // ── 执行 ──
 
     private Object executeOrder(long userId, AgentAction action) {
-        String token = redis.opsForValue().getAndDelete(TOKEN_PREFIX + action.getActionNo());
+        String token = redis.opsForValue().getAndDelete(AgentConstants.TOKEN_PREFIX + action.getActionNo());
         if (!StringUtils.hasText(token)) {
             throw new BizException(ResultCode.BAD_REQUEST, "草稿已过期，请重新生成");
         }

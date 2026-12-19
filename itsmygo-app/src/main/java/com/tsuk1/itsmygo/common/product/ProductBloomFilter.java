@@ -3,6 +3,7 @@ package com.tsuk1.itsmygo.common.product;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.pojo.entity.product.Product;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -13,7 +14,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,13 +36,6 @@ import java.util.List;
 @Slf4j
 @Component
 public class ProductBloomFilter implements ApplicationRunner {
-
-    private static final String KEY = "its-my-go:bloom:product";
-    private static final long BIT_SIZE = 1L << 20;
-    private static final int HASH_COUNT = 6;
-
-    /** 布隆过滤器本身没 TTL，但共用 Redis 是 volatile-lru；给它一个长 TTL 以防被当成垃圾键淘汰 */
-    private static final Duration TTL = Duration.ofDays(7);
 
     /** 一次往返把 6 个 bit 全写上并续期，避免 6 次网络调用。ARGV[1] 是 TTL，其后是各位的偏移 */
     private static final RedisScript<List> ADD_SCRIPT = new DefaultRedisScript<>("""
@@ -100,7 +93,7 @@ public class ProductBloomFilter implements ApplicationRunner {
         if (productId == null) {
             return;
         }
-        addTo(KEY, productId);
+        addTo(ProductConstants.BLOOM_KEY, productId);
     }
 
     /** @return false 表示**一定不存在**（可以放心拒掉）；true 只是「可能存在」，仍需查库 */
@@ -108,11 +101,11 @@ public class ProductBloomFilter implements ApplicationRunner {
         if (productId == null) {
             return false;
         }
-        List<String> values = new ArrayList<>(HASH_COUNT);
-        for (int i = 0; i < HASH_COUNT; i++) {
+        List<String> values = new ArrayList<>(ProductConstants.BLOOM_HASH_COUNT);
+        for (int i = 0; i < ProductConstants.BLOOM_HASH_COUNT; i++) {
             values.add(String.valueOf(bitOffset(productId, i)));
         }
-        List<?> result = redisTemplate.execute(MIGHT_CONTAIN_SCRIPT, List.of(KEY), values.toArray());
+        List<?> result = redisTemplate.execute(MIGHT_CONTAIN_SCRIPT, List.of(ProductConstants.BLOOM_KEY), values.toArray());
         return result != null && !result.isEmpty() && "1".equals(String.valueOf(result.get(0)));
     }
 
@@ -124,7 +117,7 @@ public class ProductBloomFilter implements ApplicationRunner {
      * 比不重建还糟。
      */
     public int rebuild() {
-        String tempKey = KEY + ":rebuilding";
+        String tempKey = ProductConstants.BLOOM_KEY + ":rebuilding";
         redisTemplate.delete(tempKey);
 
         int total = 0;
@@ -147,7 +140,7 @@ public class ProductBloomFilter implements ApplicationRunner {
         }
 
         if (total > 0) {
-            redisTemplate.rename(tempKey, KEY);   // 原子切换
+            redisTemplate.rename(tempKey, ProductConstants.BLOOM_KEY);   // 原子切换
         } else {
             redisTemplate.delete(tempKey);
         }
@@ -156,9 +149,9 @@ public class ProductBloomFilter implements ApplicationRunner {
     }
 
     private void addTo(String key, Long productId) {
-        List<String> values = new ArrayList<>(HASH_COUNT + 1);
-        values.add(String.valueOf(TTL.toSeconds()));
-        for (int i = 0; i < HASH_COUNT; i++) {
+        List<String> values = new ArrayList<>(ProductConstants.BLOOM_HASH_COUNT + 1);
+        values.add(String.valueOf(ProductConstants.BLOOM_TTL.toSeconds()));
+        for (int i = 0; i < ProductConstants.BLOOM_HASH_COUNT; i++) {
             values.add(String.valueOf(bitOffset(productId, i)));
         }
         redisTemplate.execute(ADD_SCRIPT, List.of(key), values.toArray());
@@ -196,6 +189,6 @@ public class ProductBloomFilter implements ApplicationRunner {
         h ^= (h >>> 33);
         h *= 0xc4ceb9fe1a85ec53L;
         h ^= (h >>> 33);
-        return Math.abs(h % BIT_SIZE);
+        return Math.abs(h % ProductConstants.BLOOM_BIT_SIZE);
     }
 }

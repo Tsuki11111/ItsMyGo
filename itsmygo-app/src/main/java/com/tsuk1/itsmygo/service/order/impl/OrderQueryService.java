@@ -22,6 +22,8 @@ import com.tsuk1.itsmygo.mapper.product.ProductSkuMapper;
 import com.tsuk1.itsmygo.mapper.review.ReviewMapper;
 import com.tsuk1.itsmygo.service.aftersale.AfterSaleService;
 import com.tsuk1.itsmygo.service.order.ShipmentService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -46,12 +48,6 @@ import java.util.Set;
  */
 @Service
 public class OrderQueryService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    /** 管理端 CSV 导出的最大行数，避免一次拉爆内存 */
-    private static final int MAX_EXPORT_ROWS = 5000;
-    /** 顾客端订单列表的「退款/售后」范围：订单状态 REFUNDING/REFUNDED 或存在有效售后单 */
-    private static final String SCOPE_AFTER_SALE = "after-sale";
 
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -82,7 +78,7 @@ public class OrderQueryService {
 
     public PageResponse<OrderView> pageForCustomer(Long userId, int page, int size,
                                                    int previewLimit, String status, String scope) {
-        boolean afterSaleScope = SCOPE_AFTER_SALE.equals(scope);
+        boolean afterSaleScope = OrderConstants.SCOPE_AFTER_SALE.equals(scope);
         // 「退款/售后」范围由 scope 定义，不再按订单状态精确过滤
         List<String> statuses = afterSaleScope ? List.of() : parseStatuses(status);
         LambdaQueryWrapper<Order> query = Wrappers.<Order>lambdaQuery()
@@ -221,7 +217,7 @@ public class OrderQueryService {
                                           LocalDate dateFrom, LocalDate dateTo) {
         List<Order> orders = orderMapper.selectList(
                 adminOrderQuery(status, merchantId, keyword, dateFrom, dateTo)
-                        .last("LIMIT " + MAX_EXPORT_ROWS));
+                        .last("LIMIT " + OrderConstants.MAX_EXPORT_ROWS));
         fillMerchantNames(orders);
         return orders;
     }
@@ -429,6 +425,6 @@ public class OrderQueryService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

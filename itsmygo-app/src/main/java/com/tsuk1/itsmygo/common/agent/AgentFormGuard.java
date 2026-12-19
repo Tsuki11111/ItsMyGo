@@ -1,10 +1,9 @@
 package com.tsuk1.itsmygo.common.agent;
 
+import com.tsuk1.itsmygo.common.constants.AgentConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-
-import java.time.Duration;
 
 /**
  * 会话内表单的一次性消费：同一 {@code formId} 只允许转发给 agent 一次。
@@ -20,10 +19,6 @@ import java.time.Duration;
 @Slf4j
 @Service
 public class AgentFormGuard {
-
-    private static final String KEY_PREFIX = "its-my-go:agent:form:";
-    private static final long TTL_SECONDS = 660;
-    private static final Duration TTL = Duration.ofSeconds(TTL_SECONDS);
 
     private final StringRedisTemplate redis;
 
@@ -42,7 +37,7 @@ public class AgentFormGuard {
     public boolean tryConsume(long userId, String formId) {
         String key = key(userId, formId);
         try {
-            Boolean first = redis.opsForValue().setIfAbsent(key, "1", TTL);
+            Boolean first = redis.opsForValue().setIfAbsent(key, "1", AgentConstants.FORM_TTL);
             return Boolean.TRUE.equals(first);
         } catch (Exception e) {
             log.warn("表单一次性消费 Redis 不可用，降级放行: userId={}, formId={}, err={}",
@@ -52,6 +47,6 @@ public class AgentFormGuard {
     }
 
     private String key(long userId, String formId) {
-        return KEY_PREFIX + userId + ":" + formId;
+        return AgentConstants.FORM_KEY_PREFIX + userId + ":" + formId;
     }
 }

@@ -16,13 +16,16 @@ import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.admin.AdminDashboardService;
 import com.tsuk1.itsmygo.service.merchant.MerchantService;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.AdminConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -30,10 +33,6 @@ import java.util.stream.Collectors;
 
 @Service
 public class AdminDashboardServiceImpl implements AdminDashboardService {
-
-    private static final int LOW_STOCK_THRESHOLD = 10;
-    private static final int PENDING_LIMIT = 5;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final AdminDashboardMapper dashboardMapper;
     private final OrderMapper orderMapper;
@@ -75,11 +74,11 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         long pendingRefunds = orderMapper.selectCount(Wrappers.<Order>lambdaQuery()
                 .eq(Order::getStatus, OrderStatus.REFUNDING.name()));
         long pendingMerchants = merchantMapper.selectCount(Wrappers.<Merchant>lambdaQuery()
-                .eq(Merchant::getStatus, Merchant.PENDING));
-        long lowStockSkus = dashboardMapper.countLowStock(LOW_STOCK_THRESHOLD);
+                .eq(Merchant::getStatus, MerchantConstants.PENDING));
+        long lowStockSkus = dashboardMapper.countLowStock(ProductConstants.LOW_STOCK_THRESHOLD);
         long totalUsers = userMapper.selectCount(null);
         long activeMerchants = merchantMapper.selectCount(Wrappers.<Merchant>lambdaQuery()
-                .eq(Merchant::getStatus, Merchant.ACTIVE));
+                .eq(Merchant::getStatus, MerchantConstants.ACTIVE));
         long onSaleProducts = productMapper.selectCount(Wrappers.<Product>lambdaQuery()
                 .eq(Product::getStatus, 1));
 
@@ -120,7 +119,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     private List<AdminDashboardView.PendingOrder> pendingOrders(String status) {
-        return orderService.pageForAdmin(1, PENDING_LIMIT, status, null).records().stream()
+        return orderService.pageForAdmin(1, AdminConstants.PENDING_LIMIT, status, null).records().stream()
                 .map(order -> new AdminDashboardView.PendingOrder(
                         order.getId(),
                         order.getOrderNo(),
@@ -132,7 +131,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     private List<AdminDashboardView.PendingMerchant> pendingMerchants() {
-        return merchantService.pageForAdmin(1, PENDING_LIMIT, Merchant.PENDING, null)
+        return merchantService.pageForAdmin(1, AdminConstants.PENDING_LIMIT, MerchantConstants.PENDING, null)
                 .records().stream()
                 .map(merchant -> new AdminDashboardView.PendingMerchant(
                         merchant.id(), merchant.name(), merchant.contactName(),
@@ -141,7 +140,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     private List<AdminDashboardView.LowStock> lowStock() {
-        return dashboardMapper.lowStock(LOW_STOCK_THRESHOLD, PENDING_LIMIT).stream()
+        return dashboardMapper.lowStock(ProductConstants.LOW_STOCK_THRESHOLD, AdminConstants.PENDING_LIMIT).stream()
                 .map(this::lowStockView)
                 .toList();
     }
@@ -167,7 +166,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     }
 
     private String format(LocalDateTime time) {
-        return time == null ? "" : time.format(TIME);
+        return time == null ? "" : time.format(CommonConstants.DATE_MINUTE_FORMATTER);
     }
 
     private String nullToEmpty(String value) {

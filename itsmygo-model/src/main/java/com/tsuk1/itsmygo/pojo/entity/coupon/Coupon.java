@@ -13,12 +13,6 @@ import java.time.LocalDateTime;
 @TableName("coupons")
 public class Coupon {
 
-    /** 满减：满足门槛后减固定金额 */
-    public static final String TYPE_AMOUNT = "AMOUNT";
-
-    /** 折扣：满足门槛后按折扣率打折，例如 0.70 表示 7 折 */
-    public static final String TYPE_RATE = "RATE";
-
     @TableId(type = IdType.AUTO)
     private Long id;
 

@@ -10,9 +10,10 @@ import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryDrawResult;
 import com.tsuk1.itsmygo.pojo.entity.lottery.LotteryPrize;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryDrawRecordMapper;
 import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeMapper;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.LotteryConstants;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,12 +30,6 @@ import java.util.Set;
  */
 @Service
 public class LotteryPrizePoolService {
-
-    /** 一次 SADD 不要塞太多参数，避免单条 Redis 命令过大 */
-    private static final int SEED_BATCH_SIZE = 500;
-    private static final Duration INIT_LOCK_TTL = Duration.ofSeconds(10);
-    private static final long WAIT_INTERVAL_MILLIS = 50;
-    private static final int MAX_WAIT_ROUNDS = 20;
 
     private final LotteryPrizeMapper prizeMapper;
     private final LotteryDrawRecordMapper drawRecordMapper;
@@ -56,7 +51,7 @@ public class LotteryPrizePoolService {
             return;
         }
 
-        RedisLock.Handle lock = redisStore.tryInitLock(activity.getId(), INIT_LOCK_TTL);
+        RedisLock.Handle lock = redisStore.tryInitLock(activity.getId(), LotteryConstants.INIT_LOCK_TTL);
         if (lock == null) {
             waitForOtherInitializer(activity, prizes);
             return;
@@ -155,8 +150,8 @@ public class LotteryPrizePoolService {
     /** 分批把奖券码写进奖池，避免一次 SADD 参数过多 */
     private void seedInBatches(Activity activity, LotteryPrize prize,
                                List<String> codes, long ttlSeconds) {
-        for (int from = 0; from < codes.size(); from += SEED_BATCH_SIZE) {
-            int to = Math.min(from + SEED_BATCH_SIZE, codes.size());
+        for (int from = 0; from < codes.size(); from += LotteryConstants.SEED_BATCH_SIZE) {
+            int to = Math.min(from + LotteryConstants.SEED_BATCH_SIZE, codes.size());
             redisStore.seedPrizeCodes(activity.getId(), prize.getId(),
                     codes.subList(from, to), ttlSeconds);
         }
@@ -172,7 +167,7 @@ public class LotteryPrizePoolService {
     }
 
     private void waitForOtherInitializer(Activity activity, List<LotteryPrize> prizes) {
-        for (int round = 0; round < MAX_WAIT_ROUNDS; round++) {
+        for (int round = 0; round < LotteryConstants.MAX_WAIT_ROUNDS; round++) {
             sleep();
             if (allInitialized(activity, prizes)) {
                 return;
@@ -188,7 +183,7 @@ public class LotteryPrizePoolService {
 
     private void sleep() {
         try {
-            Thread.sleep(WAIT_INTERVAL_MILLIS);
+            Thread.sleep(CommonConstants.WAIT_INTERVAL_MILLIS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

@@ -133,14 +133,14 @@ MyBatis-Plus 分页插件拆包、`spring-boot-starter-aspectj` 改名。详见 
 itsmygo-app          启动、controller、config、task、aspect、resources、全部测试
                      业务域代码：foundation / commerce / marketing / agent / platform（按包分域）
   └──> itsmygo-model   pojo（entity / dto / vo / 枚举）
-          └──> itsmygo-common  共享内核（Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志 / StorageService）
+          └──> itsmygo-common  共享内核（Result / 异常 / 常量 / Redis 助手 / 锁 / 限流 / 票据 / 日志 / StorageService）
 ```
 
 `app` 依赖 `model` / `common`；`model` 只依赖 `common`；`common` 不依赖任何业务模块。
 
 | Maven 模块 | 职责 | 主要契约 / 边界 |
 |---|---|---|
-| `itsmygo-common` | `Result`、异常、Redis 助手 / 锁、身份快照、事务事件、限流（`common.ratelimit` 注解与工具）、票据、日志、`StorageService`、`@AdminAudit` 注解 | **共享内核**：不依赖任何业务模块 |
+| `itsmygo-common` | `Result`、异常、`common.constants`（值常量，按领域分 `XxxConstants`）、Redis 助手 / 锁、身份快照、事务事件、限流（`common.ratelimit` 注解与工具）、票据、日志、`StorageService`、`@AdminAudit` 注解 | **共享内核**：不依赖任何业务模块 |
 | `itsmygo-model` | 全部 `pojo`（DTO / VO / 实体 / 枚举） | 共享模型；只被依赖，不反向依赖 |
 | `itsmygo-app` | 启动类 `ItsMyGoApplication`、59 个 `controller`、`aspect`（`RateLimitAspect`、`AdminAuditAspect`）、`config`（安全链 / 数据源 / MyBatis / MinIO / 线程池 / Rabbit 拓扑）、`task`（定时扫描与 MQ 消费）、`resources`（`application.yml`、Flyway 迁移、政策种子）、全部测试，以及按业务域分包的业务代码：`auth` / `user` / `address` / `profile` / `rbac` / `merchant` / `notification` / `chat`、`product` / `category` / `cart` / `order` / `aftersale` / `coupon` / `review` / `favorite` / `footprint` / `policy`、`activity` / `lottery` / `checkin`、买小购 gRPC 接入 / 动作草稿 / 订单关注 / 画像 / 知识库与评测代理、`admin` / `report` / `badge`；`src/main/proto/agent.proto` 与 protoc 生成 stub | 接入与装配层 + 全部业务领域；Controller 薄、装配不含业务规则；外部契约以 `proto/agent.proto` 为准；测试全部集中在 app 模块 |
 
@@ -170,6 +170,10 @@ itsmygo-app          启动、controller、config、task、aspect、resources、
   `/internal/agent/orders/query`，不直接 join 对方的表；原端口倒置接口保留，不要绕过。
 - **新代码放对位置**：业务规则进对应领域包（`service.<domain>`），`controller` 只做接入；
   共享 DTO 放 `itsmygo-model`，通用工具放 `itsmygo-common`。
+- **常量统一放 `common.constants`（D66）**：业务值常量（状态字符串、Redis key 前缀 / TTL、分页上限、
+  表头、正则等）按领域放进 `itsmygo-common` 的 `com.tsuk1.itsmygo.common.constants.XxxConstants`，
+  不在实体 / 服务里另建 `static final`；Lua 脚本（`RedisScript`）、`SecureRandom`、gRPC `Metadata.Key`、
+  可变注册表等运行时对象留在原类，不进常量类。
 - **测试与源码同构**：测试包名与被测类一致，全部位于 `itsmygo-app/src/test`。
 
 ### 3.3 核心领域模型与状态机

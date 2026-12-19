@@ -20,6 +20,8 @@ import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductQuestionMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.product.ProductQaService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -33,10 +35,6 @@ import java.util.Set;
 
 @Service
 public class ProductQaServiceImpl implements ProductQaService {
-
-    private static final int VISIBLE = 1;
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final int PREVIEW_ANSWERS = 2;
 
     private final ProductMapper productMapper;
     private final ProductQuestionMapper questionMapper;
@@ -64,7 +62,7 @@ public class ProductQaServiceImpl implements ProductQaService {
         question.setUserId(userId);
         question.setContent(request.content().trim());
         question.setAnswerCount(0);
-        question.setStatus(VISIBLE);
+        question.setStatus(ProductConstants.VISIBLE);
         questionMapper.insert(question);
     }
 
@@ -74,7 +72,7 @@ public class ProductQaServiceImpl implements ProductQaService {
         requireProduct(productId);
         LambdaQueryWrapper<ProductQuestion> query = Wrappers.<ProductQuestion>lambdaQuery()
                 .eq(ProductQuestion::getProductId, productId)
-                .eq(ProductQuestion::getStatus, VISIBLE);
+                .eq(ProductQuestion::getStatus, ProductConstants.VISIBLE);
         if ("unanswered".equals(filter)) {
             query.eq(ProductQuestion::getAnswerCount, 0);
         } else if ("answered".equals(filter)) {
@@ -93,7 +91,7 @@ public class ProductQaServiceImpl implements ProductQaService {
         for (ProductQuestion row : rows) {
             questionIds.add(row.getId());
         }
-        List<ProductAnswer> previews = answerMapper.selectPreviewAnswers(questionIds, PREVIEW_ANSWERS);
+        List<ProductAnswer> previews = answerMapper.selectPreviewAnswers(questionIds, ProductConstants.PREVIEW_ANSWERS);
         // 按 questionId 分组，后面每个问题只取自己的前几条回答
         Map<Long, List<ProductAnswer>> answersByQuestion = new HashMap<>();
         for (ProductAnswer answer : previews) {
@@ -134,14 +132,14 @@ public class ProductQaServiceImpl implements ProductQaService {
     public PageResponse<ProductAnswerView> answers(Long productId, Long questionId,
                                                    int page, int size) {
         ProductQuestion question = requireQuestion(productId, questionId);
-        if (!Integer.valueOf(VISIBLE).equals(question.getStatus())) {
+        if (!Integer.valueOf(ProductConstants.VISIBLE).equals(question.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "提问不存在");
         }
         Page<ProductAnswer> result = answerMapper.selectPage(
                 new Page<>(normalizePage(page), normalizeSize(size)),
                 Wrappers.<ProductAnswer>lambdaQuery()
                         .eq(ProductAnswer::getQuestionId, questionId)
-                        .eq(ProductAnswer::getStatus, VISIBLE)
+                        .eq(ProductAnswer::getStatus, ProductConstants.VISIBLE)
                         .orderByDesc(ProductAnswer::getId));
         List<Long> userIds = new ArrayList<>(result.getRecords().size());
         for (ProductAnswer answer : result.getRecords()) {
@@ -160,7 +158,7 @@ public class ProductQaServiceImpl implements ProductQaService {
     public void answer(Long userId, Long productId, Long questionId,
                        ProductAnswerRequest request) {
         ProductQuestion question = requireQuestion(productId, questionId);
-        if (!Integer.valueOf(VISIBLE).equals(question.getStatus())) {
+        if (!Integer.valueOf(ProductConstants.VISIBLE).equals(question.getStatus())) {
             throw new BizException(ResultCode.NOT_FOUND, "提问不存在");
         }
         if (orderItemMapper.countPurchasedProduct(userId, productId) == 0) {
@@ -170,7 +168,7 @@ public class ProductQaServiceImpl implements ProductQaService {
         answer.setQuestionId(questionId);
         answer.setUserId(userId);
         answer.setContent(request.content().trim());
-        answer.setStatus(VISIBLE);
+        answer.setStatus(ProductConstants.VISIBLE);
         answerMapper.insert(answer);
         if (questionMapper.incrementAnswerCount(questionId) == 0) {
             throw new BizException(ResultCode.NOT_FOUND, "提问不存在");
@@ -225,6 +223,6 @@ public class ProductQaServiceImpl implements ProductQaService {
     }
 
     private int normalizeSize(int size) {
-        return Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+        return Math.max(1, Math.min(size, CommonConstants.MAX_PAGE_SIZE));
     }
 }

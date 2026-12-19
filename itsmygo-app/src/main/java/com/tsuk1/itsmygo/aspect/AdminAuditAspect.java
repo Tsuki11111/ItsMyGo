@@ -3,9 +3,10 @@ package com.tsuk1.itsmygo.aspect;
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.audit.AdminAudit;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 import com.tsuk1.itsmygo.service.admin.AdminAuditService;
+import com.tsuk1.itsmygo.common.constants.AdminConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -23,8 +24,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * 管理端写操作审计。
@@ -37,9 +36,6 @@ import java.util.regex.Pattern;
 @Component
 @Order(0)
 public class AdminAuditAspect {
-
-    private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
-    private static final Pattern NUMERIC_SEGMENT = Pattern.compile("/(\\d+)(?=/|$)");
 
     private final AdminAuditService auditService;
 
@@ -56,7 +52,7 @@ public class AdminAuditAspect {
         }
         HttpServletRequest request = attributes.getRequest();
         String httpMethod = request.getMethod();
-        if (READ_METHODS.contains(httpMethod)) {
+        if (CommonConstants.READ_METHODS.contains(httpMethod)) {
             return joinPoint.proceed();
         }
 
@@ -106,7 +102,7 @@ public class AdminAuditAspect {
             audit.setErrorMessage(failure == null ? "" : truncate(message(failure), 512));
             audit.setIp(truncate(request.getRemoteAddr(), 64));
             audit.setUserAgent(truncate(request.getHeader("User-Agent"), 512));
-            audit.setTraceId(truncate(MDC.get(RequestIdFilter.TRACE_ID), 64));
+            audit.setTraceId(truncate(MDC.get(CommonConstants.TRACE_ID), 64));
             String query = request.getQueryString();
             String detail = joinPoint.getSignature().toShortString() + " | " + request.getMethod()
                     + " " + request.getRequestURI() + (query == null ? "" : "?" + query)
@@ -137,7 +133,7 @@ public class AdminAuditAspect {
 
     private Long targetId(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        var matcher = NUMERIC_SEGMENT.matcher(uri);
+        var matcher = AdminConstants.NUMERIC_SEGMENT.matcher(uri);
         Long id = null;
         while (matcher.find()) {
             try {
@@ -150,7 +146,7 @@ public class AdminAuditAspect {
     }
 
     private String normalizeUri(String uri) {
-        return NUMERIC_SEGMENT.matcher(uri).replaceAll("/{id}");
+        return AdminConstants.NUMERIC_SEGMENT.matcher(uri).replaceAll("/{id}");
     }
 
     private String fallbackTargetType(String uri) {

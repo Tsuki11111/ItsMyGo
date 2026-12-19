@@ -11,6 +11,7 @@ import com.tsuk1.itsmygo.mapper.rbac.PermissionMapper;
 import com.tsuk1.itsmygo.mapper.rbac.RoleMapper;
 import com.tsuk1.itsmygo.mapper.rbac.RolePermissionMapper;
 import com.tsuk1.itsmygo.service.rbac.RbacService;
+import com.tsuk1.itsmygo.common.constants.SecurityConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -25,11 +26,6 @@ import java.util.stream.Collectors;
 /** RBAC 实现：权限码来自 DB，Redis 缓存 60s；关闭开关时管理员拥有全部权限码。 */
 @Service
 public class RbacServiceImpl implements RbacService {
-
-    private static final String PERM_PREFIX = "its-my-go:rbac:perm:";
-    private static final String ROLE_PREFIX = "its-my-go:rbac:roles:";
-    private static final String ALL_KEY = "its-my-go:rbac:all-permissions";
-    private static final Duration TTL = Duration.ofSeconds(60);
 
     private final AdminUserRoleMapper adminUserRoleMapper;
     private final RoleMapper roleMapper;
@@ -65,12 +61,12 @@ public class RbacServiceImpl implements RbacService {
         if (!properties.isEnabled()) {
             return allCodes();
         }
-        String cached = redisTemplate.opsForValue().get(PERM_PREFIX + adminUserId);
+        String cached = redisTemplate.opsForValue().get(SecurityConstants.RBAC_PERM_PREFIX + adminUserId);
         if (cached != null) {
             return split(cached);
         }
         Set<String> codes = computePermissionCodes(adminUserId);
-        redisTemplate.opsForValue().set(PERM_PREFIX + adminUserId, String.join(",", codes), TTL);
+        redisTemplate.opsForValue().set(SecurityConstants.RBAC_PERM_PREFIX + adminUserId, String.join(",", codes), SecurityConstants.RBAC_TTL);
         return codes;
     }
 
@@ -79,14 +75,14 @@ public class RbacServiceImpl implements RbacService {
         if (adminUserId == null) {
             return List.of();
         }
-        String cached = redisTemplate.opsForValue().get(ROLE_PREFIX + adminUserId);
+        String cached = redisTemplate.opsForValue().get(SecurityConstants.RBAC_ROLE_PREFIX + adminUserId);
         if (cached != null) {
             return cached.isEmpty() ? List.of() : Arrays.asList(cached.split(","));
         }
         List<Long> roleIds = roleIds(adminUserId);
         List<String> codes = roleIds.isEmpty() ? List.of()
                 : roleMapper.selectBatchIds(roleIds).stream().map(Role::getCode).toList();
-        redisTemplate.opsForValue().set(ROLE_PREFIX + adminUserId, String.join(",", codes), TTL);
+        redisTemplate.opsForValue().set(SecurityConstants.RBAC_ROLE_PREFIX + adminUserId, String.join(",", codes), SecurityConstants.RBAC_TTL);
         return codes;
     }
 
@@ -95,8 +91,8 @@ public class RbacServiceImpl implements RbacService {
         if (adminUserId == null) {
             return;
         }
-        redisTemplate.delete(PERM_PREFIX + adminUserId);
-        redisTemplate.delete(ROLE_PREFIX + adminUserId);
+        redisTemplate.delete(SecurityConstants.RBAC_PERM_PREFIX + adminUserId);
+        redisTemplate.delete(SecurityConstants.RBAC_ROLE_PREFIX + adminUserId);
     }
 
     private Set<String> computePermissionCodes(Long adminUserId) {
@@ -127,13 +123,13 @@ public class RbacServiceImpl implements RbacService {
     }
 
     private Set<String> allCodes() {
-        String cached = redisTemplate.opsForValue().get(ALL_KEY);
+        String cached = redisTemplate.opsForValue().get(SecurityConstants.RBAC_ALL_KEY);
         if (cached != null) {
             return split(cached);
         }
         Set<String> codes = permissionMapper.selectList(null).stream()
                 .map(Permission::getCode).collect(Collectors.toCollection(LinkedHashSet::new));
-        redisTemplate.opsForValue().set(ALL_KEY, String.join(",", codes), Duration.ofMinutes(5));
+        redisTemplate.opsForValue().set(SecurityConstants.RBAC_ALL_KEY, String.join(",", codes), Duration.ofMinutes(5));
         return codes;
     }
 

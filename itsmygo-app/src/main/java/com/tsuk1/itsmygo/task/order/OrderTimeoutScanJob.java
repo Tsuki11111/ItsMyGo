@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.task.order;
 
-import com.tsuk1.itsmygo.common.RedisCacheHelper;
 import com.tsuk1.itsmygo.common.RedisLock;
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.common.order.OrderTimeoutProperties;
 import com.tsuk1.itsmygo.service.order.OrderService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,8 +25,6 @@ import java.util.UUID;
         havingValue = "true", matchIfMissing = true)
 public class OrderTimeoutScanJob {
 
-    private static final String LOCK_KEY = RedisCacheHelper.key("order-timeout:scan-lock");
-
     private final OrderService orderService;
     private final RedisLock redisLock;
     private final OrderTimeoutProperties properties;
@@ -41,19 +39,19 @@ public class OrderTimeoutScanJob {
 
     @Scheduled(fixedDelayString = "${itsmygo.order-timeout.scan-interval-ms:300000}")
     public void scan() {
-        MDC.put(RequestIdFilter.TRACE_ID,
+        MDC.put(CommonConstants.TRACE_ID,
                 "scan-" + UUID.randomUUID().toString().replace("-", ""));
         try {
             doScan();
         } finally {
-            MDC.remove(RequestIdFilter.TRACE_ID);
+            MDC.remove(CommonConstants.TRACE_ID);
         }
     }
 
     private void doScan() {
         RedisLock.Handle lock;
         try {
-            lock = redisLock.tryLock(LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
+            lock = redisLock.tryLock(OrderConstants.ORDER_TIMEOUT_SCAN_LOCK_KEY, Duration.ofSeconds(properties.scanLockTtlSeconds()));
         } catch (RuntimeException e) {
             log.warn("超时关单扫描抢锁失败，跳过本轮: {}", e.getMessage());
             return;

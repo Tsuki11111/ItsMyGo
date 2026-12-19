@@ -1,10 +1,11 @@
 package com.tsuk1.itsmygo.common.admin;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.pojo.entity.user.UserStatus;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
+import com.tsuk1.itsmygo.common.constants.AdminConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
+import com.tsuk1.itsmygo.common.constants.UserConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -12,8 +13,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-
-import java.util.regex.Pattern;
 
 /**
  * 首次部署引导管理员。
@@ -24,9 +23,6 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 public class AdminBootstrapRunner implements ApplicationRunner {
-
-    private static final Pattern STRONG_PASSWORD =
-            Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$");
 
     private final AdminGovernanceProperties properties;
     private final UserMapper userMapper;
@@ -57,14 +53,14 @@ public class AdminBootstrapRunner implements ApplicationRunner {
             log.warn("BOOTSTRAP_ADMIN_USERNAME 长度需在 3-32 个字符之间，已跳过");
             return;
         }
-        if (!STRONG_PASSWORD.matcher(password).matches()) {
+        if (!AdminConstants.STRONG_PASSWORD_PATTERN.matcher(password).matches()) {
             log.warn("BOOTSTRAP_ADMIN_PASSWORD 至少 8 位且必须同时包含字母和数字，已跳过");
             return;
         }
 
         Long activeAdmins = userMapper.selectCount(Wrappers.<User>lambdaQuery()
-                .eq(User::getRole, Roles.ADMIN)
-                .eq(User::getStatus, UserStatus.ACTIVE));
+                .eq(User::getRole, RoleConstants.ADMIN)
+                .eq(User::getStatus, UserConstants.ACTIVE));
         if (activeAdmins != null && activeAdmins > 0) {
             log.info("库中已有 {} 个活跃管理员，跳过 bootstrap", activeAdmins);
             return;
@@ -84,8 +80,8 @@ public class AdminBootstrapRunner implements ApplicationRunner {
         admin.setNickname(username);
         admin.setPhone("");
         admin.setAvatar("");
-        admin.setStatus(UserStatus.ACTIVE);
-        admin.setRole(Roles.ADMIN);
+        admin.setStatus(UserConstants.ACTIVE);
+        admin.setRole(RoleConstants.ADMIN);
         try {
             userMapper.insert(admin);
             log.info("已创建 bootstrap 管理员：{}，请登录后立即修改初始密码", username);

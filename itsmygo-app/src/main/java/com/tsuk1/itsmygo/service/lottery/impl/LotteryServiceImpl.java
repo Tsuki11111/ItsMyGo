@@ -29,6 +29,7 @@ import com.tsuk1.itsmygo.mapper.lottery.LotteryPrizeMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
 import com.tsuk1.itsmygo.service.lottery.LotteryChanceService;
 import com.tsuk1.itsmygo.service.lottery.LotteryService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -60,8 +61,6 @@ import java.util.concurrent.ThreadLocalRandom;
 @Slf4j
 @Service
 public class LotteryServiceImpl implements LotteryService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final ActivityMapper activityMapper;
     private final LotteryPrizeMapper prizeMapper;
@@ -219,7 +218,7 @@ public class LotteryServiceImpl implements LotteryService {
     @Override
     public PageResponse<LotteryPrizeRecordView> myPrizes(Long userId, int page, int size) {
         int safePage = Math.max(1, page);
-        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        int safeSize = Math.min(Math.max(1, size), CommonConstants.MAX_PAGE_SIZE);
         Page<LotteryDrawRecord> result = drawRecordMapper.selectPage(
                 new Page<>(safePage, safeSize),
                 Wrappers.<LotteryDrawRecord>lambdaQuery()

@@ -1,6 +1,7 @@
 package com.tsuk1.itsmygo.common.order;
 
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -19,16 +20,16 @@ public class RabbitMqOrderTimeoutSender implements OrderTimeoutSender {
     @Override
     public void send(long orderId, String orderNo) {
         try {
-            String traceId = MDC.get(RequestIdFilter.TRACE_ID);
+            String traceId = MDC.get(CommonConstants.TRACE_ID);
             rabbitTemplate.convertAndSend(
-                    OrderTimeoutRabbitTopology.EXCHANGE,
-                    OrderTimeoutRabbitTopology.DELAY_ROUTING_KEY,
+                    OrderConstants.ORDER_TIMEOUT_EXCHANGE,
+                    OrderConstants.ORDER_TIMEOUT_DELAY_ROUTING_KEY,
                     String.valueOf(orderId),
                     message -> {
                         message.getMessageProperties().setMessageId(orderNo);
                         if (StringUtils.hasText(traceId)) {
                             message.getMessageProperties().setHeader(
-                                    RequestIdFilter.TRACE_HEADER, traceId);
+                                    CommonConstants.TRACE_HEADER, traceId);
                         }
                         return message;
                     });

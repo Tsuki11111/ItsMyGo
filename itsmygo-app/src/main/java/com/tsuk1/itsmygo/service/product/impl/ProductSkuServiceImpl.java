@@ -17,6 +17,7 @@ import com.tsuk1.itsmygo.mapper.product.ProductSpecValueMapper;
 import com.tsuk1.itsmygo.service.product.ProductSkuService;
 import com.tsuk1.itsmygo.service.product.StockService;
 import com.tsuk1.itsmygo.service.common.StorageService;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +45,6 @@ import java.util.Set;
 @Slf4j
 @Service
 public class ProductSkuServiceImpl implements ProductSkuService {
-
-    /** 三组已经能盖住绝大多数实物商品（款式 / 颜色 / 尺寸） */
-    private static final int MAX_SPECS = 3;
-    private static final int MAX_VALUES_PER_SPEC = 20;
-    private static final int MAX_SKUS = 100;
 
     private final ProductMapper productMapper;
     private final ProductSpecMapper specMapper;
@@ -356,17 +352,17 @@ public class ProductSkuServiceImpl implements ProductSkuService {
     // ── 校验 ──
 
     private void validateShape(SkuSaveRequest request) {
-        if (request.specs().size() > MAX_SPECS) {
-            throw new BizException(ResultCode.BAD_REQUEST, "规格最多 " + MAX_SPECS + " 组");
+        if (request.specs().size() > ProductConstants.MAX_SPECS) {
+            throw new BizException(ResultCode.BAD_REQUEST, "规格最多 " + ProductConstants.MAX_SPECS + " 组");
         }
         for (SkuSaveRequest.SpecPayload spec : request.specs()) {
-            if (spec.values().size() > MAX_VALUES_PER_SPEC) {
+            if (spec.values().size() > ProductConstants.MAX_VALUES_PER_SPEC) {
                 throw new BizException(ResultCode.BAD_REQUEST,
-                        "每组规格最多 " + MAX_VALUES_PER_SPEC + " 个值");
+                        "每组规格最多 " + ProductConstants.MAX_VALUES_PER_SPEC + " 个值");
             }
         }
-        if (request.skus().size() > MAX_SKUS) {
-            throw new BizException(ResultCode.BAD_REQUEST, "SKU 最多 " + MAX_SKUS + " 条");
+        if (request.skus().size() > ProductConstants.MAX_SKUS) {
+            throw new BizException(ResultCode.BAD_REQUEST, "SKU 最多 " + ProductConstants.MAX_SKUS + " 条");
         }
         if (request.specs().isEmpty() && request.skus().size() > 1) {
             throw new BizException(ResultCode.BAD_REQUEST, "没有规格的商品只能有一个 SKU");

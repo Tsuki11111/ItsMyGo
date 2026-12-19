@@ -1,24 +1,24 @@
 package com.tsuk1.itsmygo.service.admin.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tsuk1.itsmygo.common.Roles;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.TransactionCallbacks;
 import com.tsuk1.itsmygo.common.admin.AdminGovernanceProperties;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
 import com.tsuk1.itsmygo.pojo.vo.admin.AdminInvitationView;
 import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
 import com.tsuk1.itsmygo.pojo.entity.admin.AdminInvitation;
-import com.tsuk1.itsmygo.pojo.entity.admin.AdminInvitationStatus;
 import com.tsuk1.itsmygo.pojo.entity.user.User;
-import com.tsuk1.itsmygo.pojo.entity.user.UserStatus;
 import com.tsuk1.itsmygo.mapper.admin.AdminInvitationMapper;
 import com.tsuk1.itsmygo.mapper.user.UserMapper;
 import com.tsuk1.itsmygo.service.auth.AuthIdentityService;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.admin.AdminAuditService;
 import com.tsuk1.itsmygo.service.admin.AdminInvitationService;
+import com.tsuk1.itsmygo.common.constants.AdminConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
+import com.tsuk1.itsmygo.common.constants.UserConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -51,7 +51,6 @@ import java.util.Set;
 public class AdminInvitationServiceImpl implements AdminInvitationService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int LIST_LIMIT = 200;
 
     private final AdminInvitationMapper invitationMapper;
     private final UserMapper userMapper;
@@ -83,10 +82,10 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         if (target == null) {
             throw new BizException(ResultCode.NOT_FOUND, "用户不存在");
         }
-        if (!Roles.CUSTOMER.equals(target.getRole())) {
+        if (!RoleConstants.CUSTOMER.equals(target.getRole())) {
             throw new BizException(ResultCode.BAD_REQUEST, "只能邀请普通顾客账号");
         }
-        if (!Integer.valueOf(UserStatus.ACTIVE).equals(target.getStatus())) {
+        if (!Integer.valueOf(UserConstants.ACTIVE).equals(target.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该用户已被禁用");
         }
 
@@ -94,7 +93,7 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         Long active = invitationMapper.selectCount(Wrappers.<AdminInvitation>lambdaQuery()
                 .eq(AdminInvitation::getTargetUserId, target.getId())
                 .in(AdminInvitation::getStatus,
-                        AdminInvitationStatus.PENDING_APPROVAL, AdminInvitationStatus.APPROVED));
+                        AdminConstants.PENDING_APPROVAL, AdminConstants.APPROVED));
         if (active != null && active > 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "该用户已有待处理的管理员邀请");
         }
@@ -104,7 +103,7 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         invitation.setTokenHash(hashToken(rawToken));
         invitation.setTargetUserId(target.getId());
         invitation.setInvitedBy(actor.id());
-        invitation.setStatus(AdminInvitationStatus.PENDING_APPROVAL);
+        invitation.setStatus(AdminConstants.PENDING_APPROVAL);
         invitation.setExpiresAt(LocalDateTime.now()
                 .plusHours(properties.inviteExpiryHours()));
         invitationMapper.insert(invitation);
@@ -119,7 +118,7 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
                 Wrappers.<AdminInvitation>lambdaQuery()
                         .eq(StringUtils.hasText(status), AdminInvitation::getStatus, status)
                         .orderByDesc(AdminInvitation::getId)
-                        .last("LIMIT " + LIST_LIMIT));
+                        .last("LIMIT " + AdminConstants.LIST_LIMIT));
         boolean changed = false;
         for (AdminInvitation invitation : invitations) {
             if (expireIfNeeded(invitation)) {
@@ -131,7 +130,7 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
             invitations = invitationMapper.selectList(Wrappers.<AdminInvitation>lambdaQuery()
                     .eq(StringUtils.hasText(status), AdminInvitation::getStatus, status)
                     .orderByDesc(AdminInvitation::getId)
-                    .last("LIMIT " + LIST_LIMIT));
+                    .last("LIMIT " + AdminConstants.LIST_LIMIT));
         }
         Map<Long, User> users = usersOf(invitations);
         return invitations.stream().map(item -> toView(item, users, null)).toList();
@@ -144,13 +143,13 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         if (expireIfNeeded(invitation)) {
             throw new BizException(ResultCode.BAD_REQUEST, "邀请已过期");
         }
-        if (!AdminInvitationStatus.PENDING_APPROVAL.equals(invitation.getStatus())) {
+        if (!AdminConstants.PENDING_APPROVAL.equals(invitation.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "邀请不在待批准状态");
         }
         if (actor.id().equals(invitation.getInvitedBy())) {
             throw new BizException(ResultCode.BAD_REQUEST, "需要另一位管理员批准");
         }
-        invitation.setStatus(AdminInvitationStatus.APPROVED);
+        invitation.setStatus(AdminConstants.APPROVED);
         invitation.setApprovedBy(actor.id());
         invitation.setApprovedAt(LocalDateTime.now());
         invitationMapper.updateById(invitation);
@@ -161,11 +160,11 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
     @Transactional
     public AdminInvitationView revoke(CurrentUser actor, Long id) {
         AdminInvitation invitation = require(id);
-        if (!AdminInvitationStatus.PENDING_APPROVAL.equals(invitation.getStatus())
-                && !AdminInvitationStatus.APPROVED.equals(invitation.getStatus())) {
+        if (!AdminConstants.PENDING_APPROVAL.equals(invitation.getStatus())
+                && !AdminConstants.APPROVED.equals(invitation.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "该邀请不能撤回");
         }
-        invitation.setStatus(AdminInvitationStatus.REVOKED);
+        invitation.setStatus(AdminConstants.REVOKED);
         invitationMapper.updateById(invitation);
         return toView(invitation, usersOf(invitation), null);
     }
@@ -187,21 +186,21 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         if (expireIfNeeded(invitation)) {
             throw new BizException(ResultCode.BAD_REQUEST, "邀请已过期");
         }
-        if (AdminInvitationStatus.PENDING_APPROVAL.equals(invitation.getStatus())) {
+        if (AdminConstants.PENDING_APPROVAL.equals(invitation.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "邀请尚未批准");
         }
-        if (!AdminInvitationStatus.APPROVED.equals(invitation.getStatus())) {
+        if (!AdminConstants.APPROVED.equals(invitation.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "邀请已失效");
         }
 
         User target = userMapper.selectById(user.id());
-        if (target == null || !Integer.valueOf(UserStatus.ACTIVE).equals(target.getStatus())) {
+        if (target == null || !Integer.valueOf(UserConstants.ACTIVE).equals(target.getStatus())) {
             throw new BizException(ResultCode.BAD_REQUEST, "账号不可用");
         }
-        target.setRole(Roles.ADMIN);
+        target.setRole(RoleConstants.ADMIN);
         userMapper.updateById(target);
 
-        invitation.setStatus(AdminInvitationStatus.ACCEPTED);
+        invitation.setStatus(AdminConstants.ACCEPTED);
         invitation.setAcceptedAt(LocalDateTime.now());
         invitationMapper.updateById(invitation);
 
@@ -226,15 +225,15 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
                 Wrappers.<AdminInvitation>lambdaQuery()
                         .eq(AdminInvitation::getTargetUserId, targetUserId)
                         .in(AdminInvitation::getStatus,
-                                AdminInvitationStatus.PENDING_APPROVAL, AdminInvitationStatus.APPROVED));
+                                AdminConstants.PENDING_APPROVAL, AdminConstants.APPROVED));
         for (AdminInvitation invitation : stale) {
             expireIfNeeded(invitation);
         }
     }
 
     private boolean expireIfNeeded(AdminInvitation invitation) {
-        if (!AdminInvitationStatus.PENDING_APPROVAL.equals(invitation.getStatus())
-                && !AdminInvitationStatus.APPROVED.equals(invitation.getStatus())) {
+        if (!AdminConstants.PENDING_APPROVAL.equals(invitation.getStatus())
+                && !AdminConstants.APPROVED.equals(invitation.getStatus())) {
             return false;
         }
         if (invitation.getExpiresAt() == null
@@ -243,9 +242,9 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
         }
         AdminInvitation update = new AdminInvitation();
         update.setId(invitation.getId());
-        update.setStatus(AdminInvitationStatus.EXPIRED);
+        update.setStatus(AdminConstants.EXPIRED);
         invitationMapper.updateById(update);
-        invitation.setStatus(AdminInvitationStatus.EXPIRED);
+        invitation.setStatus(AdminConstants.EXPIRED);
         return true;
     }
 
@@ -327,7 +326,7 @@ public class AdminInvitationServiceImpl implements AdminInvitationService {
             audit.setSummary("接受管理员邀请");
             audit.setResult("SUCCESS");
             audit.setErrorMessage("");
-            audit.setTraceId(MDC.get(RequestIdFilter.TRACE_ID));
+            audit.setTraceId(MDC.get(CommonConstants.TRACE_ID));
             ServletRequestAttributes attributes =
                     (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
             if (attributes != null) {

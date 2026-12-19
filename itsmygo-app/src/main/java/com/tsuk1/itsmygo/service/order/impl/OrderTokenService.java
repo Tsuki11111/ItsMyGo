@@ -2,10 +2,10 @@ package com.tsuk1.itsmygo.service.order.impl;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.util.UUID;
 
 /**
@@ -17,9 +17,6 @@ import java.util.UUID;
 @Component
 public class OrderTokenService {
 
-    private static final String TOKEN_PREFIX = "its-my-go:order-token:";
-    private static final Duration TOKEN_TTL = Duration.ofMinutes(10);
-
     private final StringRedisTemplate redisTemplate;
 
     public OrderTokenService(StringRedisTemplate redisTemplate) {
@@ -29,7 +26,7 @@ public class OrderTokenService {
     /** 发一个新令牌并返回给前端 */
     public String issue(Long userId) {
         String token = UUID.randomUUID().toString().replace("-", "");
-        redisTemplate.opsForValue().set(tokenKey(userId, token), "1", TOKEN_TTL);
+        redisTemplate.opsForValue().set(tokenKey(userId, token), "1", OrderConstants.TOKEN_TTL);
         return token;
     }
 
@@ -46,10 +43,10 @@ public class OrderTokenService {
 
     /** 业务失败时把令牌还回去，让用户可以修正后重试（比如库存不足改数量） */
     public void restore(Long userId, String token) {
-        redisTemplate.opsForValue().set(tokenKey(userId, token), "1", TOKEN_TTL);
+        redisTemplate.opsForValue().set(tokenKey(userId, token), "1", OrderConstants.TOKEN_TTL);
     }
 
     private String tokenKey(Long userId, String token) {
-        return TOKEN_PREFIX + userId + ":" + token;
+        return OrderConstants.TOKEN_PREFIX + userId + ":" + token;
     }
 }

@@ -1,6 +1,6 @@
 package com.tsuk1.itsmygo.common.identity;
 
-import com.tsuk1.itsmygo.common.Roles;
+import com.tsuk1.itsmygo.common.constants.RoleConstants;
 
 /** 当前登录用户，由 JWT 解析 + 数据库授权快照组装，挂在 SecurityContext 的 principal 上 */
 public record CurrentUser(Long id, String username, String role, Long merchantId) {
@@ -11,10 +11,10 @@ public record CurrentUser(Long id, String username, String role, Long merchantId
     }
 
     public boolean isAdmin() {
-        return Roles.ADMIN.equals(role);
+        return RoleConstants.ADMIN.equals(role);
     }
 
     public boolean isMerchant() {
-        return Roles.MERCHANT.equals(role) && merchantId != null;
+        return RoleConstants.MERCHANT.equals(role) && merchantId != null;
     }
 }

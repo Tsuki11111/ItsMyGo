@@ -4,6 +4,7 @@ import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
 import com.tsuk1.itsmygo.pojo.dto.report.ExportFormat;
 import com.tsuk1.itsmygo.pojo.dto.report.ReportData;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -17,8 +18,6 @@ import java.util.List;
  */
 @Component
 public class ExcelReportExporter implements ReportExporter {
-
-    private static final int SHEET_NAME_MAX = 31;
 
     @Override
     public ExportFormat format() {
@@ -41,6 +40,6 @@ public class ExcelReportExporter implements ReportExporter {
         if (title == null || title.isBlank()) {
             return "报表";
         }
-        return title.length() > SHEET_NAME_MAX ? title.substring(0, SHEET_NAME_MAX) : title;
+        return title.length() > ReportConstants.SHEET_NAME_MAX ? title.substring(0, ReportConstants.SHEET_NAME_MAX) : title;
     }
 }

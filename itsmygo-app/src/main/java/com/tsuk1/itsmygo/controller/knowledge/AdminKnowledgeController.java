@@ -6,12 +6,12 @@ import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.agent.KnowledgeImportClient;
 import com.tsuk1.itsmygo.common.audit.AdminAudit;
 import com.tsuk1.itsmygo.common.exception.BizException;
-import com.tsuk1.itsmygo.common.policy.PlatformPolicyParser;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;
 import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeDocumentList;
 import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeTaskStatus;
 import com.tsuk1.itsmygo.pojo.dto.knowledge.KnowledgeUploadResult;
 import com.tsuk1.itsmygo.service.policy.PlatformPolicyService;
+import com.tsuk1.itsmygo.common.constants.PolicyConstants;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,7 +70,7 @@ public class AdminKnowledgeController {
             if (key.isBlank()) {
                 key = name.substring(0, name.lastIndexOf('.')).toLowerCase(Locale.ROOT);
             }
-            if (!PlatformPolicyParser.POLICY_KEYS.contains(key)) {
+            if (!PolicyConstants.POLICY_KEYS.contains(key)) {
                 throw new BizException(ResultCode.BAD_REQUEST,
                         "政策标识必须是 terms/privacy/refund/merchant：" + key);
             }

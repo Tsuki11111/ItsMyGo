@@ -17,6 +17,9 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.report.MerchantStatsMapper;
 import com.tsuk1.itsmygo.mapper.order.OrderMapper;
 import com.tsuk1.itsmygo.service.report.MerchantStatsService;
+import com.tsuk1.itsmygo.common.constants.MerchantConstants;
+import com.tsuk1.itsmygo.common.constants.ProductConstants;
+import com.tsuk1.itsmygo.common.constants.ReportConstants;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -36,11 +39,6 @@ import java.util.stream.IntStream;
  */
 @Service
 public class MerchantStatsServiceImpl implements MerchantStatsService {
-
-    private static final int LOW_STOCK_THRESHOLD = 10;
-    private static final int LOW_STOCK_LIMIT = 6;
-    private static final int TOP_PRODUCT_LIMIT = 5;
-    private static final int RECENT_ORDER_LIMIT = 5;
 
     private final MerchantStatsMapper statsMapper;
     private final MerchantMapper merchantMapper;
@@ -66,7 +64,7 @@ public class MerchantStatsServiceImpl implements MerchantStatsService {
         LocalDateTime start30 = today.minusDays(29).atStartOfDay();
 
         MerchantStatsSummary summary = statsMapper.summary(merchantId, start30, todayStart, end);
-        AdminMerchantInventoryRow inventory = statsMapper.inventory(merchantId, LOW_STOCK_THRESHOLD);
+        AdminMerchantInventoryRow inventory = statsMapper.inventory(merchantId, ProductConstants.LOW_STOCK_THRESHOLD);
 
         return new MerchantDashboardView(
                 nullToEmpty(merchant.getName()),
@@ -104,7 +102,7 @@ public class MerchantStatsServiceImpl implements MerchantStatsService {
     }
 
     private List<MerchantDashboardView.TopProduct> topProducts(Long merchantId) {
-        return statsMapper.topProducts(merchantId, TOP_PRODUCT_LIMIT).stream()
+        return statsMapper.topProducts(merchantId, MerchantConstants.TOP_PRODUCT_LIMIT).stream()
                 .map(row -> new MerchantDashboardView.TopProduct(
                         row.getProductId(), nullToEmpty(row.getName()),
                         nullToEmpty(row.getImage()), money(row.getPrice()),
@@ -114,7 +112,7 @@ public class MerchantStatsServiceImpl implements MerchantStatsService {
     }
 
     private List<MerchantDashboardView.LowStock> lowStock(Long merchantId) {
-        return statsMapper.lowStock(merchantId, LOW_STOCK_THRESHOLD, LOW_STOCK_LIMIT).stream()
+        return statsMapper.lowStock(merchantId, ProductConstants.LOW_STOCK_THRESHOLD, ReportConstants.LOW_STOCK_LIMIT).stream()
                 .map(row -> new MerchantDashboardView.LowStock(
                         row.getProductId(), nullToEmpty(row.getProductName()),
                         nullToEmpty(row.getImage()), row.getSkuId(),
@@ -127,7 +125,7 @@ public class MerchantStatsServiceImpl implements MerchantStatsService {
         return orderMapper.selectList(Wrappers.<Order>lambdaQuery()
                         .eq(Order::getMerchantId, merchantId)
                         .orderByDesc(Order::getId)
-                        .last("LIMIT " + RECENT_ORDER_LIMIT)).stream()
+                        .last("LIMIT " + MerchantConstants.RECENT_ORDER_LIMIT)).stream()
                 .map(order -> new MerchantDashboardView.RecentOrder(
                         order.getId(), nullToEmpty(order.getOrderNo()),
                         money(order.getTotalAmount()), nullToEmpty(order.getStatus()),

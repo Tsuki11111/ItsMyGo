@@ -24,7 +24,7 @@ public class AdminInvitation {
 
     private Long approvedBy;
 
-    /** 见 {@link AdminInvitationStatus} */
+    /** 见 {@link com.tsuk1.itsmygo.common.constants.AdminConstants} */
     private String status;
 
     private LocalDateTime expiresAt;

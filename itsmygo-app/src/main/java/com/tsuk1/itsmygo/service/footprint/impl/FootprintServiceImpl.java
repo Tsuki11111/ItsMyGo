@@ -13,6 +13,8 @@ import com.tsuk1.itsmygo.mapper.merchant.MerchantMapper;
 import com.tsuk1.itsmygo.mapper.product.ProductMapper;
 import com.tsuk1.itsmygo.mapper.footprint.UserFootprintMapper;
 import com.tsuk1.itsmygo.service.footprint.FootprintService;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
+import com.tsuk1.itsmygo.common.constants.FootprintConstants;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -23,12 +25,6 @@ import java.util.stream.Collectors;
 
 @Service
 public class FootprintServiceImpl implements FootprintService {
-
-    private static final int MAX_PAGE_SIZE = 100;
-    /** 每个用户最多保留多少条足迹 */
-    private static final int KEEP = 100;
-    /** 超过这个数才清理，避免每次浏览都全表扫该用户的行 */
-    private static final int TRIM_THRESHOLD = KEEP + 10;
 
     private final UserFootprintMapper footprintMapper;
     private final ProductMapper productMapper;
@@ -47,8 +43,8 @@ public class FootprintServiceImpl implements FootprintService {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在");
         }
         footprintMapper.upsert(userId, productId);
-        if (footprintMapper.countByUser(userId) > TRIM_THRESHOLD) {
-            footprintMapper.trimToLatest(userId, KEEP);
+        if (footprintMapper.countByUser(userId) > FootprintConstants.TRIM_THRESHOLD) {
+            footprintMapper.trimToLatest(userId, FootprintConstants.KEEP);
         }
     }
 
@@ -102,6 +98,6 @@ public class FootprintServiceImpl implements FootprintService {
     }
 
     private int normalizeSize(int size) {
-        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return Math.min(Math.max(size, 1), CommonConstants.MAX_PAGE_SIZE);
     }
 }

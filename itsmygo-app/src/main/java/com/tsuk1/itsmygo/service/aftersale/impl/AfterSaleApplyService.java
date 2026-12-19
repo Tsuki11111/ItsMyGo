@@ -17,6 +17,8 @@ import com.tsuk1.itsmygo.pojo.entity.order.Order;
 import com.tsuk1.itsmygo.pojo.entity.order.OrderItem;
 import com.tsuk1.itsmygo.pojo.vo.aftersale.AfterSaleView;
 import com.tsuk1.itsmygo.service.notification.NotificationService;
+import com.tsuk1.itsmygo.common.constants.OrderConstants;
+import com.tsuk1.itsmygo.common.constants.AfterSaleConstants;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -177,14 +179,14 @@ public class AfterSaleApplyService {
 
     /** 申请售后允许的订单状态；AFTER_SALE 表示同一订单继续申请其他订单项 */
     private boolean canApplyAfterSale(String status) {
-        return OrderStatusValue.isRefundable(status) || OrderStatusValue.AFTER_SALE.equals(status);
+        return OrderConstants.isRefundable(status) || OrderConstants.AFTER_SALE.equals(status);
     }
 
     /** 退货退款要求订单实际已发货或已完成；AFTER_SALE 是售后期间的订单状态，底层仍是已发货 */
     private boolean isShippedOrAfterSale(String status) {
-        return OrderStatusValue.SHIPPED.equals(status)
-                || OrderStatusValue.COMPLETED.equals(status)
-                || OrderStatusValue.AFTER_SALE.equals(status);
+        return OrderConstants.SHIPPED.equals(status)
+                || OrderConstants.COMPLETED.equals(status)
+                || OrderConstants.AFTER_SALE.equals(status);
     }
 
     private String writeImages(List<String> images) {

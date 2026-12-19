@@ -1,6 +1,8 @@
 package com.tsuk1.itsmygo.common.cart;
 
 import com.tsuk1.itsmygo.common.RedisLock;
+import com.tsuk1.itsmygo.common.constants.CartConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -32,16 +34,6 @@ import java.util.function.Supplier;
 @Slf4j
 @Component
 public class CartCountCache {
-
-    private static final String KEY_PREFIX = "its-my-go:cart:count:";
-    private static final String FIELD_COUNT = "count";
-    private static final String FIELD_BUILT_AT = "builtAt";
-    private static final String SKU_FIELD_PREFIX = "sku:";
-
-    /** 加载锁的存活时间：只防「持有者崩了导致死锁」，要远小于一次业务耗时 */
-    private static final Duration LOAD_LOCK_TTL = Duration.ofSeconds(5);
-    private static final long WAIT_INTERVAL_MILLIS = 50;
-    private static final int MAX_WAIT_ROUNDS = 10;
 
     /**
      * 整份重建放在一个 Lua 里原子执行。
@@ -93,7 +85,7 @@ public class CartCountCache {
                 return cached;
             }
 
-            lock = redisLock.tryLock(lockKey, LOAD_LOCK_TTL);
+            lock = redisLock.tryLock(lockKey, CommonConstants.LOAD_LOCK_TTL);
             if (lock != null) {
                 // 双重检查：抢锁期间别人可能已经重建好了
                 Long again = readCount(key);
@@ -105,7 +97,7 @@ public class CartCountCache {
                 return snapshot.count();
             }
 
-            for (int round = 0; round < MAX_WAIT_ROUNDS; round++) {
+            for (int round = 0; round < CommonConstants.MAX_WAIT_ROUNDS; round++) {
                 sleep();
                 Long loaded = readCount(key);
                 if (loaded != null) {
@@ -136,7 +128,7 @@ public class CartCountCache {
     }
 
     private Long readCount(String key) {
-        Object value = redisTemplate.opsForHash().get(key, FIELD_COUNT);
+        Object value = redisTemplate.opsForHash().get(key, CartConstants.FIELD_COUNT);
         if (value == null) {
             return null;
         }
@@ -157,7 +149,7 @@ public class CartCountCache {
         args.add(String.valueOf(snapshot.count()));
         args.add(String.valueOf(System.currentTimeMillis()));
         for (Map.Entry<Long, Integer> entry : snapshot.skuQuantities().entrySet()) {
-            args.add(SKU_FIELD_PREFIX + entry.getKey());
+            args.add(CartConstants.SKU_FIELD_PREFIX + entry.getKey());
             args.add(String.valueOf(entry.getValue()));
         }
         args.add(String.valueOf(ttlWithJitter().toSeconds()));
@@ -173,12 +165,12 @@ public class CartCountCache {
     }
 
     private String key(Long userId) {
-        return KEY_PREFIX + userId;
+        return CartConstants.KEY_PREFIX + userId;
     }
 
     private void sleep() {
         try {
-            Thread.sleep(WAIT_INTERVAL_MILLIS);
+            Thread.sleep(CommonConstants.WAIT_INTERVAL_MILLIS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

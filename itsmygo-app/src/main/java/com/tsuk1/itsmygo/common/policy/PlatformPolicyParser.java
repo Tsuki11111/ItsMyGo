@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.common.policy;
 
+import com.tsuk1.itsmygo.common.constants.PolicyConstants;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 平台政策 Markdown 解析：H1 作标题，## / ### 作章节。
@@ -15,10 +15,6 @@ import java.util.regex.Pattern;
  * 种子导入与后台上传必须走同一份实现。</p>
  */
 public final class PlatformPolicyParser {
-
-    public static final Set<String> POLICY_KEYS = Set.of("terms", "privacy", "refund", "merchant");
-
-    private static final Pattern HEADING = Pattern.compile("^(#{2,3})\\s+(.+?)\\s*$");
 
     /** 文件名与展示用元信息；标题优先取 Markdown 第一行 # 标题。 */
     private static final Map<String, PolicyMeta> META = new LinkedHashMap<>();
@@ -51,7 +47,7 @@ public final class PlatformPolicyParser {
                 }
                 continue;
             }
-            Matcher matcher = HEADING.matcher(line);
+            Matcher matcher = PolicyConstants.HEADING_PATTERN.matcher(line);
             if (matcher.matches()) {
                 flush(sections, heading, body);
                 heading = matcher.group(2).trim();

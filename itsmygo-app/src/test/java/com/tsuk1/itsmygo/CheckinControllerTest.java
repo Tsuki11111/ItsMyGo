@@ -10,10 +10,17 @@ import com.tsuk1.itsmygo.mapper.checkin.CheckinChestMapper;
 import com.tsuk1.itsmygo.mapper.checkin.CheckinRecordMapper;
 import com.tsuk1.itsmygo.mapper.coupon.CouponMapper;
 import com.tsuk1.itsmygo.mapper.coupon.UserCouponMapper;
+import com.tsuk1.itsmygo.common.constants.CouponConstants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -21,13 +28,6 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 签到：每日一次、能量规则、Redis 位图、宝箱领取与管理端配置 */
 class CheckinControllerTest extends ApiTestBase {
@@ -146,7 +146,7 @@ class CheckinControllerTest extends ApiTestBase {
 
         assertThat(userCouponMapper.selectCount(Wrappers.<UserCoupon>lambdaQuery()
                 .eq(UserCoupon::getUserId, userId)
-                .eq(UserCoupon::getSource, UserCoupon.SOURCE_CHECKIN))).isEqualTo(1);
+                .eq(UserCoupon::getSource, CouponConstants.SOURCE_CHECKIN))).isEqualTo(1);
 
         mockMvc.perform(post("/api/checkin/chests/" + chestId(1) + "/open")
                         .header("Authorization", bearer(customer)))

@@ -20,6 +20,7 @@ import com.tsuk1.itsmygo.service.auth.AuthIdentityService;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.service.chat.ChatService;
 import com.tsuk1.itsmygo.service.common.StorageService;
+import com.tsuk1.itsmygo.common.constants.ChatConstants;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -126,7 +127,7 @@ public class ChatController {
 
         SseEmitter emitter = registry.register(identity);
         ChatUnreadView unread = chatService.unread(identity);
-        registry.sendToUser(identity.id(), ChatEvent.CONNECTED,
+        registry.sendToUser(identity.id(), ChatConstants.CONNECTED,
                 new ChatEvent.Connected(identity.id(), unread.customerUnread(), unread.merchantUnread()));
         return emitter;
     }

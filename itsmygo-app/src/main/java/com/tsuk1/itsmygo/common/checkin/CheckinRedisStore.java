@@ -1,5 +1,7 @@
 package com.tsuk1.itsmygo.common.checkin;
 
+import com.tsuk1.itsmygo.common.constants.CheckinConstants;
+import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -9,7 +11,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,10 +26,6 @@ import java.util.List;
  */
 @Component
 public class CheckinRedisStore {
-
-    private static final String PREFIX = "its-my-go:checkin:";
-
-    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyyMM");
 
     /** 写入一个或多个 bit，然后统一刷新 TTL。ARGV[1] = TTL 秒，ARGV[2..] = bit 偏移量 */
     private static final RedisScript<Long> MARK_WITH_TTL = new DefaultRedisScript<>("""
@@ -111,6 +108,6 @@ public class CheckinRedisStore {
     }
 
     private String key(Long userId, YearMonth month) {
-        return PREFIX + MONTH_FORMAT.format(month) + ":" + userId;
+        return CheckinConstants.KEY_PREFIX + CommonConstants.MONTH_FORMATTER.format(month) + ":" + userId;
     }
 }
