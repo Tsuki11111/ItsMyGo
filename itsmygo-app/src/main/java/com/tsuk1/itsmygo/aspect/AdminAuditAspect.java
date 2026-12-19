@@ -1,11 +1,11 @@
-package com.tsuk1.itsmygo.common.aspect;
+package com.tsuk1.itsmygo.aspect;
 
 import com.tsuk1.itsmygo.common.Result;
 import com.tsuk1.itsmygo.common.audit.AdminAudit;
-import com.tsuk1.itsmygo.common.audit.AdminAuditRecord;
-import com.tsuk1.itsmygo.common.audit.AdminAuditRecorder;
 import com.tsuk1.itsmygo.common.identity.CurrentUser;
 import com.tsuk1.itsmygo.common.logging.RequestIdFilter;
+import com.tsuk1.itsmygo.pojo.entity.admin.AdminAuditLog;
+import com.tsuk1.itsmygo.service.admin.AdminAuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -41,15 +41,13 @@ public class AdminAuditAspect {
     private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
     private static final Pattern NUMERIC_SEGMENT = Pattern.compile("/(\\d+)(?=/|$)");
 
-    private final AdminAuditRecorder auditRecorder;
+    private final AdminAuditService auditService;
 
-    public AdminAuditAspect(AdminAuditRecorder auditRecorder) {
-        this.auditRecorder = auditRecorder;
+    public AdminAuditAspect(AdminAuditService auditService) {
+        this.auditService = auditService;
     }
 
-    // 切面在 common，看不到 app 的 controller 包，所以按 bean 名匹配：
-    // Admin*Controller 的默认 bean 名是 adminXxxController，与 *admin*Controller 对应。
-    @Around("bean(*admin*Controller)")
+    @Around("execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
         ServletRequestAttributes attributes =
                 (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -96,25 +94,26 @@ public class AdminAuditAspect {
                         String action, String summary, String targetType, Object result,
                         Throwable failure, long elapsedMs) {
         try {
+            AdminAuditLog audit = new AdminAuditLog();
             CurrentUser actor = currentUser();
+            audit.setActorUserId(actor == null ? 0L : actor.id());
+            audit.setActorUsername(actor == null ? "" : actor.username());
+            audit.setAction(truncate(action, 64));
+            audit.setTargetType(truncate(targetType, 32));
+            audit.setTargetId(targetId(request));
+            audit.setSummary(truncate(summary, 255));
+            audit.setResult(failure == null ? "SUCCESS" : "FAILED");
+            audit.setErrorMessage(failure == null ? "" : truncate(message(failure), 512));
+            audit.setIp(truncate(request.getRemoteAddr(), 64));
+            audit.setUserAgent(truncate(request.getHeader("User-Agent"), 512));
+            audit.setTraceId(truncate(MDC.get(RequestIdFilter.TRACE_ID), 64));
             String query = request.getQueryString();
             String detail = joinPoint.getSignature().toShortString() + " | " + request.getMethod()
                     + " " + request.getRequestURI() + (query == null ? "" : "?" + query)
                     + " | " + elapsedMs + "ms";
-            auditRecorder.record(new AdminAuditRecord(
-                    actor == null ? 0L : actor.id(),
-                    actor == null ? "" : actor.username(),
-                    truncate(action, 64),
-                    truncate(targetType, 32),
-                    targetId(request),
-                    truncate(summary, 255),
-                    failure == null ? "SUCCESS" : "FAILED",
-                    failure == null ? "" : truncate(message(failure), 512),
-                    truncate(request.getRemoteAddr(), 64),
-                    truncate(request.getHeader("User-Agent"), 512),
-                    truncate(MDC.get(RequestIdFilter.TRACE_ID), 64),
-                    truncate(detail, 2000),
-                    LocalDateTime.now()));
+            audit.setDetail(truncate(detail, 2000));
+            audit.setCreatedAt(LocalDateTime.now());
+            auditService.record(audit);
         } catch (Exception e) {
             log.error("写入管理端审计失败: action={} uri={}",
                     action, request.getRequestURI(), e);

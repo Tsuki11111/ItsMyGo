@@ -58,7 +58,7 @@
   - 认证：Spring Security + JWT，`JwtAuthenticationFilter` 解析，`AuthIdentityService` 按库实时推导角色
   - 外部调用统一经封装层，业务层不直接发请求
   - 测试目录与源码目录同构，全部位于 `itsmygo-app/src/test`；测试配置在 `itsmygo-app/src/test/resources/application-test.yml`
-  - 多模块依赖单向：`app → platform/agent/marketing → commerce → foundation → model → common`（D63，见 architecture §3.2）；反向取数用端口倒置，不得新增反向依赖
+  - 模块依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）；业务域按包分在 app 内（`common.<domain>` / `mapper.<domain>` / `service.<domain>`），common 不得依赖业务代码
 - 生成代码 / 勿改目录：`target/generated-sources`（protobuf 生成）
 - API 文档：`docs/api.md` + Apifox（项目 ID `9087916`）
 - **技术栈已定**（Boot 4.1.1 + MyBatis-Plus + Flyway + MySQL / Redis / MinIO / RabbitMQ）：选型风险已在 M0–M1 实测通过，不要再回头质疑；真正会绊人的是 Boot 4 模块化差异，见 HANDOFF §5.1–§5.4、§5.9。

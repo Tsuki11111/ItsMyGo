@@ -1,4 +1,4 @@
-package com.tsuk1.itsmygo.common.aspect;
+package com.tsuk1.itsmygo.aspect;
 
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.ratelimit.RateLimit;

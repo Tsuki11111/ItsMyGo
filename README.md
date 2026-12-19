@@ -71,7 +71,7 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 | 报表导出 | **手写 CSV（UTF-8 BOM）+ EasyExcel 4.0.3**（`.xlsx`）—— 四类汇总报表同步导出 |
 | 日志 | SLF4J + Logback；控制台带 traceId/userId，prod 输出 JSON 文件并保留 14 天 |
 | 前端 | Vue 3 + Vite + TypeScript + Element Plus + Pinia + Vue Router |
-| 构建 | Maven（**多模块**，8 个模块） |
+| 构建 | Maven（**多模块**，3 个模块） |
 
 > ⚠️ **Spring Boot 4 的坑不少** —— 自动配置被拆成独立模块（Flyway 要换官方 starter）、
 > Jackson 升到 **3**（包名从 `com.fasterxml.jackson` 变成 `tools.jackson`）、
@@ -90,7 +90,7 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
                                            → Java /internal/agent/**
 ```
 
-- **模块化单体**：多模块 Maven（common / model / foundation / commerce / marketing / agent / platform / app）、一个进程、一个数据库；按大领域用编译期依赖守边界，先把交易闭环、并发一致性和 Agent 接好，不拆微服务。
+- **模块化单体**：多模块 Maven（common / model / app）、一个进程、一个数据库；业务域在 app 内按包分域（`common.<domain>` / `mapper.<domain>` / `service.<domain>`），先把交易闭环、并发一致性和 Agent 接好，不拆微服务。
 - **前后端分离**：Vue 3 + Vite + Element Plus + Pinia；Nginx 同源反代 `/api`、商品图和 `/rag-images`。
 - **Agent 外置**：客服智能体在 `rag_helper`（Python/LangGraph），Java 是调用方；浏览器不直连 Agent。
 
@@ -105,19 +105,15 @@ Spring Boot 单体 + Vue 3 前后端分离，经 **gRPC 接入 RAG 客服智能�
 **多模块 Maven**（一个进程、一个可执行 jar，依赖单向）：
 
 ```
-itsmygo-app          控制器 59 个 · config · task · resources · 全部测试
-itsmygo-platform     管理端 / 报表 / 角标（含审计落库）
-itsmygo-agent        买小购 gRPC 接入 · 动作草稿 · 订单关注
-itsmygo-marketing    活动中心 / 抽奖 / 签到
-itsmygo-commerce     商品 / 类目 / 购物车 / 订单 / 售后 / 券 / 评价 / 收藏 / 足迹
-itsmygo-foundation   认证 / 用户 / 地址 / 商家 / 通知 / 客服会话
+itsmygo-app          控制器 59 个 · 切面 aspect · config · task · resources · 全部测试
+                     业务域代码（按包分域）：认证 / 商品 / 订单 / 售后 / 券 / 评价 / 活动 / 抽奖 / 签到 / 买小购 / 管理端 / 报表 / 角标
 itsmygo-model        全部 DTO / VO / 实体（跨模块共享）
-itsmygo-common       Result / 异常 / Redis 助手 / 锁 / 限流 / 切面 aspect / 票据 / 日志
+itsmygo-common       Result / 异常 / Redis 助手 / 锁 / 限流 / 票据 / 日志
 ```
 
 分层约定：Controller 薄、Service 厚（46 个接口 + 50 个实现）；mapper 52 个（MyBatis-Plus
 BaseMapper + 少量聚合 SQL）；pojo 在共享 `itsmygo-model`（dto 101 / vo 79 / entity 57）。
-跨模块反向取数走端口倒置（如 `ChatCardProvider`、`MerchantAdminQueryPort`），依赖图见
+`ChatCardProvider`、`MerchantAdminQueryPort` 等接口保留为域间契约，依赖图见
 [docs/architecture.md](docs/architecture.md) §3.2。取当前用户统一用 `@AuthenticationPrincipal CurrentUser`；**越权校验只在 Service 做，别人的数据一律返回 404，不用 403**。
 
 ### 3. 领域模块

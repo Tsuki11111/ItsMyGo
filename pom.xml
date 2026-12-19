@@ -17,11 +17,6 @@
     <modules>
         <module>itsmygo-common</module>
         <module>itsmygo-model</module>
-        <module>itsmygo-foundation</module>
-        <module>itsmygo-commerce</module>
-        <module>itsmygo-marketing</module>
-        <module>itsmygo-agent</module>
-        <module>itsmygo-platform</module>
         <module>itsmygo-app</module>
     </modules>
     <properties>
@@ -44,31 +39,6 @@
             <dependency>
                 <groupId>com.tsuk1</groupId>
                 <artifactId>itsmygo-model</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tsuk1</groupId>
-                <artifactId>itsmygo-foundation</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tsuk1</groupId>
-                <artifactId>itsmygo-commerce</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tsuk1</groupId>
-                <artifactId>itsmygo-marketing</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tsuk1</groupId>
-                <artifactId>itsmygo-agent</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.tsuk1</groupId>
-                <artifactId>itsmygo-platform</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

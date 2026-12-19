@@ -41,7 +41,7 @@
 
 **交易闭环、多商户、AI 客服、运营后台、平台政策、压测、售后、下单异步补账、三端站内通知、
 活动中心与抽奖、签到系统、短信验证码登录、数据报表导出、Docker 部署均已完成（2026-12-08）。**
-2026-12-15 按大领域拆为 8 个 Maven 模块（D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）。
+2026-12-19 合并为 3 个 Maven 模块（common / model / app，D65 取代 D63，仍为单体、单进程，根 `./mvnw spring-boot:run` 不变）。
 2026-12-16 订单号 / 支付流水号改用雪花 ID（D64：MyBatis-Plus `Sequence`，订单号 19 位数字、支付号 `PAY` 前缀，节点号走 `.env` 的 `SNOWFLAKE_*`）。
 后端自动化测试 **434 条**（本地；CI 跳过 4 条依赖 MinIO 的用例），前端 Vitest **95 条**；
 数据库 schema **v49**。
@@ -195,21 +195,19 @@ RBAC P2.1。
 ### 3.1 模块与包结构（多模块 Maven）
 
 ```
-itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流 / 切面 aspect（RateLimitAspect / AdminAuditAspect）/ 票据 / 日志 / StorageService
+itsmygo-common/       共享内核：Result / 异常 / Redis 助手 / 锁 / 身份快照 / 事务事件 / 限流（common.ratelimit）/ 票据 / 日志 / StorageService
 itsmygo-model/        全部 pojo：dto（101）/ vo（79）/ entity（57，含枚举）
-itsmygo-foundation/   auth / user / address / profile / rbac / merchant / notification / chat
-itsmygo-commerce/     product / category / cart / order / aftersale / coupon / review / favorite / footprint / policy
-itsmygo-marketing/    activity / lottery / checkin
-itsmygo-agent/        agent（买小购 gRPC / 动作 / 关注 / 画像 / 知识库与评测代理）+ src/main/proto/agent.proto
-itsmygo-platform/     admin / report / badge
-itsmygo-app/          ItsMyGoApplication / controller(59) / config / task / resources / src/test（全部测试）
+itsmygo-app/          服务端：ItsMyGoApplication / controller(59) / aspect（RateLimitAspect、AdminAuditAspect）/ config / task / resources / src/main/proto/agent.proto / src/test（全部测试）
+                      业务代码按包分域：foundation（auth/user/address/profile/rbac/merchant/notification/chat）、
+                      commerce（product/category/cart/order/aftersale/coupon/review/favorite/footprint/policy）、
+                      marketing（activity/lottery/checkin）、agent（买小购 gRPC/动作/关注/画像/知识库与评测代理）、
+                      platform（admin/report/badge）
 ```
 
-依赖单向：`app → platform/agent/marketing → commerce → foundation → model → common`。
-跨模块反向取数用端口倒置（foundation 的 `ChatCardProvider` 由 commerce 实现、
-`MerchantAdminQueryPort` 由 platform 实现）；`pojo` 全部在 `itsmygo-model` 共享。
-业务包名基本沿用 `com.tsuk1.itsmygo.*`，**模块归属以 Maven 模块目录为准**（例如各模块仍有
-`common/<domain>`、`service/<module>/impl`）；少量移动过包的类见 architecture §3.2。
+依赖单向：`app → model → common`（三模块，D65 替代 D63，见 architecture §3.2）。
+`ChatCardProvider`、`MerchantAdminQueryPort` 接口保留为域间契约；`pojo` 全部在 `itsmygo-model` 共享。
+业务包名保持 `com.tsuk1.itsmygo.*`，业务域靠包结构（`common/<domain>`、`mapper/<domain>`、`service/<domain>`）区分；
+**模块归属以 Maven 模块目录为准**，少量移动过包的类见 architecture §3.2。
 依赖图与各模块职责见 [docs/architecture.md](docs/architecture.md) §3.2。
 
 **controller 分组**（59 个，代码里按功能模块分子包）：
@@ -366,7 +364,7 @@ docker exec -i mysql sh -c 'mysql --default-character-set=utf8mb4 -utsuk1 -p"$MY
 
 ### 3.5 会话内表单协议（refund_reason，2026-11-07）
 
-`itsmygo-agent/src/main/proto/agent.proto` 从 rag_helper 原样复制；`final.forms` / `formResult` 由
+`itsmygo-app/src/main/proto/agent.proto` 从 rag_helper 原样复制；`final.forms` / `formResult` 由
 `AgentEventMapper` 与 `AgentChatServiceImpl` 透传，不落 Java 表、无数据库迁移。
 退款原因的选项在 Java 侧用 `AfterSaleService.reasons()` 补全并按同一字典校验；
 `formResult` 用 Redis SETNX 一次性消费（TTL 660 秒，Redis 故障降级放行）；
@@ -1742,13 +1740,17 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
 > 已并入其他文档的机制（认证、库存、缓存、拆单、AI 客服等）见
 > [implementation.md](docs/implementation.md) 与 [architecture.md](docs/architecture.md)。
 
-- **2026-12-19** 切面统一收口到 `common/aspect` —— `RateLimitAspect` 从 `common.ratelimit` 移入
-  `com.tsuk1.itsmygo.common.aspect`；`AdminAuditAspect` 移入同一包，切点由
-  `execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))` 改为
-  `bean(*admin*Controller)`（common 看不到 app 的 controller 包，原写法 IDE 解析不到、标红）；
-  新增 common 端口 `AdminAuditRecorder` + 数据载体 `AdminAuditRecord`，platform 的
-  `AdminAuditRecorderImpl` 实现落库，保持 common 不反向依赖 platform / model。
-  **验证**：`./mvnw -DskipTests compile` 通过；按要求本次未运行测试。
+- **2026-12-19** 合并为 3 个 Maven 模块（D65，取代 D63 八模块）—— `itsmygo-foundation` /
+  `itsmygo-commerce` / `itsmygo-marketing` / `itsmygo-agent`（含 `agent.proto`）/ `itsmygo-platform`
+  源码整体并入 `itsmygo-app`（229 个 Java 文件 + proto），保留 `itsmygo-common` / `itsmygo-model`；
+  业务包名不变、业务代码零改动；app pom 合并依赖与 protobuf 插件，根 pom modules /
+  dependencyManagement 收为 3 模块，Dockerfile 同步。切面统一放 app 的 `com.tsuk1.itsmygo.aspect` 包：
+  `AdminAuditAspect` 恢复 `execution(public * com.tsuk1.itsmygo.controller..Admin*Controller.*(..))`
+  切点并直接注入 `AdminAuditService`，删除仅为 common 隔离而加的 `AdminAuditRecorder` /
+  `AdminAuditRecord` / `AdminAuditRecorderImpl`；`RateLimitAspect` 一并移入。
+  同步 decisions（D65）/ architecture / implementation / README / CLAUDE。
+  **验证**：`./mvnw -DskipTests clean compile` 通过（`itsmygo-app` 生成 `agent.v1.*` 50 个类）；
+  按要求未运行测试。
 - **2026-12-16** 订单号 / 支付流水号改用雪花 ID（D64）—— `OrderNoGenerator` 从 `yyyyMMddHHmmss` + 6 位随机数
   改为 MyBatis-Plus 3.5.17 自带的 `Sequence`（41 位毫秒时间戳 + 5 位 datacenterId + 5 位 workerId + 12 位序列），
   订单号 19 位数字、支付流水号 `PAY` + 雪花 ID；节点号 `itsmygo.snowflake.worker-id` / `datacenter-id`
