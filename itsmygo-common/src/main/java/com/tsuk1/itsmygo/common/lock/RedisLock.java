@@ -1,8 +1,8 @@
 package com.tsuk1.itsmygo.common.lock;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
@@ -39,39 +39,13 @@ public class RedisLock {
      * 抢锁。KEYS[1] = 锁 key，ARGV[1] = 持有者，ARGV[2] = TTL 毫秒。
      * 返回 1 = 抢到（含重入），0 = 被别人占着。
      */
-    private static final RedisScript<Long> ACQUIRE_SCRIPT = new DefaultRedisScript<>("""
-            -- 锁还不存在：建一个 Hash，重入计数记为 1
-            if redis.call('EXISTS', KEYS[1]) == 0 then
-                redis.call('HSET', KEYS[1], ARGV[1], 1)
-                redis.call('PEXPIRE', KEYS[1], ARGV[2])
-                return 1
-            end
-            -- 锁是我自己的：重入，计数 +1，并把过期时间续上
-            if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then
-                redis.call('HINCRBY', KEYS[1], ARGV[1], 1)
-                redis.call('PEXPIRE', KEYS[1], ARGV[2])
-                return 1
-            end
-            -- 锁被别的线程 / 实例占着
-            return 0
-            """, Long.class);
+    private static final RedisScript<Long> ACQUIRE_SCRIPT = RedisScriptUtils.load("lock_acquire.lua", Long.class);
 
     /**
      * 释放锁。KEYS[1] = 锁 key，ARGV[1] = 持有者。
      * 重入计数 -1，减到 0 才删除锁；不是自己持有的锁什么都不做。
      */
-    private static final RedisScript<Long> RELEASE_SCRIPT = new DefaultRedisScript<>("""
-            -- 不是我的锁（或已过期被别人抢走）：不动
-            if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
-                return 0
-            end
-            local remain = redis.call('HINCRBY', KEYS[1], ARGV[1], -1)
-            -- 重入次数减到 0，才真正删除这把锁
-            if remain <= 0 then
-                redis.call('DEL', KEYS[1])
-            end
-            return remain
-            """, Long.class);
+    private static final RedisScript<Long> RELEASE_SCRIPT = RedisScriptUtils.load("lock_release.lua", Long.class);
 
     private final StringRedisTemplate redis;
 

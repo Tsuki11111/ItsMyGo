@@ -112,11 +112,11 @@ itsmygo-model        dto(100) / entity(46) / vo(80) / enums(11)（包根 com.tsu
 itsmygo-common       Result / 异常 / constants / cache / lock / event / security / storage / util / ratelimit / audit / logging
 ```
 
-分层约定：按标准 Spring Boot 技术层组织，**不按业务域分子包**（D67–D70）；Controller 按访问面分
+分层约定：按标准 Spring Boot 技术层组织，**不按业务域分子包**（D67–D71）；Controller 按访问面分
 `admin` / `merchant` / `internal` / `api`；Service 48 个接口在 `service`、52 个接口实现在 `service.impl`、
 25 个无接口协作组件在 `service.support`；mapper 52 个（MyBatis-Plus BaseMapper + 少量聚合 SQL）；
 model 在共享 `itsmygo-model`（`dto` / `entity` / `vo` / `enums`）；业务配置统一在 app 的 `properties`
-（13 个 `@ConfigurationProperties`），业务缓存统一在 app 的 `cache`（封装 key/TTL/失效并复用通用 Cache-Aside），通用 Cache-Aside 在 `common.cache`，通用分布式锁在 `common.lock`；
+（13 个 `@ConfigurationProperties`），业务缓存统一在 app 的 `cache`（封装 key/TTL/失效并复用通用 Cache-Aside），通用 Cache-Aside 在 `common.cache`，通用分布式锁在 `common.lock`；Redis Lua 脚本统一放项目根目录 `lua/`（由 common 打包、`RedisScriptUtils` 加载，D71）；
 定时任务只在 `task`、RabbitMQ 拓扑 / 发送 / 消费只在 `mq`、事件监听只在 `listener`、启动初始化只在 `runner`；
 买小购 gRPC / 运行时适配在 app 的 `agent.client` / `agent.support`。
 `ChatCardProvider`、`MerchantAdminQueryPort` 等接口保留为域间契约，依赖图见
@@ -414,7 +414,7 @@ cd ~/itsmygo-offline
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | **需求分析** —— 产品定位、角色与场景、功能 / 非功能需求、平台对接前提、验收标准、范围外、里程碑与待定问题 |
 | [docs/architecture.md](docs/architecture.md) | **架构选型** —— 技术栈与理由、总体架构、接口契约概览、关键取舍、MySQL / Redis / RabbitMQ 数据结构设计（§3.6）、跨仓库协作 |
-| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D70 的内容、理由与现状（编号稳定，只追加） |
+| [docs/decisions.md](docs/decisions.md) | **决策记录** —— D1–D71 的内容、理由与现状（编号稳定，只追加） |
 | [docs/implementation.md](docs/implementation.md) | **代码怎么实现的** —— 请求流转、认证链路、各模块实现要点与取舍 |
 | [HANDOFF.md](HANDOFF.md) | **状态与坑的权威源** —— 具体进度、下一步、踩过的坑、环境与操作 |
 | [docs/api.md](docs/api.md) | **后端接口文档** —— 全部接口、请求 / 响应、权限、限流与 SSE 事件 |

@@ -206,7 +206,8 @@ ItsMyGo（`rag_helper/deploy.sh joint` 已处理顺序与共享密钥）。
 
 **不迁入常量类的东西**（留在原类作为运行时对象 / 状态）：
 
-- `RedisScript`（Lua 脚本）、`SecureRandom`
+- `SecureRandom`
+- Redis Lua 脚本统一外置在项目根目录 `lua/`（D71，由 common 打包、`RedisScriptUtils` 加载），不在常量类，也不写在类内
 - gRPC `Metadata.Key`（`AgentGrpcClient`）
 - 可变的 `PlatformPolicyParser.META` 注册表、`Logger`
 - 依赖私有嵌套 record 的 `ShipmentServiceImpl.COURIERS` / `ORIGINS`
@@ -598,7 +599,7 @@ concurrentPayOnlySucceedsOnce          ✓ 仍通过（被唯一索引兜住）
 
 **两层防线**：
 
-**第一层 · Redis 预扣** —— 原子 Lua 脚本（GET + 比较 + DECRBY 三步必须原子，分开写就有窗口）：
+**第一层 · Redis 预扣** —— 原子 Lua 脚本（GET + 比较 + DECRBY 三步必须原子，分开写就有窗口；脚本文件：`lua/stock_reserve.lua`）：
 
 ```lua
 local stock = redis.call('GET', KEYS[1])
@@ -806,7 +807,7 @@ productCache.evict(id);                                  // ② 再删缓存
 | 下单 | 用户 | 10/分钟 | 脚本刷单（与提交令牌双重保险） |
 | 上传 | 用户 | 20/分钟 | 刷存储 |
 
-**算法：固定窗口计数 + Lua 原子**。INCR、首次设 TTL、判断三步必须在一条脚本里：
+**算法：固定窗口计数 + Lua 原子**。INCR、首次设 TTL、判断三步必须在一条脚本里（脚本文件：`lua/rate_limit.lua`）：
 
 ```lua
 local count = redis.call('INCR', KEYS[1])

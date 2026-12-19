@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.cache;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.entity.Product;
 import com.tsuk1.itsmygo.mapper.ProductMapper;
 import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
@@ -34,25 +34,9 @@ import java.util.List;
 public class ProductBloomFilter {
 
     /** 一次往返把 6 个 bit 全写上并续期，避免 6 次网络调用。ARGV[1] 是 TTL，其后是各位的偏移 */
-    private static final RedisScript<List> ADD_SCRIPT = new DefaultRedisScript<>("""
-            -- 先续期，再把每个偏移位置的 bit 置 1
-            redis.call('EXPIRE', KEYS[1], ARGV[1])
-            for i = 2, #ARGV do
-                redis.call('SETBIT', KEYS[1], ARGV[i], 1)
-            end
-            return {1}
-            """, List.class);
+    private static final RedisScript<List> ADD_SCRIPT = RedisScriptUtils.load("product_bloom_add.lua", List.class);
 
-    private static final RedisScript<List> MIGHT_CONTAIN_SCRIPT = new DefaultRedisScript<>("""
-            -- 只要有一个 bit 是 0，就说明「一定没加过」
-            for i = 1, #ARGV do
-                if redis.call('GETBIT', KEYS[1], ARGV[i]) == 0 then
-                    return {0}
-                end
-            end
-            -- 所有 bit 都是 1：可能加过（布隆过滤器允许小概率误判）
-            return {1}
-            """, List.class);
+    private static final RedisScript<List> MIGHT_CONTAIN_SCRIPT = RedisScriptUtils.load("product_bloom_might_contain.lua", List.class);
 
     private final StringRedisTemplate redisTemplate;
     private final ProductMapper productMapper;

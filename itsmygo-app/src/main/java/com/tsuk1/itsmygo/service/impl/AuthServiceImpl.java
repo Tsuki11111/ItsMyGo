@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.service.impl;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tsuk1.itsmygo.common.ResultCode;
 import com.tsuk1.itsmygo.common.exception.BizException;
@@ -20,7 +21,6 @@ import com.tsuk1.itsmygo.common.constants.RoleConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,20 +39,7 @@ public class AuthServiceImpl implements AuthService {
      * 「比对 + 删除」必须原子：先 GET 再 DEL 的话，同一个验证码的并发登录会都读到旧值、
      * 各发一个 token。返回 1 表示通过（已删码），0 表示失败（同时累计失败次数）。
      */
-    private static final RedisScript<Long> SMS_VERIFY_SCRIPT = new DefaultRedisScript<>("""
-            local cached = redis.call('GET', KEYS[1])
-            if cached and cached == ARGV[1] then
-                redis.call('DEL', KEYS[1])
-                redis.call('DEL', KEYS[2])
-                return 1
-            end
-            local fails = redis.call('INCR', KEYS[2])
-            redis.call('EXPIRE', KEYS[2], ARGV[2])
-            if fails >= tonumber(ARGV[3]) then
-                redis.call('DEL', KEYS[1])
-            end
-            return 0
-            """, Long.class);
+    private static final RedisScript<Long> SMS_VERIFY_SCRIPT = RedisScriptUtils.load("auth_sms_verify.lua", Long.class);
 
     private final UserMapper userMapper;
     private final MerchantMapper merchantMapper;

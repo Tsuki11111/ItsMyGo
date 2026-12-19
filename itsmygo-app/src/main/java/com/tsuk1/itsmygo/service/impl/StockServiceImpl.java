@@ -1,5 +1,6 @@
 package com.tsuk1.itsmygo.service.impl;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.entity.ProductSku;
 import com.tsuk1.itsmygo.mapper.ProductSkuMapper;
@@ -8,7 +9,6 @@ import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.ProductConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
@@ -36,16 +36,7 @@ public class StockServiceImpl implements StockService {
      * KEYS[1] = 库存键，ARGV[1] = 本次要扣的数量
      * 返回：扣减后的余量（>= 0），或 -1 表示「键不存在」/「库存不足」
      */
-    private static final RedisScript<Long> RESERVE_SCRIPT = new DefaultRedisScript<>("""
-            local stock = redis.call('GET', KEYS[1])
-            if not stock then
-                return -1
-            end
-            if tonumber(stock) < tonumber(ARGV[1]) then
-                return -1
-            end
-            return redis.call('DECRBY', KEYS[1], ARGV[1])
-            """, Long.class);
+    private static final RedisScript<Long> RESERVE_SCRIPT = RedisScriptUtils.load("stock_reserve.lua", Long.class);
 
     private final StringRedisTemplate redisTemplate;
     private final RedisLock redisLock;

@@ -1,12 +1,12 @@
 package com.tsuk1.itsmygo.cache;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.common.constants.CartConstants;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.properties.CartCountProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
@@ -45,19 +45,7 @@ public class CartCountCache {
      *
      * <p>ARGV[1]=count，ARGV[2]=builtAt，ARGV[3..n-1]=成对的 field/value，ARGV[n]=TTL 秒。</p>
      */
-    private static final RedisScript<Long> REBUILD_SCRIPT = new DefaultRedisScript<>("""
-            -- 整份重建：先删旧 key，再写入 count、builtAt、各 sku 的数量，最后设置过期时间
-            local key = KEYS[1]
-            redis.call('DEL', key)
-            redis.call('HSET', key, 'count', ARGV[1])
-            redis.call('HSET', key, 'builtAt', ARGV[2])
-            -- ARGV[3] 开始是成对的 field/value（sku:1=数量），最后一位是 TTL 秒
-            for i = 3, #ARGV - 1, 2 do
-                redis.call('HSET', key, ARGV[i], ARGV[i + 1])
-            end
-            redis.call('EXPIRE', key, tonumber(ARGV[#ARGV]))
-            return 1
-            """, Long.class);
+    private static final RedisScript<Long> REBUILD_SCRIPT = RedisScriptUtils.load("cart_count_rebuild.lua", Long.class);
 
     private final StringRedisTemplate redisTemplate;
     private final RedisLock redisLock;

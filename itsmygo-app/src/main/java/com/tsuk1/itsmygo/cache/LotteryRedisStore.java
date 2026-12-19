@@ -1,10 +1,10 @@
 package com.tsuk1.itsmygo.cache;
 
+import com.tsuk1.itsmygo.common.util.RedisScriptUtils;
 import com.tsuk1.itsmygo.common.lock.RedisLock;
 import com.tsuk1.itsmygo.common.constants.CommonConstants;
 import com.tsuk1.itsmygo.common.constants.LotteryConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
@@ -28,18 +28,7 @@ public class LotteryRedisStore {
      * KEYS[1] = Set key，ARGV[1] = TTL 秒，ARGV[2..] = 要加入的成员。
      * 返回本次真正新增的成员数（SADD 的返回值之和），调用方用它判断「是不是第一次」。
      */
-    private static final RedisScript<Long> ADD_WITH_TTL = new DefaultRedisScript<>("""
-            local key = KEYS[1]
-            local ttl = tonumber(ARGV[1])
-            -- 逐个加入成员，累加「真正新增」的数量（已存在的成员 SADD 返回 0）
-            local added = 0
-            for i = 2, #ARGV do
-                added = added + redis.call('SADD', key, ARGV[i])
-            end
-            -- 写完统一刷新过期时间，避免留下不带 TTL 的 key
-            redis.call('EXPIRE', key, ttl)
-            return added
-            """, Long.class);
+    private static final RedisScript<Long> ADD_WITH_TTL = RedisScriptUtils.load("lottery_add_with_ttl.lua", Long.class);
 
     private final StringRedisTemplate redisTemplate;
     private final RedisLock redisLock;
