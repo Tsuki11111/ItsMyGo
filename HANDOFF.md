@@ -1745,7 +1745,7 @@ app 覆盖 `skip=false`。单跑某测试类时加 `-Dsurefire.failIfNoSpecified
   `RedisLock` 移到 `common.lock`；Redis key 前缀与 `redisKey()` 收归 `CommonConstants`，`common.constants`
   不再依赖 cache；新增 app.cache 的 `ProductCache` / `CategoryTreeCache` / `AuthIdentityCache`，与
   `CartCountCache` / `CheckinRedisStore` / `LotteryRedisStore` / `ProductBloomFilter` 一起统一封装业务缓存，
-  业务服务不再直接调用 `RedisCacheHelper` 或手拼 key；新增三个包的 `package-info.java`；同步 decisions（D70）/
+  业务服务不再直接调用 `RedisCacheHelper` 或手拼 key；同步 decisions（D70）/
   architecture / implementation / README / CLAUDE。**验证**：`./mvnw -q -DskipTests test-compile` 通过，
   按要求未运行测试。
 - **2026-12-19** 类名按分层职责校正（D69）—— `AgentEventMapper`→`AgentEventConverter`、
